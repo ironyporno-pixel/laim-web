@@ -1,7 +1,7 @@
 /* 라임 LAIM 서비스 워커
    - 최소 구성: 설치 프롬프트 요건(매니페스트 + 서비스 워커 + HTTPS) 충족
    - 네트워크 우선 전략: 항상 최신 배포를 먼저 받아오고, 오프라인일 때만 캐시로 폴백 */
-var CACHE = 'laim-v1';
+var CACHE = 'laim-v2';
 
 self.addEventListener('install', function (event) {
   self.skipWaiting();
