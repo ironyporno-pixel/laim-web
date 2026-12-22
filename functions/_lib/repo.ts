@@ -1,0 +1,534 @@
+/** D1 조회 + 앱(laim-app)이 쓰는 DTO 모양으로 변환 */
+
+import {
+  DONG_LIST,
+  clockLabel,
+  findDong,
+  formatPay,
+  haversineKm,
+  levelOf,
+  parseJsonArray,
+  round1,
+  startInDaysFromDate,
+} from './domain';
+import type {
+  ApplicationRow,
+  D1Database,
+  D1PreparedStatement,
+  JobRow,
+  MessageRow,
+  NoticeRow,
+  ReviewRow,
+  RoomRow,
+  SeekerPostRow,
+  UserRow,
+} from './types';
+
+/* ───────────── 프로필 ───────────── */
+
+export function toProfile(user: UserRow) {
+  const tagsReceived = parseJsonArray(user.tags_received);
+  const processes = parseJsonArray(user.processes);
+  return {
+    name: user.name,
+    initial: user.initial,
+    dong: user.dong,
+    processes: processes.length ? processes : ['목공'],
+    role: user.role,
+    careerYears: user.career_years,
+    bio: user.bio,
+    equipment: user.equipment,
+    temp: round1(user.temp),
+    completedJobs: user.completed_jobs,
+    rehires: user.rehires,
+    tagsCount: tagsReceived.length,
+    tagsReceived,
+    noShows: user.no_shows,
+    verifiedBiz: !!user.verified_biz,
+    verifiedPhone: !!user.verified_phone,
+    responseRate: user.response_rate,
+    photoUri: user.photo_uri ?? null,
+  };
+}
+
+export function userMetrics(user: UserRow) {
+  return {
+    temp: user.temp,
+    completedJobs: user.completed_jobs,
+    rehires: user.rehires,
+    tagsCount: parseJsonArray(user.tags_received).length,
+    noShows: user.no_shows,
+  };
+}
+
+/* ───────────── 공고 ───────────── */
+
+interface JobJoinRow extends JobRow {
+  owner_name: string;
+  owner_temp: number;
+  owner_biz: number;
+  owner_response: number;
+  applicants_count: number;
+}
+
+export interface LoadJobsOpts {
+  process?: string;
+  role?: string;
+  urgent?: boolean;
+  q?: string;
+  status?: string;
+  ownerId?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export async function loadJobs(db: D1Database, viewerId: string | null, opts: LoadJobsOpts = {}) {
+  const now = Date.now();
+  const where: string[] = [];
+  const bind: unknown[] = [];
+
+  if (viewerId) {
+    // 모집 중인 공고 + 내가 올린 공고(마감·완료 포함) + 내가 지원한 공고
+    where.push(
+      `(j.status = ? OR j.owner_id = ? OR EXISTS (SELECT 1 FROM applications a2 WHERE a2.job_id = j.id AND a2.applicant_id = ?))`,
+    );
+    bind.push('모집중', viewerId, viewerId);
+  } else {
+    where.push('j.status = ?');
+    bind.push('모집중');
+  }
+  if (opts.process) {
+    where.push('j.process = ?');
+    bind.push(opts.process);
+  }
+  if (opts.role) {
+    where.push('j.role = ?');
+    bind.push(opts.role);
+  }
+  if (opts.urgent) where.push('j.urgent = 1');
+  if (opts.status) {
+    where.push('j.status = ?');
+    bind.push(opts.status);
+  }
+  if (opts.ownerId) {
+    where.push('j.owner_id = ?');
+    bind.push(opts.ownerId);
+  }
+  if (opts.q) {
+    where.push('(j.title LIKE ? OR j.site LIKE ? OR j.dong LIKE ? OR j.process LIKE ? OR u.name LIKE ?)');
+    const like = `%${opts.q}%`;
+    bind.push(like, like, like, like, like);
+  }
+
+  const limit = Math.min(Math.max(opts.limit ?? 100, 1), 200);
+  const offset = Math.max(opts.offset ?? 0, 0);
+  bind.push(limit, offset);
+
+  const sql = `
+    SELECT j.*,
+           u.name AS owner_name,
+           u.temp AS owner_temp,
+           u.verified_biz AS owner_biz,
+           u.response_rate AS owner_response,
+           (SELECT COUNT(*) FROM applications a WHERE a.job_id = j.id AND a.status != '다음에') AS applicants_count
+    FROM jobs j
+    JOIN users u ON u.id = j.owner_id
+    WHERE ${where.join(' AND ')}
+    ORDER BY j.created_at DESC
+    LIMIT ? OFFSET ?
+  `;
+  const { results } = await db.prepare(sql).bind(...bind).all<JobJoinRow>();
+  const rows = results ?? [];
+  if (rows.length === 0) return [];
+
+  const photosByJob = new Map<string, string[]>();
+  const placeholders = rows.map(() => '?').join(',');
+  const photoRes = await db
+    .prepare(`SELECT job_id, data_url FROM job_photos WHERE job_id IN (${placeholders}) ORDER BY position ASC`)
+    .bind(...rows.map((r) => r.id))
+    .all<{ job_id: string; data_url: string }>();
+  for (const p of photoRes.results ?? []) {
+    const list = photosByJob.get(p.job_id) ?? [];
+    list.push(p.data_url);
+    photosByJob.set(p.job_id, list);
+  }
+
+  return rows.map((r) => toJobDto(r, viewerId, now, photosByJob.get(r.id) ?? []));
+}
+
+function toJobDto(r: JobJoinRow, viewerId: string | null, now: number, photos: string[]) {
+  return {
+    id: r.id,
+    urgent: !!r.urgent,
+    process: r.process,
+    role: r.role,
+    title: r.title,
+    shortTitle: r.short_title,
+    site: r.site,
+    dong: r.dong,
+    lat: r.lat,
+    lng: r.lng,
+    startInDays: startInDaysFromDate(r.start_date, now),
+    periodDays: r.period_days,
+    timeRange: r.time_range,
+    payType: r.pay_type,
+    payAmount: r.pay_amount,
+    contractor: r.owner_name,
+    contractorTemp: round1(r.owner_temp),
+    contractorBiz: !!r.owner_biz,
+    contractorResponseRate: r.owner_response,
+    applicants: r.applicants_count,
+    minsAgo: Math.max(0, Math.round((now - r.created_at) / 60000)),
+    imageKey: r.image_key || null,
+    photos: photos.length ? photos : undefined,
+    memo: r.memo,
+    mine: viewerId ? r.owner_id === viewerId : false,
+    status: r.status,
+    justCreated: false,
+    confirmedWith: r.confirmed_with || undefined,
+    createdAt: r.created_at,
+  };
+}
+
+export async function getJobDto(db: D1Database, jobId: string, viewerId: string | null) {
+  const row = await db
+    .prepare(
+      `SELECT j.*,
+              u.name AS owner_name,
+              u.temp AS owner_temp,
+              u.verified_biz AS owner_biz,
+              u.response_rate AS owner_response,
+              (SELECT COUNT(*) FROM applications a WHERE a.job_id = j.id AND a.status != '다음에') AS applicants_count
+       FROM jobs j JOIN users u ON u.id = j.owner_id
+       WHERE j.id = ?`,
+    )
+    .bind(jobId)
+    .first<JobJoinRow>();
+  if (!row) return null;
+  const photos = await db
+    .prepare('SELECT data_url FROM job_photos WHERE job_id = ? ORDER BY position ASC')
+    .bind(jobId)
+    .all<{ data_url: string }>();
+  return toJobDto(row, viewerId, Date.now(), (photos.results ?? []).map((p) => p.data_url));
+}
+
+/* ───────────── 지원 · 지원자 ───────────── */
+
+export function toApplicationDto(row: ApplicationRow, roomId: string | null) {
+  return {
+    id: row.id,
+    jobId: row.job_id,
+    roomId: roomId ?? '',
+    status: row.status,
+    message: row.message,
+    available: row.available,
+    proposedPay: row.proposed_pay ?? undefined,
+    createdAt: row.created_at,
+  };
+}
+
+interface ApplicantJoinRow extends ApplicationRow {
+  room_id: string | null;
+  u_name: string;
+  u_initial: string;
+  u_dong: string;
+  u_processes: string;
+  u_role: string;
+  u_career_years: number;
+  u_temp: number;
+  u_completed_jobs: number;
+  u_rehires: number;
+  u_tags_received: string;
+  u_no_shows: number;
+  job_dong: string;
+  job_lat: number;
+  job_lng: number;
+}
+
+export async function loadApplications(db: D1Database, userId: string) {
+  const myRes = await db
+    .prepare(
+      `SELECT a.*, r.id AS room_id
+       FROM applications a LEFT JOIN rooms r ON r.application_id = a.id
+       WHERE a.applicant_id = ? ORDER BY a.created_at DESC`,
+    )
+    .bind(userId)
+    .all<ApplicationRow & { room_id: string | null }>();
+  const myApplications = (myRes.results ?? []).map((r) => toApplicationDto(r, r.room_id));
+
+  const appRes = await db
+    .prepare(
+      `SELECT a.*, r.id AS room_id,
+              u.name AS u_name, u.initial AS u_initial, u.dong AS u_dong, u.processes AS u_processes,
+              u.role AS u_role, u.career_years AS u_career_years, u.temp AS u_temp,
+              u.completed_jobs AS u_completed_jobs, u.rehires AS u_rehires,
+              u.tags_received AS u_tags_received, u.no_shows AS u_no_shows,
+              j.dong AS job_dong, j.lat AS job_lat, j.lng AS job_lng
+       FROM applications a
+       JOIN jobs j ON j.id = a.job_id
+       JOIN users u ON u.id = a.applicant_id
+       LEFT JOIN rooms r ON r.application_id = a.id
+       WHERE j.owner_id = ?
+       ORDER BY a.created_at DESC`,
+    )
+    .bind(userId)
+    .all<ApplicantJoinRow>();
+
+  const applicants = (appRes.results ?? []).map((r) => {
+    const processes = parseJsonArray(r.u_processes);
+    const tags = parseJsonArray(r.u_tags_received);
+    const dong = findDong(r.u_dong);
+    const distanceKm = dong ? round1(haversineKm(dong.lat, dong.lng, r.job_lat, r.job_lng)) : 0;
+    return {
+      id: r.id,
+      jobId: r.job_id,
+      name: r.u_name,
+      initial: r.u_initial,
+      processLabel: processes[0] ?? '기공',
+      role: r.u_role,
+      careerYears: r.u_career_years,
+      yearsLabel: `경력 ${r.u_career_years}년`,
+      distanceKm,
+      temp: round1(r.u_temp),
+      completedJobs: r.u_completed_jobs,
+      rehires: r.u_rehires,
+      tagsCount: tags.length,
+      noShows: r.u_no_shows,
+      tags: tags.slice(0, 3),
+      message: r.message,
+      available: r.available,
+      proposedPay: r.proposed_pay ?? undefined,
+      status: r.status,
+      roomId: r.room_id ?? undefined,
+    };
+  });
+
+  return { myApplications, applicants };
+}
+
+export async function getApplicationRow(db: D1Database, applicationId: string) {
+  return db.prepare('SELECT * FROM applications WHERE id = ?').bind(applicationId).first<ApplicationRow>();
+}
+
+export async function getApplicationDtoForApplicant(db: D1Database, applicationId: string) {
+  const row = await db
+    .prepare(
+      `SELECT a.*, r.id AS room_id FROM applications a LEFT JOIN rooms r ON r.application_id = a.id
+       WHERE a.id = ? AND a.applicant_id = (SELECT applicant_id FROM applications WHERE id = ?)`,
+    )
+    .bind(applicationId, applicationId)
+    .first<ApplicationRow & { room_id: string | null }>();
+  return row ? toApplicationDto(row, row.room_id) : null;
+}
+
+/* ───────────── 채팅방 · 메시지 ───────────── */
+
+export async function loadRooms(db: D1Database, viewerId: string, roomId?: string) {
+  const sql = roomId
+    ? `SELECT * FROM rooms WHERE id = ? AND (contractor_id = ? OR applicant_id = ?)`
+    : `SELECT * FROM rooms WHERE contractor_id = ? OR applicant_id = ? ORDER BY updated_at DESC`;
+  const bind = roomId ? [roomId, viewerId, viewerId] : [viewerId, viewerId];
+  const { results } = await db.prepare(sql).bind(...bind).all<RoomRow>();
+  const rooms = results ?? [];
+  if (rooms.length === 0) return [];
+
+  const ids = rooms.map((r) => r.id);
+  const ph = ids.map(() => '?').join(',');
+
+  const [appsRes, msgsRes, reviewsRes, readsRes] = await Promise.all([
+    db.prepare(`SELECT * FROM applications WHERE id IN (${rooms.map(() => '?').join(',')})`).bind(...rooms.map((r) => r.application_id)).all<ApplicationRow>(),
+    db.prepare(`SELECT * FROM messages WHERE room_id IN (${ph}) ORDER BY created_at ASC, id ASC`).bind(...ids).all<MessageRow>(),
+    db.prepare(`SELECT * FROM reviews WHERE room_id IN (${ph}) ORDER BY created_at ASC`).bind(...ids).all<ReviewRow>(),
+    db.prepare(`SELECT * FROM room_reads WHERE user_id = ? AND room_id IN (${ph})`).bind(viewerId, ...ids).all<{ room_id: string; user_id: string; last_read_at: number }>(),
+  ]);
+
+  const appById = new Map((appsRes.results ?? []).map((a) => [a.id, a]));
+  const jobIds = Array.from(new Set(rooms.map((r) => r.job_id)));
+  const jobPh = jobIds.map(() => '?').join(',');
+  const jobsRes = await db
+    .prepare(`SELECT id, owner_id, title, pay_type, pay_amount FROM jobs WHERE id IN (${jobPh})`)
+    .bind(...jobIds)
+    .all<Pick<JobRow, 'id' | 'owner_id' | 'title' | 'pay_type' | 'pay_amount'>>();
+  const jobById = new Map((jobsRes.results ?? []).map((j) => [j.id, j]));
+
+  const userIds = Array.from(new Set(rooms.flatMap((r) => [r.contractor_id, r.applicant_id])));
+  const userPh = userIds.map(() => '?').join(',');
+  const usersRes = await db
+    .prepare(`SELECT id, name, initial, temp, completed_jobs, rehires, tags_received, no_shows FROM users WHERE id IN (${userPh})`)
+    .bind(...userIds)
+    .all<Pick<UserRow, 'id' | 'name' | 'initial' | 'temp' | 'completed_jobs' | 'rehires' | 'tags_received' | 'no_shows'>>();
+  const userById = new Map((usersRes.results ?? []).map((u) => [u.id, u]));
+
+  const messagesByRoom = groupBy((msgsRes.results ?? []), (m) => m.room_id);
+  const reviewsByMessage = new Map((reviewsRes.results ?? []).filter((r) => r.message_id).map((r) => [r.message_id as string, r]));
+  const readsByRoom = new Map((readsRes.results ?? []).map((r) => [r.room_id, r.last_read_at]));
+
+  const dtos = rooms.map((room) => {
+    const app = appById.get(room.application_id);
+    const job = jobById.get(room.job_id);
+    const iAmContractor = room.contractor_id === viewerId;
+    const peerId = iAmContractor ? room.applicant_id : room.contractor_id;
+    const peer = userById.get(peerId);
+    const peerRole: 'contractor' | 'applicant' = iAmContractor ? 'applicant' : 'contractor';
+    const lastRead = readsByRoom.get(room.id) ?? 0;
+    const rawMessages = messagesByRoom.get(room.id) ?? [];
+
+    const messages = rawMessages.map((m) => {
+      const mine = m.sender_id === viewerId;
+      const from = m.sender_id === null ? 'system' : mine ? 'me' : 'them';
+      const base: Record<string, unknown> = {
+        id: m.id,
+        from,
+        kind: m.kind,
+        text: m.text,
+        time: clockLabel(m.created_at),
+        createdAt: m.created_at,
+      };
+      if (m.kind === 'confirm' && m.confirm_json) {
+        try {
+          base.confirm = JSON.parse(m.confirm_json);
+        } catch {
+          /* 무시 */
+        }
+      }
+      if (m.kind === 'review') {
+        let parsed: { tags?: string[]; delta?: number; note?: string } = {};
+        try {
+          parsed = m.review_json ? JSON.parse(m.review_json) : {};
+        } catch {
+          parsed = {};
+        }
+        const reviewRow = reviewsByMessage.get(m.id);
+        const direction = reviewRow && reviewRow.reviewer_id === viewerId ? 'to-them' : 'to-me';
+        base.review = {
+          tags: parsed.tags ?? [],
+          delta: parsed.delta ?? 0,
+          note: parsed.note,
+          direction,
+        };
+      }
+      return base;
+    });
+
+    const unread = rawMessages.filter(
+      (m) => m.kind === 'text' && m.sender_id !== null && m.sender_id !== viewerId && m.created_at > lastRead,
+    ).length;
+
+    const reviewedByMe = iAmContractor ? !!room.reviewed_by_contractor : !!room.reviewed_by_applicant;
+    const reviewedByThem = iAmContractor ? !!room.reviewed_by_applicant : !!room.reviewed_by_contractor;
+
+    return {
+      id: room.id,
+      jobId: room.job_id,
+      peerName: peer?.name ?? '알 수 없음',
+      peerInitial: peer?.initial ?? '?',
+      peerTemp: round1(peer?.temp ?? 36.5),
+      peerLevel:
+        peerRole === 'applicant' && peer
+          ? levelOf({
+              temp: peer.temp,
+              completedJobs: peer.completed_jobs,
+              rehires: peer.rehires,
+              tagsCount: parseJsonArray(peer.tags_received).length,
+              noShows: peer.no_shows,
+            })
+          : undefined,
+      peerRole,
+      jobTitle: job?.title ?? '공고',
+      payLabel: job ? formatPay(job.pay_type, job.pay_amount) : '',
+      status: room.status,
+      unread,
+      messages,
+      updatedAt: room.updated_at,
+      myApplicationId: iAmContractor ? undefined : app?.id,
+      applicantId: iAmContractor ? app?.id : undefined,
+      reviewedByMe,
+      reviewedByThem,
+    };
+  });
+
+  return dtos;
+}
+
+export async function getRoomDto(db: D1Database, roomId: string, viewerId: string) {
+  const list = await loadRooms(db, viewerId, roomId);
+  return list[0] ?? null;
+}
+
+function groupBy<T>(list: T[], keyOf: (item: T) => string): Map<string, T[]> {
+  const map = new Map<string, T[]>();
+  for (const item of list) {
+    const k = keyOf(item);
+    const arr = map.get(k) ?? [];
+    arr.push(item);
+    map.set(k, arr);
+  }
+  return map;
+}
+
+/* ───────────── 구직글 · 알림 ───────────── */
+
+export async function loadSeekers(db: D1Database, viewerId: string | null, limit = 100) {
+  const { results } = await db
+    .prepare(
+      `SELECT s.*, u.name AS u_name, u.initial AS u_initial, u.dong AS u_dong, u.career_years AS u_career_years
+       FROM seeker_posts s JOIN users u ON u.id = s.user_id
+       ORDER BY s.created_at DESC LIMIT ?`,
+    )
+    .bind(limit)
+    .all<SeekerPostRow & { u_name: string; u_initial: string; u_dong: string; u_career_years: number }>();
+  return (results ?? []).map((r) => ({
+    id: r.id,
+    name: r.u_name,
+    initial: r.u_initial,
+    dong: r.u_dong,
+    careerYears: r.u_career_years,
+    process: r.process,
+    role: r.role,
+    title: r.title,
+    body: r.body,
+    payType: r.pay_type,
+    payAmount: r.pay_amount,
+    available: r.available,
+    createdAt: r.created_at,
+    mine: viewerId ? r.user_id === viewerId : false,
+  }));
+}
+
+export async function loadNotices(db: D1Database, userId: string, limit = 100) {
+  const { results } = await db
+    .prepare('SELECT * FROM notices WHERE user_id = ? ORDER BY created_at DESC LIMIT ?')
+    .bind(userId, limit)
+    .all<NoticeRow>();
+  return (results ?? []).map((n) => ({
+    id: n.id,
+    kind: n.kind,
+    title: n.title,
+    body: n.body,
+    createdAt: n.created_at,
+    read: !!n.read,
+  }));
+}
+
+export function noticeStmt(
+  db: D1Database,
+  userId: string,
+  kind: string,
+  title: string,
+  body: string,
+  now: number,
+): D1PreparedStatement {
+  return db
+    .prepare('INSERT INTO notices (id, user_id, kind, title, body, read, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)')
+    .bind(`notice_${crypto.randomUUID()}`, userId, kind, title, body, now);
+}
+
+export async function loadFavorites(db: D1Database, userId: string): Promise<string[]> {
+  const { results } = await db
+    .prepare('SELECT job_id FROM favorites WHERE user_id = ? ORDER BY created_at DESC')
+    .bind(userId)
+    .all<{ job_id: string }>();
+  return (results ?? []).map((r) => r.job_id);
+}
+
+export { DONG_LIST };

@@ -1,0 +1,60 @@
+import { requireUser } from '../../../_lib/auth';
+import { ApiError, badRequest, json, readJson, vStr } from '../../../_lib/http';
+import { getRoomDto, noticeStmt } from '../../../_lib/repo';
+import { roomContext } from '../../../_lib/room';
+import type { PagesContext } from '../../../_lib/types';
+
+/** POST /api/rooms/:roomId/confirm — 작업 확정 카드 보내기 */
+export const onRequestPost = async ({ request, env, params }: PagesContext): Promise<Response> => {
+  const { user } = await requireUser(request, env.DB);
+  const { room, job, peerId, peer } = await roomContext(env.DB, params.roomId, user.id);
+  if (room.status !== '지원완료' && room.status !== '채팅중') {
+    throw new ApiError(409, 'invalid_state', '이미 작업이 확정됐거나 종료된 채팅방이에요.');
+  }
+
+  const body = await readJson(request);
+  const rawCard = (body.card && typeof body.card === 'object' ? body.card : body) as Record<string, unknown>;
+  const card = {
+    dateLabel: vStr(rawCard.dateLabel, '날짜', { min: 1, max: 40 }),
+    timeLabel: vStr(rawCard.timeLabel, '시간', { min: 1, max: 20 }),
+    address: vStr(rawCard.address, '장소', { min: 1, max: 120 }),
+    payLabel: vStr(rawCard.payLabel, '조건', { min: 1, max: 60 }),
+    payNote: vStr(rawCard.payNote, '지급 안내', { min: 0, max: 60, optional: true }),
+  };
+  if (!card.address) throw badRequest('장소를 입력해 주세요.');
+
+  const now = Date.now();
+  const statements = [
+    env.DB.prepare(
+      `INSERT INTO messages (id, room_id, sender_id, kind, text, confirm_json, created_at)
+       VALUES (?, ?, ?, 'confirm', '작업 확정', ?, ?)`,
+    ).bind(`msg_${crypto.randomUUID()}`, room.id, user.id, JSON.stringify(card), now),
+    env.DB.prepare(
+      `INSERT INTO messages (id, room_id, sender_id, kind, text, created_at)
+       VALUES (?, ?, NULL, 'system', '작업이 확정됐어요. 양쪽 내 활동에 표시됩니다.', ?)`,
+    ).bind(`msg_${crypto.randomUUID()}`, room.id, now + 1),
+    env.DB.prepare(`UPDATE rooms SET status = '작업확정', updated_at = ? WHERE id = ?`).bind(now, room.id),
+    env.DB.prepare(`UPDATE applications SET status = '작업확정' WHERE id = ?`).bind(room.application_id),
+    env.DB.prepare(`UPDATE jobs SET status = '마감', confirmed_with = ? WHERE id = ?`).bind(peer?.name ?? null, job.id),
+    noticeStmt(
+      env.DB,
+      user.id,
+      'hired',
+      '작업을 확정했어요',
+      `${job.title} · ${card.dateLabel} ${card.timeLabel}`,
+      now,
+    ),
+    noticeStmt(
+      env.DB,
+      peerId,
+      'hired',
+      '작업이 확정됐어요',
+      `${job.title} · ${card.dateLabel} ${card.timeLabel}`,
+      now,
+    ),
+  ];
+  await env.DB.batch(statements);
+
+  const dto = await getRoomDto(env.DB, room.id, user.id);
+  return json({ ok: true, room: dto });
+};

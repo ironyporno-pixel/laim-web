@@ -38,3 +38,76 @@ python3 -m http.server 8000
   - 전화번호가 없을 때 CTA 버튼은 `prompt:` 대신 `#` 링크가 되고, 클릭하면 상담 요청 내용을 공유(Web Share API)하거나 클립보드에 복사한 뒤 토스트를 띄웁니다.
   - 그 외 디자인·기능·`localStorage` 키는 기존 미니앱과 동일합니다.
   - 견적 스튜디오는 글꼴 파일을 번들하지 않고 시스템/locally 설치된 Pretendard 폰트 스택을 사용합니다(원본과 동일).
+
+---
+
+## API · D1 (라임 앱 실서버, 2026-12-22 연결)
+
+`https://laim.co.kr/api/*` 는 이 저장소의 `functions/api/` (Cloudflare Pages Functions) 가 서빙하고,
+데이터는 Cloudflare D1 **`laim-db`** (`f4e531f6-b6dc-4095-9dc8-aaba38e58246`, APAC) 에 저장됩니다.
+
+| 경로 | 내용 |
+| --- | --- |
+| `functions/api/` | REST API (아래 표) |
+| `functions/_lib/` | 인증(PBKDF2 PIN·세션 토큰), 검증, D1 조회/DTO 변환, 도메인 규칙(등급·신뢰도) |
+| `migrations/0001_init.sql` | D1 스키마 (users, sessions, jobs, job_photos, applications, rooms, messages, reviews, room_reads, seeker_posts, notices, favorites) |
+| `wrangler.toml` | Pages 프로젝트 설정 + D1 바인딩 `DB` → `laim-db` |
+
+### 인증
+
+- 휴대폰 번호(숫자만) + 숫자 PIN(4~6자리). 가입 시 PIN 은 PBKDF2-SHA256(10만 회, 사용자별 salt)으로 해시 저장.
+- 로그인 성공 시 64자리 hex 세션 토큰을 발급(90일)하고, D1 `sessions` 에는 SHA-256 해시만 저장.
+- 요청 헤더 `Authorization: Bearer <token>`.
+- ※ 실제 문자(SMS) 인증은 아직 없습니다 — 번호 소유 확인 없이 가입됩니다(다음 단계).
+
+### 엔드포인트 요약
+
+| 메서드 · 경로 | 설명 |
+| --- | --- |
+| `GET /api/health` | 서버·D1 상태 (`{ok, db, version}`) — 앱이 체험/실서버 모드 판별에 사용 |
+| `POST /api/auth/register` | `{phone, name, pin}` → `{token, profile}` |
+| `POST /api/auth/login` | `{phone, pin}` → `{token, profile}` |
+| `POST /api/auth/logout` | 현재 세션 토큰 삭제 |
+| `GET /api/me` · `PATCH /api/me` | 내 프로필 조회 / 수정(이름·동네·주력 공정·역할·경력·소개·장비·사진). 신뢰도·등급·인증 배지는 서버만 변경 |
+| `GET /api/me/reviews` | 내가 받은 후기 목록 |
+| `GET /api/jobs` | 공고 목록 (`process`, `role`, `urgent=1`, `q`, `status`, `mine=1`, `limit`, `offset`) — 모집 중 + 내 공고 + 내가 지원한 공고 |
+| `GET /api/jobs/:id` · `PATCH /api/jobs/:id` | 공고 상세(내 지원 포함) / 올린 사람이 `모집중`↔`마감` 전환 |
+| `POST /api/jobs` | 공고 등록(사진 최대 5장, data URL) |
+| `POST /api/jobs/:id/apply` | 지원 → 지원 내역 + 채팅방 자동 생성 (같은 공고 중복 지원은 기존 것 반환) |
+| `GET /api/applications` | 내 지원(`myApplications`) + 내 공고의 지원자(`applicants`) |
+| `PATCH /api/applications/:id` | `다음에` / 되돌리기(`지원완료`) |
+| `POST /api/applications/:id/chat` | (발주자) 지원자와 채팅방 열기 — 없으면 생성, `지원완료`→`채팅중` |
+| `GET /api/rooms` · `GET /api/rooms/:roomId` | 내 채팅방 목록(+메시지·안읽음) / 채팅방 하나 |
+| `GET/POST /api/rooms/:roomId/messages` | 메시지 조회 / 보내기(작업 완료된 방은 읽기 전용) |
+| `POST /api/rooms/:roomId/read` | 읽음 처리(안읽음 0) |
+| `POST /api/rooms/:roomId/confirm` | 작업 확정 카드 → `작업확정`, 공고 `마감`·`confirmedWith` |
+| `POST /api/rooms/:roomId/complete` | 작업 완료 → 양쪽 신뢰도 +1.0°, 완료 작업 +1 |
+| `POST /api/rooms/:roomId/review` | 추천 태그·한 줄 후기 → 상대 신뢰도 상승(태그 0.5°/개 최대 1.5° + 재호출 2.0°), 받은 태그 누적 |
+| `GET/POST /api/seekers` · `DELETE /api/seekers/:id` | 구직글 |
+| `GET /api/notices` · `POST /api/notices/read` | 알림 / 하나(`id`)·전체(`all:true`) 읽음 |
+| `POST /api/favorites/:jobId` | 찜 토글 |
+| `GET /api/sync` | 앱 화면 상태 한 번에 불러오기(프로필·공고·지원/지원자·채팅방·구직글·알림·찜) |
+
+- 모든 응답은 JSON 이며 성공은 `{ "ok": true, ... }`, 실패는 `{ "ok": false, "code": "...", "error": "..." }` (400/401/403/404/409/413/5xx).
+- CORS 는 `laim.co.kr`, `www.laim.co.kr`, `*.laim-web.pages.dev`, `localhost`·`127.0.0.1` Origin 만 허용합니다 (`functions/api/_middleware.ts`).
+- 시드(체험) 데이터는 실서버로 이관하지 않았습니다 — 실제 회원이 없을 때의 빈 화면은 정상이며, 체험 모드(시드)는 로그인 전 "둘러보기"로 그대로 볼 수 있습니다.
+
+### D1 운영
+
+```bash
+# 스키마 적용(최초 1회, 이미 완료됨)
+wrangler d1 execute laim-db --remote --file migrations/0001_init.sql
+
+# 백업(JSON SQL 덤프)
+wrangler d1 export laim-db --remote --output=backup-$(date +%F).sql
+
+# 복구
+wrangler d1 execute laim-db --remote --file=backup-2026-12-22.sql
+
+# 조회
+wrangler d1 execute laim-db --remote --command "SELECT COUNT(*) FROM users"
+```
+
+- 무료 플랜 한도: 하루 읽기 500만 행 / 쓰기 10만 행 / 저장 5GB — 현재 규모(수백 명)에서는 충분합니다. 유료 결제는 필요 없습니다.
+- D1 무료 플랜에는 자동 시점 복구(Time Travel 30일)가 포함되어 있어 실수로 지운 경우 복원 시점을 지정해 되돌릴 수 있습니다.
+- `wrangler.toml` 이 저장소에 들어 있어 GitHub `main` 푸시만으로 Functions 빌드와 D1 바인딩이 함께 배포됩니다.

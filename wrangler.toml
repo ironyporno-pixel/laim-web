@@ -1,0 +1,11 @@
+name = "laim-web"
+compatibility_date = "2026-12-21"
+pages_build_output_dir = "."
+
+# Cloudflare Pages Functions (/api/*) 가 쓰는 D1 바인딩.
+# GitHub main 푸시 → 자동 빌드/배포 때 이 설정이 그대로 적용된다.
+[[d1_databases]]
+binding = "DB"
+database_name = "laim-db"
+database_id = "f4e531f6-b6dc-4095-9dc8-aaba38e58246"
+preview_database_id = "f4e531f6-b6dc-4095-9dc8-aaba38e58246"

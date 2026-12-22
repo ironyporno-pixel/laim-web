@@ -1,0 +1,54 @@
+import { requireUser } from '../../../_lib/auth';
+import { COMPLETE_DELTA, clampTemp, round1 } from '../../../_lib/domain';
+import { ApiError, json } from '../../../_lib/http';
+import { getRoomDto, noticeStmt, toProfile } from '../../../_lib/repo';
+import { roomContext } from '../../../_lib/room';
+import type { PagesContext, UserRow } from '../../../_lib/types';
+
+/** POST /api/rooms/:roomId/complete — 작업 완료 처리 (양쪽 신뢰도 +1.0°, 완료 작업 +1건) */
+export const onRequestPost = async ({ request, env, params }: PagesContext): Promise<Response> => {
+  const { user } = await requireUser(request, env.DB);
+  const { room, job, peerId } = await roomContext(env.DB, params.roomId, user.id);
+  if (room.status !== '작업확정') {
+    throw new ApiError(409, 'invalid_state', '작업 확정 상태일 때만 완료 처리할 수 있어요.');
+  }
+
+  const meRow = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(user.id).first<UserRow>();
+  const peerRow = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(peerId).first<UserRow>();
+  if (!meRow || !peerRow) throw new ApiError(404, 'not_found', '참여자를 찾을 수 없어요.');
+
+  const meBefore = round1(meRow.temp);
+  const meAfter = clampTemp(meBefore + COMPLETE_DELTA);
+  const peerAfter = clampTemp(round1(peerRow.temp) + COMPLETE_DELTA);
+  const now = Date.now();
+
+  const statements = [
+    env.DB.prepare(
+      `INSERT INTO messages (id, room_id, sender_id, kind, text, created_at)
+       VALUES (?, ?, NULL, 'system', ?, ?)`,
+    ).bind(
+      `msg_${crypto.randomUUID()}`,
+      room.id,
+      `작업이 완료됐어요 · 신뢰도 +${COMPLETE_DELTA.toFixed(1)}° (${meBefore.toFixed(1)}° → ${meAfter.toFixed(1)}°)`,
+      now,
+    ),
+    env.DB.prepare(`UPDATE rooms SET status = '작업완료', updated_at = ? WHERE id = ?`).bind(now, room.id),
+    env.DB.prepare(`UPDATE applications SET status = '작업완료' WHERE id = ?`).bind(room.application_id),
+    env.DB.prepare(`UPDATE jobs SET status = '완료' WHERE id = ?`).bind(job.id),
+    env.DB.prepare('UPDATE users SET temp = ?, completed_jobs = completed_jobs + 1 WHERE id = ?').bind(
+      meAfter,
+      user.id,
+    ),
+    env.DB.prepare('UPDATE users SET temp = ?, completed_jobs = completed_jobs + 1 WHERE id = ?').bind(
+      peerAfter,
+      peerId,
+    ),
+    noticeStmt(env.DB, user.id, 'hired', '작업이 완료됐어요', `${job.title} · 추천 태그를 남겨 보세요`, now),
+    noticeStmt(env.DB, peerId, 'hired', '작업이 완료됐어요', `${job.title} · 추천 태그를 남겨 보세요`, now),
+  ];
+  await env.DB.batch(statements);
+
+  const updatedMe = (await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(user.id).first<UserRow>()) as UserRow;
+  const dto = await getRoomDto(env.DB, room.id, user.id);
+  return json({ ok: true, room: dto, me: toProfile(updatedMe) });
+};

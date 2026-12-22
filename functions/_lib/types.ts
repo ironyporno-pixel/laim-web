@@ -1,0 +1,162 @@
+/** Cloudflare Pages Functions 에서 쓰는 최소 타입 (외부 의존성 없이 컴파일되도록 직접 선언) */
+
+export interface D1Meta {
+  changes?: number;
+  last_row_id?: number;
+  duration?: number;
+  served_by?: string;
+}
+
+export interface D1Result<T = unknown> {
+  results?: T[];
+  success: boolean;
+  meta: D1Meta;
+}
+
+export interface D1PreparedStatement {
+  bind(...values: unknown[]): D1PreparedStatement;
+  first<T = unknown>(colName?: string): Promise<T | null>;
+  all<T = unknown>(): Promise<D1Result<T>>;
+  run(): Promise<D1Result>;
+}
+
+export interface D1Database {
+  prepare(query: string): D1PreparedStatement;
+  batch(statements: D1PreparedStatement[]): Promise<D1Result[]>;
+  exec(query: string): Promise<unknown>;
+}
+
+export interface Env {
+  DB: D1Database;
+  CF_PAGES?: string;
+  CF_PAGES_BRANCH?: string;
+  CF_PAGES_COMMIT_SHA?: string;
+}
+
+export interface PagesContext {
+  request: Request;
+  env: Env;
+  params: Record<string, string>;
+  data: Record<string, unknown>;
+  next: () => Promise<Response>;
+  waitUntil: (promise: Promise<unknown>) => void;
+}
+
+export interface UserRow {
+  id: string;
+  phone: string;
+  pin_hash: string;
+  pin_salt: string;
+  name: string;
+  initial: string;
+  dong: string;
+  processes: string;
+  role: string;
+  career_years: number;
+  bio: string;
+  equipment: string;
+  photo_uri: string | null;
+  temp: number;
+  completed_jobs: number;
+  rehires: number;
+  tags_received: string;
+  no_shows: number;
+  verified_biz: number;
+  verified_phone: number;
+  response_rate: number;
+  created_at: number;
+}
+
+export interface JobRow {
+  id: string;
+  owner_id: string;
+  urgent: number;
+  process: string;
+  role: string;
+  title: string;
+  short_title: string;
+  site: string;
+  dong: string;
+  lat: number;
+  lng: number;
+  start_date: string;
+  period_days: number;
+  time_range: string;
+  pay_type: string;
+  pay_amount: number;
+  memo: string;
+  image_key: string | null;
+  status: string;
+  confirmed_with: string | null;
+  created_at: number;
+}
+
+export interface ApplicationRow {
+  id: string;
+  job_id: string;
+  applicant_id: string;
+  message: string;
+  available: string;
+  proposed_pay: number | null;
+  status: string;
+  created_at: number;
+}
+
+export interface RoomRow {
+  id: string;
+  job_id: string;
+  application_id: string;
+  contractor_id: string;
+  applicant_id: string;
+  status: string;
+  reviewed_by_contractor: number;
+  reviewed_by_applicant: number;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface MessageRow {
+  id: string;
+  room_id: string;
+  sender_id: string | null;
+  kind: string;
+  text: string;
+  confirm_json: string | null;
+  review_json: string | null;
+  created_at: number;
+}
+
+export interface ReviewRow {
+  id: string;
+  room_id: string;
+  reviewer_id: string;
+  reviewee_id: string;
+  tags: string;
+  delta: number;
+  note: string | null;
+  message_id: string | null;
+  created_at: number;
+}
+
+export interface SeekerPostRow {
+  id: string;
+  user_id: string;
+  process: string;
+  role: string;
+  title: string;
+  body: string;
+  pay_type: string;
+  pay_amount: number;
+  available: string;
+  created_at: number;
+}
+
+export interface NoticeRow {
+  id: string;
+  user_id: string;
+  kind: string;
+  title: string;
+  body: string;
+  read: number;
+  created_at: number;
+}
