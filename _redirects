@@ -1,9 +1,23 @@
-# laim.co.kr/app — Expo Router 웹 빌드 SPA 딥링크 폴백
-# 동적 라우트(/app/job/:id 등)로 바로 들어오거나 새로고침해도
-# Cloudflare Pages가 루트(/)가 아닌 /app/ 셸을 200으로 돌려주게 합니다.
-# 정적 자산(/app/_expo, /app/assets)과 정적 라우트(/app/home.html 등)는
-# 이 규칙들과 매칭되지 않아 그대로 서빙됩니다.
+# laim.co.kr/app — Expo Router 웹 빌드(output: single) SPA 딥링크 폴백
+# /app/ 셸(index.html)을 각 라우트 URL에 200으로 돌려주어,
+# 앱 안에서 이동하다 새로고침하거나 링크로 바로 들어와도
+# Cloudflare Pages 루트(/)가 아닌 /app/ 앱이 뜨게 합니다.
 
+# 정적 라우트
+/app/home        /app/  200
+/app/home/       /app/  200
+/app/work        /app/  200
+/app/work/       /app/  200
+/app/chats       /app/  200
+/app/chats/      /app/  200
+/app/my          /app/  200
+/app/my/         /app/  200
+/app/register    /app/  200
+/app/register/   /app/  200
+/app/profile     /app/  200
+/app/profile/    /app/  200
+
+# 동적 라우트
 /app/job/:id              /app/  200
 /app/job/:id/             /app/  200
 /app/applicants/:jobId    /app/  200
