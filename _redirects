@@ -16,6 +16,8 @@
 /app/my/         /app/  200
 /app/work        /app/  200
 /app/work/       /app/  200
+/app/reviews     /app/  200
+/app/reviews/    /app/  200
 /app/register    /app/  200
 /app/register/   /app/  200
 /app/seeker      /app/  200
