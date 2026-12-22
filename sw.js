@@ -21,6 +21,8 @@ self.addEventListener('fetch', function (event) {
   var url;
   try { url = new URL(req.url); } catch (e) { return; }
   if (url.origin !== self.location.origin) return;
+  // /app/ (Expo 앱 웹 빌드)는 가로채지 않고 브라우저 기본(네트워크) 동작으로 통과
+  if (url.pathname === '/app' || url.pathname.indexOf('/app/') === 0) return;
 
   event.respondWith(
     fetch(req).then(function (res) {
