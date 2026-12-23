@@ -1,0 +1,59 @@
+import { createSession, getUserById, hashPin, randomHex, safeEqual, sha256Hex } from '../../../_lib/auth';
+import { ApiError, json, normPhone, readJson, vStr } from '../../../_lib/http';
+import { isAdminUser } from '../../../_lib/admin';
+import { toProfile } from '../../../_lib/repo';
+import type { PagesContext, UserRow } from '../../../_lib/types';
+
+/**
+ * POST /api/auth/otp/verify — 인증번호 확인.
+ * 가입된 번호면 그대로 로그인, 새 번호면 이름(활동명)을 물은 뒤(name 없이 부르면 { needsName: true }) 가입시킨다.
+ */
+export const onRequestPost = async ({ request, env }: PagesContext): Promise<Response> => {
+  const body = await readJson(request);
+  const phone = normPhone(vStr(body.phone, '휴대폰 번호', { min: 10, max: 16 }));
+  const code = vStr(body.code, '인증번호', { min: 6, max: 6 });
+  if (!/^\d{6}$/.test(code)) throw new ApiError(400, 'bad_request', '인증번호 6자리를 입력해 주세요.');
+
+  const now = Date.now();
+  const otp = await env.DB.prepare('SELECT * FROM phone_otps WHERE phone = ?')
+    .bind(phone)
+    .first<{ phone: string; code_hash: string; expires_at: number; attempts: number }>();
+  if (!otp || otp.expires_at < now) {
+    throw new ApiError(400, 'otp_expired', '인증번호가 만료됐어요. 다시 받아 주세요.');
+  }
+  if (otp.attempts >= 5) {
+    throw new ApiError(429, 'otp_locked', '인증번호를 여러 번 틀렸어요. 다시 받아 주세요.');
+  }
+  const actual = await sha256Hex(`${phone}:${code}`);
+  if (!safeEqual(actual, otp.code_hash)) {
+    await env.DB.prepare('UPDATE phone_otps SET attempts = attempts + 1 WHERE phone = ?').bind(phone).run();
+    throw new ApiError(401, 'otp_mismatch', '인증번호가 맞지 않아요.');
+  }
+
+  let user = await env.DB.prepare('SELECT * FROM users WHERE phone = ?').bind(phone).first<UserRow>();
+  if (user) {
+    await env.DB.prepare('DELETE FROM phone_otps WHERE phone = ?').bind(phone).run();
+    const token = await createSession(env.DB, user.id, now);
+    return json({ ok: true, token, profile: toProfile(user, isAdminUser(user, env)), isNew: false });
+  }
+
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  if (!name) return json({ ok: true, needsName: true });
+  if (name.length > 20) throw new ApiError(400, 'bad_request', '이름은 20자까지 입력할 수 있어요.');
+
+  const id = `u_${crypto.randomUUID()}`;
+  const salt = randomHex(16);
+  // 비밀번호 없는 계정 — 아무도 모르는 임의 문자열을 PIN 자리에 넣어 PIN 로그인이 불가능하게 둔다.
+  const hash = await hashPin(randomHex(24), salt);
+  await env.DB.prepare(
+    `INSERT INTO users (id, phone, pin_hash, pin_salt, name, initial, dong, processes, role, career_years, temp, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, '잠실동', '["목공"]', '기공', 0, 36.5, ?)`,
+  )
+    .bind(id, phone, hash, salt, name, name.charAt(0), now)
+    .run();
+  await env.DB.prepare('DELETE FROM phone_otps WHERE phone = ?').bind(phone).run();
+
+  const token = await createSession(env.DB, id, now);
+  user = (await getUserById(env.DB, id)) as UserRow;
+  return json({ ok: true, token, profile: toProfile(user, isAdminUser(user, env)), isNew: true }, 201);
+};
