@@ -1,7 +1,8 @@
 import { requireUser } from '../../../_lib/auth';
 import { COMPLETE_DELTA, clampTemp, round1 } from '../../../_lib/domain';
 import { ApiError, json } from '../../../_lib/http';
-import { pushRoomEvent } from '../../../_lib/realtime';
+import { pushPeerRoomEvent, pushRoomDto } from '../../../_lib/realtime';
+import type { RoomDtoShape } from '../../../_lib/realtime';
 import { getRoomDto, noticeStmt, toProfile } from '../../../_lib/repo';
 import { roomContext } from '../../../_lib/room';
 import type { PagesContext, UserRow } from '../../../_lib/types';
@@ -52,9 +53,20 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
   const updatedMe = (await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(user.id).first<UserRow>()) as UserRow;
   const dto = await getRoomDto(env.DB, room.id, user.id);
   // 실시간: 완료 상태·신뢰도 변화·알림을 양쪽 화면에 즉시 반영
-  await Promise.all([
-    pushRoomEvent(env, room.id, peerId, 'complete', { notices: true }),
-    pushRoomEvent(env, room.id, user.id, 'complete', { notices: true }),
-  ]);
+  if (dto) {
+    await Promise.all([
+      pushPeerRoomEvent(
+        env,
+        room.id,
+        peerId,
+        dto as unknown as RoomDtoShape,
+        user,
+        room.contractor_id === user.id,
+        'complete',
+        { notices: true },
+      ),
+      pushRoomDto(env, user.id, dto, 'complete', { notices: true }),
+    ]);
+  }
   return json({ ok: true, room: dto, me: toProfile(updatedMe) });
 };

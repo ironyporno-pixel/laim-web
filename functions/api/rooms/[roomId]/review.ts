@@ -8,7 +8,8 @@ import {
   round1,
 } from '../../../_lib/domain';
 import { ApiError, badRequest, json, readJson, vStr } from '../../../_lib/http';
-import { pushRoomEvent } from '../../../_lib/realtime';
+import { pushPeerRoomEvent, pushRoomDto } from '../../../_lib/realtime';
+import type { RoomDtoShape } from '../../../_lib/realtime';
 import { getRoomDto, noticeStmt, toProfile } from '../../../_lib/repo';
 import { roomContext } from '../../../_lib/room';
 import type { PagesContext, UserRow } from '../../../_lib/types';
@@ -89,9 +90,20 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
   const updatedMe = (await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(user.id).first<UserRow>()) as UserRow;
   const dto = await getRoomDto(env.DB, room.id, user.id);
   // 실시간: 받은 후기·신뢰도 변화·알림을 양쪽 화면에 즉시 반영
-  await Promise.all([
-    pushRoomEvent(env, room.id, peerId, 'review', { notices: true }),
-    pushRoomEvent(env, room.id, user.id, 'review', { notices: true }),
-  ]);
+  if (dto) {
+    await Promise.all([
+      pushPeerRoomEvent(
+        env,
+        room.id,
+        peerId,
+        dto as unknown as RoomDtoShape,
+        user,
+        iAmContractor,
+        'review',
+        { notices: true },
+      ),
+      pushRoomDto(env, user.id, dto, 'review'),
+    ]);
+  }
   return json({ ok: true, room: dto, me: toProfile(updatedMe), delta });
 };

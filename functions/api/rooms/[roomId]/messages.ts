@@ -1,6 +1,7 @@
 import { requireUser } from '../../../_lib/auth';
 import { ApiError, json, readJson, vStr } from '../../../_lib/http';
-import { pushRoomEvent } from '../../../_lib/realtime';
+import { pushPeerRoomEvent } from '../../../_lib/realtime';
+import type { RoomDtoShape } from '../../../_lib/realtime';
 import { getRoomDto, noticeStmt } from '../../../_lib/repo';
 import { markRoomRead, roomContext } from '../../../_lib/room';
 import type { PagesContext } from '../../../_lib/types';
@@ -46,6 +47,18 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
 
   const dto = await getRoomDto(env.DB, room.id, user.id);
   // 실시간: 상대 화면의 메시지·채팅 목록 미리보기/안읽음·알림 탭에 즉시 반영
-  await pushRoomEvent(env, room.id, peerId, 'message', { notices: true, messageId: msgId });
+  // (발신자 DTO 를 받는 사람 관점으로 뒤집어 추가 조회 없이 푸시)
+  if (dto) {
+    await pushPeerRoomEvent(
+      env,
+      room.id,
+      peerId,
+      dto as unknown as RoomDtoShape,
+      user,
+      room.contractor_id === user.id,
+      'message',
+      { notices: true, messageId: msgId },
+    );
+  }
   return json({ ok: true, messageId: msgId, room: dto, jobTitle: job.title }, 201);
 };
