@@ -35,6 +35,7 @@ export function toProfile(user: UserRow, isAdmin = false) {
     dong: user.dong,
     processes: processes.length ? processes : ['목공'],
     role: user.role,
+    accountType: user.account_type || '작업자',
     careerYears: user.career_years,
     bio: user.bio,
     equipment: user.equipment,

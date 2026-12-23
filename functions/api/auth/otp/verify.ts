@@ -1,6 +1,7 @@
 import { createSession, getUserById, hashPin, randomHex, safeEqual, sha256Hex } from '../../../_lib/auth';
 import { ApiError, json, normPhone, readJson, vStr } from '../../../_lib/http';
 import { isAdminUser } from '../../../_lib/admin';
+import { ACCOUNT_TYPES, ROLES } from '../../../_lib/domain';
 import { toProfile } from '../../../_lib/repo';
 import type { PagesContext, UserRow } from '../../../_lib/types';
 
@@ -41,15 +42,24 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
   if (!name) return json({ ok: true, needsName: true });
   if (name.length > 20) throw new ApiError(400, 'bad_request', '이름은 20자까지 입력할 수 있어요.');
 
+  // 회원 유형 — 작업자면 세부 역할(반장/팀·기공·준기공·조공·인부)을, 아니면 유형 이름을 역할로 둔다
+  const accountType = typeof body.accountType === 'string' && (ACCOUNT_TYPES as readonly string[]).includes(body.accountType)
+    ? body.accountType
+    : '작업자';
+  const role =
+    accountType === '작업자'
+      ? (typeof body.role === 'string' && (ROLES as readonly string[]).includes(body.role) ? body.role : '기공')
+      : accountType;
+
   const id = `u_${crypto.randomUUID()}`;
   const salt = randomHex(16);
   // 비밀번호 없는 계정 — 아무도 모르는 임의 문자열을 PIN 자리에 넣어 PIN 로그인이 불가능하게 둔다.
   const hash = await hashPin(randomHex(24), salt);
   await env.DB.prepare(
-    `INSERT INTO users (id, phone, pin_hash, pin_salt, name, initial, dong, processes, role, career_years, temp, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, '잠실동', '["목공"]', '기공', 0, 36.5, ?)`,
+    `INSERT INTO users (id, phone, pin_hash, pin_salt, name, initial, dong, processes, role, account_type, career_years, temp, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, '잠실동', '["목공"]', ?, ?, 0, 36.5, ?)`,
   )
-    .bind(id, phone, hash, salt, name, name.charAt(0), now)
+    .bind(id, phone, hash, salt, name, name.charAt(0), role, accountType, now)
     .run();
   await env.DB.prepare('DELETE FROM phone_otps WHERE phone = ?').bind(phone).run();
 

@@ -66,6 +66,7 @@ export interface UserRow {
   dong: string;
   processes: string;
   role: string;
+  account_type?: string;
   career_years: number;
   bio: string;
   equipment: string;

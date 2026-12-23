@@ -6,6 +6,7 @@ export const PROCESSES = [
 ] as const;
 
 export const ROLES = ['반장/팀', '기공', '준기공', '조공', '인부'] as const;
+export const ACCOUNT_TYPES = ['작업자', '인테리어 업체', '건축가·설계자', '디자이너', '발주자', '기타'] as const;
 export const PAY_TYPES = ['일당', '도급', '팀', '협의'] as const;
 
 export const REVIEW_TAGS = [
