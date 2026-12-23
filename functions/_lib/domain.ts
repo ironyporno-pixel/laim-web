@@ -1,8 +1,8 @@
 /** 앱(laim-app)의 도메인 규칙을 서버에서도 똑같이 계산한다 */
 
 export const PROCESSES = [
-  '목공', '전기', '타일', '도배', '설비', '철거', '필름', '도장',
-  '바닥', '가구', '창호', '금속', '방수', '에어컨', '양중', '청소',
+  '목공', '전기', '타일', '도배', '설비', '철거', '필름', '페인트',
+  '마루', '장판', '가구', '창호', '금속', '방수', '에어컨', '양중', '청소', '기타',
 ] as const;
 
 export const ROLES = ['반장/팀', '기공', '준기공', '조공', '양중'] as const;
@@ -60,8 +60,9 @@ export const PROCESS_IMAGE: Record<string, string> = {
   설비: 'sub-plumb-faucet',
   철거: 'sub-demo-full',
   필름: 'sub-film-kitchen',
-  도장: 'sub-paper-hapji',
-  바닥: 'sub-mok-floor',
+  페인트: 'sub-paper-hapji',
+  마루: 'sub-mok-floor',
+  장판: 'sub-mok-floor',
   가구: 'sub-mok-door',
   창호: 'sub-film-door',
   금속: 'sub-mok-door',
