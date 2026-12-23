@@ -51,6 +51,8 @@ export interface RoomDtoShape {
   payLabel: string;
   status: string;
   unread: number;
+  /** 받는 사람(viewer) 기준 상대가 마지막으로 읽은 시각 — 내 메시지 '읽음' 표시용 */
+  peerLastReadAt?: number;
   messages: DtoMessage[];
   updatedAt: number;
   myApplicationId?: string;
@@ -128,14 +130,16 @@ export async function pushPeerRoomEvent(
 ): Promise<void> {
   if (!env.ROOM_HUB) return;
   try {
-    const [readRow, notices] = await Promise.all([
-      env.DB.prepare('SELECT last_read_at FROM room_reads WHERE room_id = ? AND user_id = ?')
-        .bind(roomId, peerId)
-        .first<{ last_read_at: number }>(),
+    const [readRows, notices] = await Promise.all([
+      env.DB.prepare('SELECT user_id, last_read_at FROM room_reads WHERE room_id = ? AND user_id IN (?, ?)')
+        .bind(roomId, peerId, sender.id)
+        .all<{ user_id: string; last_read_at: number }>(),
       opts.notices ? loadNotices(env.DB, peerId, 100) : Promise.resolve(undefined),
     ]);
 
-    const lastRead = readRow?.last_read_at ?? 0;
+    const readRowsList = readRows.results ?? [];
+    const lastRead = readRowsList.find((r) => r.user_id === peerId)?.last_read_at ?? 0;
+    const senderRead = readRowsList.find((r) => r.user_id === sender.id)?.last_read_at ?? 0;
     const messages = senderDto.messages.map((m) => {
       const out: DtoMessage = {
         ...m,
@@ -175,6 +179,8 @@ export async function pushPeerRoomEvent(
       payLabel: senderDto.payLabel,
       status: senderDto.status,
       unread,
+      // 받는 사람(peer)의 상대는 발신자(sender) → 발신자가 마지막으로 읽은 시각
+      peerLastReadAt: senderRead,
       messages,
       updatedAt: senderDto.updatedAt,
       myApplicationId: senderDto.applicantId,

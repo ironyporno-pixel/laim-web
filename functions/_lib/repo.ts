@@ -339,7 +339,8 @@ export async function loadRooms(db: D1Database, viewerId: string, roomId?: strin
     db.prepare(`SELECT * FROM applications WHERE id IN (${rooms.map(() => '?').join(',')})`).bind(...rooms.map((r) => r.application_id)).all<ApplicationRow>(),
     db.prepare(`SELECT * FROM messages WHERE room_id IN (${ph}) ORDER BY created_at ASC, id ASC`).bind(...ids).all<MessageRow>(),
     db.prepare(`SELECT * FROM reviews WHERE room_id IN (${ph}) ORDER BY created_at ASC`).bind(...ids).all<ReviewRow>(),
-    db.prepare(`SELECT * FROM room_reads WHERE user_id = ? AND room_id IN (${ph})`).bind(viewerId, ...ids).all<{ room_id: string; user_id: string; last_read_at: number }>(),
+    // 양쪽 참여자의 마지막 읽은 시각 — 내 안읽음 계산 + 내 메시지 '읽음' 표시(peerLastReadAt)에 쓴다
+    db.prepare(`SELECT room_id, user_id, last_read_at FROM room_reads WHERE room_id IN (${ph})`).bind(...ids).all<{ room_id: string; user_id: string; last_read_at: number }>(),
   ]);
 
   const appById = new Map((appsRes.results ?? []).map((a) => [a.id, a]));
@@ -361,7 +362,10 @@ export async function loadRooms(db: D1Database, viewerId: string, roomId?: strin
 
   const messagesByRoom = groupBy((msgsRes.results ?? []), (m) => m.room_id);
   const reviewsByMessage = new Map((reviewsRes.results ?? []).filter((r) => r.message_id).map((r) => [r.message_id as string, r]));
-  const readsByRoom = new Map((readsRes.results ?? []).map((r) => [r.room_id, r.last_read_at]));
+  const readsByRoomUser = new Map<string, number>();
+  for (const r of readsRes.results ?? []) {
+    readsByRoomUser.set(`${r.room_id}:${r.user_id}`, r.last_read_at);
+  }
 
   const dtos = rooms.map((room) => {
     const app = appById.get(room.application_id);
@@ -370,7 +374,8 @@ export async function loadRooms(db: D1Database, viewerId: string, roomId?: strin
     const peerId = iAmContractor ? room.applicant_id : room.contractor_id;
     const peer = userById.get(peerId);
     const peerRole: 'contractor' | 'applicant' = iAmContractor ? 'applicant' : 'contractor';
-    const lastRead = readsByRoom.get(room.id) ?? 0;
+    const lastRead = readsByRoomUser.get(`${room.id}:${viewerId}`) ?? 0;
+    const peerLastReadAt = readsByRoomUser.get(`${room.id}:${peerId}`) ?? 0;
     const rawMessages = messagesByRoom.get(room.id) ?? [];
 
     const messages = rawMessages.map((m) => {
@@ -438,6 +443,7 @@ export async function loadRooms(db: D1Database, viewerId: string, roomId?: strin
       payLabel: job ? formatPay(job.pay_type, job.pay_amount) : '',
       status: room.status,
       unread,
+      peerLastReadAt,
       messages,
       updatedAt: room.updated_at,
       myApplicationId: iAmContractor ? undefined : app?.id,

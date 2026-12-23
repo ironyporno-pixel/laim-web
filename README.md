@@ -123,3 +123,4 @@ wrangler d1 execute laim-db --remote --command "SELECT COUNT(*) FROM users"
   받는 사람 관점의 채팅방 DTO 와 알림 목록을 DO `/notify` 로 보내면, 그 사용자의 연결된 모든 소켓에 즉시 전달됩니다.
 - 앱은 WebSocket 이 연결돼 있으면 폴링을 멈추고, 끊기면(백오프 재연결 중) 기존 4초(채팅방)·8초(채팅 목록) 폴링으로 자연스럽게 폴백합니다.
 - 마이그레이션: `migrations/0002_ws_tickets.sql` · Worker 배포: `cd ws && npx wrangler deploy` (무료 플랜 SQLite DO + Hibernation).
+- **읽음 표시**: 채팅방 DTO 에 `peerLastReadAt`(상대가 마지막으로 읽은 시각, ms)을 포함합니다. `POST /api/rooms/:roomId/read` 는 같은 계정의 다른 기기뿐 아니라 상대에게도 `read` 이벤트로 읽은 시각을 푸시해, 발신자 화면의 내 메시지 옆 `읽음` 표시가 즉시 바뀝니다.
