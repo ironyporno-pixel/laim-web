@@ -50,7 +50,13 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
   const body = await readJson(request);
 
   const process = vEnum(body.process, '공정', PROCESSES);
-  const role = vEnum(body.role, '모집 역할', ROLES);
+  // 모집 역할은 여러 개일 수 있다 — 쉼표로 이어 보내면 하나씩 검사해 정규화한다
+  const rawRole = typeof body.role === 'string' ? body.role : '';
+  const roleList = Array.from(new Set(rawRole.split(',').map((r) => r.trim()).filter(Boolean)));
+  if (roleList.length === 0 || roleList.some((r) => !(ROLES as readonly string[]).includes(r))) {
+    throw badRequest(`모집 역할은 ${ROLES.join(' · ')} 중에서 골라 주세요.`);
+  }
+  const role = roleList.join(',');
   const title = vStr(body.title, '제목', { min: 2, max: 50 });
   const payType = vEnum(body.payType, '지급 방식', PAY_TYPES);
   const payAmount = payType === '협의' ? 0 : vInt(body.payAmount ?? 0, '금액', { min: 10000, max: 100_000_000 });

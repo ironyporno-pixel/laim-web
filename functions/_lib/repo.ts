@@ -103,8 +103,9 @@ export async function loadJobs(db: D1Database, viewerId: string | null, opts: Lo
     bind.push(opts.process);
   }
   if (opts.role) {
-    where.push('j.role = ?');
-    bind.push(opts.role);
+    // 역할이 여러 개 저장돼 있을 수 있어(쉼표로 이음) 포함 여부로 거른다
+    where.push("(',' || j.role || ',') LIKE ?");
+    bind.push(`%,${opts.role},%`);
   }
   if (opts.urgent) where.push('j.urgent = 1');
   if (opts.status) {
