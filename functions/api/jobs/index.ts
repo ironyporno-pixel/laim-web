@@ -71,7 +71,7 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
   let photos: string[] = [];
   if (body.photos !== undefined) {
     if (!Array.isArray(body.photos)) throw badRequest('사진은 배열로 보내 주세요.');
-    if (body.photos.length > 5) throw badRequest('현장 사진은 최대 5장까지 올릴 수 있어요.');
+    if (body.photos.length > 10) throw badRequest('현장 사진은 최대 10장까지 올릴 수 있어요.');
     let total = 0;
     for (const p of body.photos) {
       if (typeof p !== 'string' || (!p.startsWith('data:image/') && !p.startsWith('https://'))) {
