@@ -358,9 +358,9 @@ export async function loadRooms(db: D1Database, viewerId: string, roomId?: strin
   const userIds = Array.from(new Set(rooms.flatMap((r) => [r.contractor_id, r.applicant_id])));
   const userPh = userIds.map(() => '?').join(',');
   const usersRes = await db
-    .prepare(`SELECT id, name, initial, temp, completed_jobs, rehires, tags_received, no_shows FROM users WHERE id IN (${userPh})`)
+    .prepare(`SELECT id, name, initial, photo_uri, temp, completed_jobs, rehires, tags_received, no_shows FROM users WHERE id IN (${userPh})`)
     .bind(...userIds)
-    .all<Pick<UserRow, 'id' | 'name' | 'initial' | 'temp' | 'completed_jobs' | 'rehires' | 'tags_received' | 'no_shows'>>();
+    .all<Pick<UserRow, 'id' | 'name' | 'initial' | 'photo_uri' | 'temp' | 'completed_jobs' | 'rehires' | 'tags_received' | 'no_shows'>>();
   const userById = new Map((usersRes.results ?? []).map((u) => [u.id, u]));
 
   const messagesByRoom = groupBy((msgsRes.results ?? []), (m) => m.room_id);
@@ -430,6 +430,7 @@ export async function loadRooms(db: D1Database, viewerId: string, roomId?: strin
       jobId: room.job_id,
       peerName: peer?.name ?? '알 수 없음',
       peerInitial: peer?.initial ?? '?',
+      peerPhoto: peer?.photo_uri ?? null,
       peerTemp: round1(peer?.temp ?? 36.5),
       peerLevel:
         peerRole === 'applicant' && peer
