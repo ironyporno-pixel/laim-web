@@ -30,7 +30,7 @@ export const onRequestPatch = async ({ request, env }: PagesContext): Promise<Re
     bind.push(dong);
   }
   if (body.processes !== undefined) {
-    if (!Array.isArray(body.processes) || body.processes.length < 1 || body.processes.length > 3) {
+    if (!Array.isArray(body.processes) || body.processes.length < 1 || body.processes.length > 5) {
       throw badRequest('주력 공정은 1~3개를 골라 주세요.');
     }
     const processes = Array.from(

@@ -23,7 +23,7 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
   const role = body.role !== undefined && body.role !== '' ? vEnum(body.role, '역할', ROLES) : '기공';
   let processes: string[] = ['목공'];
   if (body.processes !== undefined) {
-    if (!Array.isArray(body.processes) || body.processes.length < 1 || body.processes.length > 3) {
+    if (!Array.isArray(body.processes) || body.processes.length < 1 || body.processes.length > 5) {
       throw new ApiError(400, 'bad_request', '주력 공정은 1~3개를 골라 주세요.');
     }
     processes = Array.from(
