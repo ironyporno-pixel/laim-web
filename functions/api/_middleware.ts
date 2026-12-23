@@ -14,6 +14,8 @@ export async function onRequest(context: PagesContext): Promise<Response> {
 
   try {
     const res = await next();
+    // WebSocket 업그레이드(101) 응답은 webSocket 핸들을 유지해야 하므로 새 Response 로 감싸지 않고 그대로 돌려준다.
+    if (res.status === 101 || (res as Response & { webSocket?: unknown }).webSocket) return res;
     const headers = new Headers(res.headers);
     for (const [key, value] of Object.entries(cors)) headers.set(key, value);
     return new Response(res.body, { status: res.status, statusText: res.statusText, headers });

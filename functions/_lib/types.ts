@@ -26,8 +26,19 @@ export interface D1Database {
   exec(query: string): Promise<unknown>;
 }
 
+export interface DurableObjectStubLike {
+  fetch(input: Request | string, init?: RequestInit): Promise<Response>;
+}
+
+export interface DurableObjectNamespaceLike {
+  idFromName(name: string): unknown;
+  get(id: unknown): DurableObjectStubLike;
+}
+
 export interface Env {
   DB: D1Database;
+  /** 실시간 채팅 Durable Object (laim-ws Worker 의 RoomHub) — wrangler.toml 의 ROOM_HUB 바인딩 */
+  ROOM_HUB?: DurableObjectNamespaceLike;
   CF_PAGES?: string;
   CF_PAGES_BRANCH?: string;
   CF_PAGES_COMMIT_SHA?: string;
@@ -41,6 +52,7 @@ export interface PagesContext {
   next: () => Promise<Response>;
   waitUntil: (promise: Promise<unknown>) => void;
 }
+
 
 export interface UserRow {
   id: string;

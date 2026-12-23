@@ -87,6 +87,8 @@ python3 -m http.server 8000
 | `GET /api/notices` · `POST /api/notices/read` | 알림 / 하나(`id`)·전체(`all:true`) 읽음 |
 | `POST /api/favorites/:jobId` | 찜 토글 |
 | `GET /api/sync` | 앱 화면 상태 한 번에 불러오기(프로필·공고·지원/지원자·채팅방·구직글·알림·찜) |
+| `POST /api/ws-ticket` | 실시간 채팅(WebSocket) 연결용 1회용 티켓(60초, `ws_tickets` 해시 저장) |
+| `GET /api/ws?ticket=...` | (WebSocket 업그레이드) 티켓 검증 → 사용자별 Durable Object(`laim-ws` 의 `RoomHub`)로 연결 |
 
 - 모든 응답은 JSON 이며 성공은 `{ "ok": true, ... }`, 실패는 `{ "ok": false, "code": "...", "error": "..." }` (400/401/403/404/409/413/5xx).
 - CORS 는 `laim.co.kr`, `www.laim.co.kr`, `*.laim-web.pages.dev`, `localhost`·`127.0.0.1` Origin 만 허용합니다 (`functions/api/_middleware.ts`).
@@ -111,3 +113,13 @@ wrangler d1 execute laim-db --remote --command "SELECT COUNT(*) FROM users"
 - 무료 플랜 한도: 하루 읽기 500만 행 / 쓰기 10만 행 / 저장 5GB — 현재 규모(수백 명)에서는 충분합니다. 유료 결제는 필요 없습니다.
 - D1 무료 플랜에는 자동 시점 복구(Time Travel 30일)가 포함되어 있어 실수로 지운 경우 복원 시점을 지정해 되돌릴 수 있습니다.
 - `wrangler.toml` 이 저장소에 들어 있어 GitHub `main` 푸시만으로 Functions 빌드와 D1 바인딩이 함께 배포됩니다.
+
+### 실시간 채팅 (WebSocket · Durable Object)
+
+- Cloudflare Pages 는 Durable Object 를 직접 정의할 수 없어서, DO(`RoomHub`)는 별도 Worker **`laim-ws`**(`ws/` 폴더)에 두고
+  `wrangler.toml` 의 `[[durable_objects.bindings]]`(`name = "ROOM_HUB"`, `script_name = "laim-ws"`)로 바인딩합니다.
+- 연결 흐름: 앱이 `POST /api/ws-ticket` → `wss://laim.co.kr/api/ws?ticket=...` → `functions/api/ws.ts` 가 티켓을 1회 소비·검증 → 사용자별 DO(`user:<userId>`).
+- 서버 푸시: `functions/_lib/realtime.ts` 의 `pushRoomEvent()` 가 메시지 전송·읽음·확정·완료·후기·지원/채팅 생성 때
+  받는 사람 관점의 채팅방 DTO 와 알림 목록을 DO `/notify` 로 보내면, 그 사용자의 연결된 모든 소켓에 즉시 전달됩니다.
+- 앱은 WebSocket 이 연결돼 있으면 폴링을 멈추고, 끊기면(백오프 재연결 중) 기존 4초(채팅방)·8초(채팅 목록) 폴링으로 자연스럽게 폴백합니다.
+- 마이그레이션: `migrations/0002_ws_tickets.sql` · Worker 배포: `cd ws && npx wrangler deploy` (무료 플랜 SQLite DO + Hibernation).

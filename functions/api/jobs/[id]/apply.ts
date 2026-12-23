@@ -1,6 +1,7 @@
 import { requireUser } from '../../../_lib/auth';
 import { formatNumber } from '../../../_lib/domain';
 import { badRequest, conflict, json, notFound, readJson, vInt, vStr } from '../../../_lib/http';
+import { pushRoomEvent } from '../../../_lib/realtime';
 import { noticeStmt } from '../../../_lib/repo';
 import type { ApplicationRow, D1PreparedStatement, JobRow, PagesContext, UserRow } from '../../../_lib/types';
 
@@ -61,6 +62,12 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
     noticeStmt(env.DB, user.id, 'apply', '지원을 보냈어요', `${job.title} · ${owner.name}`, now),
   ];
   await env.DB.batch(statements);
+
+  // 실시간: 발주자 채팅 목록·알림에 새 지원(새 채팅방)을 즉시 반영, 지원자 다른 기기에도 반영
+  await Promise.all([
+    pushRoomEvent(env, roomId, job.owner_id, 'room', { notices: true }),
+    pushRoomEvent(env, roomId, user.id, 'room', { notices: true }),
+  ]);
 
   return json(
     {

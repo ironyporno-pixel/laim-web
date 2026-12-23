@@ -1,5 +1,6 @@
 import { requireUser } from '../../../_lib/auth';
 import { ApiError, json, readJson, vStr } from '../../../_lib/http';
+import { pushRoomEvent } from '../../../_lib/realtime';
 import { getRoomDto, noticeStmt } from '../../../_lib/repo';
 import { markRoomRead, roomContext } from '../../../_lib/room';
 import type { PagesContext } from '../../../_lib/types';
@@ -44,5 +45,7 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
   await markRoomRead(env.DB, room.id, user.id, now);
 
   const dto = await getRoomDto(env.DB, room.id, user.id);
+  // 실시간: 상대 화면의 메시지·채팅 목록 미리보기/안읽음·알림 탭에 즉시 반영
+  await pushRoomEvent(env, room.id, peerId, 'message', { notices: true, messageId: msgId });
   return json({ ok: true, messageId: msgId, room: dto, jobTitle: job.title }, 201);
 };

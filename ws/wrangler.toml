@@ -1,0 +1,19 @@
+name = "laim-ws"
+main = "src/index.js"
+compatibility_date = "2026-12-21"
+
+# 실시간 채팅(WebSocket) Durable Object — 사용자별로 1개 인스턴스(user:<userId>)를 쓴다.
+# Cloudflare Pages(laim-web)의 wrangler.toml 에서 이 Worker 의 RoomHub 를 ROOM_HUB 로 바인딩한다.
+[[durable_objects.bindings]]
+name = "ROOM_HUB"
+class_name = "RoomHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoomHub"]
+
+# workers.dev 직접 접속(예비 경로)에서 티켓 검증용으로 쓰는 D1
+[[d1_databases]]
+binding = "DB"
+database_name = "laim-db"
+database_id = "f4e531f6-b6dc-4095-9dc8-aaba38e58246"

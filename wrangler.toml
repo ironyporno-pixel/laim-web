@@ -9,3 +9,10 @@ binding = "DB"
 database_name = "laim-db"
 database_id = "f4e531f6-b6dc-4095-9dc8-aaba38e58246"
 preview_database_id = "f4e531f6-b6dc-4095-9dc8-aaba38e58246"
+
+# 실시간 채팅(WebSocket) Durable Object — 별도 Worker `laim-ws`(ws/) 가 RoomHub 클래스를 정의한다.
+# Pages 는 DO 를 직접 정의할 수 없어 script_name 으로 바인딩만 한다.
+[[durable_objects.bindings]]
+name = "ROOM_HUB"
+class_name = "RoomHub"
+script_name = "laim-ws"

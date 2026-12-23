@@ -1,5 +1,6 @@
 import { requireUser } from '../../../_lib/auth';
 import { forbidden, json, notFound } from '../../../_lib/http';
+import { pushRoomEvent } from '../../../_lib/realtime';
 import { getRoomDto } from '../../../_lib/repo';
 import type { ApplicationRow, JobRow, PagesContext, RoomRow, UserRow } from '../../../_lib/types';
 
@@ -48,5 +49,8 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
   }
 
   const dto = await getRoomDto(env.DB, room.id, user.id);
+  // 실시간: 상대(지원자 또는 발주자)의 채팅 목록에 방·상태를 즉시 반영
+  const otherId = room.contractor_id === user.id ? room.applicant_id : room.contractor_id;
+  await pushRoomEvent(env, room.id, otherId, 'room', { notices: true });
   return json({ ok: true, roomId: room.id, room: dto });
 };

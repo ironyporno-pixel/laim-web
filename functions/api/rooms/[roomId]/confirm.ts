@@ -1,5 +1,6 @@
 import { requireUser } from '../../../_lib/auth';
 import { ApiError, badRequest, json, readJson, vStr } from '../../../_lib/http';
+import { pushRoomEvent } from '../../../_lib/realtime';
 import { getRoomDto, noticeStmt } from '../../../_lib/repo';
 import { roomContext } from '../../../_lib/room';
 import type { PagesContext } from '../../../_lib/types';
@@ -56,5 +57,10 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
   await env.DB.batch(statements);
 
   const dto = await getRoomDto(env.DB, room.id, user.id);
+  // 실시간: 상대 화면에 확정 카드·상태·알림 즉시 반영 (내 다른 기기 포함)
+  await Promise.all([
+    pushRoomEvent(env, room.id, peerId, 'confirm', { notices: true }),
+    pushRoomEvent(env, room.id, user.id, 'confirm', { notices: true }),
+  ]);
   return json({ ok: true, room: dto });
 };
