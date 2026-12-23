@@ -5,7 +5,7 @@ export const PROCESSES = [
   '마루', '장판', '가구', '창호', '금속', '방수', '에어컨', '양중', '청소', '폐기물', '설계', '디자인', '기타',
 ] as const;
 
-export const ROLES = ['반장/팀', '기공', '준기공', '조공', '양중'] as const;
+export const ROLES = ['반장/팀', '기공', '준기공', '조공', '인부'] as const;
 export const PAY_TYPES = ['일당', '도급', '팀', '협의'] as const;
 
 export const REVIEW_TAGS = [
