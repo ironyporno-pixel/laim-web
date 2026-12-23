@@ -26,7 +26,7 @@ import type {
 
 /* ───────────── 프로필 ───────────── */
 
-export function toProfile(user: UserRow) {
+export function toProfile(user: UserRow, isAdmin = false) {
   const tagsReceived = parseJsonArray(user.tags_received);
   const processes = parseJsonArray(user.processes);
   return {
@@ -48,6 +48,7 @@ export function toProfile(user: UserRow) {
     verifiedPhone: !!user.verified_phone,
     responseRate: user.response_rate,
     photoUri: user.photo_uri ?? null,
+    isAdmin: !!isAdmin,
   };
 }
 

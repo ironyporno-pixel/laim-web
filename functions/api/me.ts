@@ -1,3 +1,4 @@
+import { isAdminUser } from '../_lib/admin';
 import { getUserById, requireUser } from '../_lib/auth';
 import { DONG_NAMES, PROCESSES, ROLES } from '../_lib/domain';
 import { badRequest, json, readJson, vEnum, vInt, vStr } from '../_lib/http';
@@ -7,7 +8,7 @@ import type { PagesContext, UserRow } from '../_lib/types';
 /** GET /api/me — 내 프로필 */
 export const onRequestGet = async ({ request, env }: PagesContext): Promise<Response> => {
   const { user } = await requireUser(request, env.DB);
-  return json({ ok: true, profile: toProfile(user) });
+  return json({ ok: true, profile: toProfile(user, isAdminUser(user, env)), isAdmin: isAdminUser(user, env) });
 };
 
 /** PATCH /api/me — 간편 지원 프로필 편집 (신뢰도·등급·인증 배지는 서버만 바꿀 수 있다) */
@@ -84,5 +85,5 @@ export const onRequestPatch = async ({ request, env }: PagesContext): Promise<Re
   }
 
   const updated = (await getUserById(env.DB, user.id)) as UserRow;
-  return json({ ok: true, profile: toProfile(updated) });
+  return json({ ok: true, profile: toProfile(updated, isAdminUser(updated, env)), isAdmin: isAdminUser(updated, env) });
 };

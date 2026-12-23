@@ -1,7 +1,7 @@
 /* 라임 LAIM 서비스 워커
    - 최소 구성: 설치 프롬프트 요건(매니페스트 + 서비스 워커 + HTTPS) 충족
    - 네트워크 우선 전략: 항상 최신 배포를 먼저 받아오고, 오프라인일 때만 캐시로 폴백 */
-var CACHE = 'laim-v2';
+var CACHE = 'laim-v3';
 
 self.addEventListener('install', function (event) {
   self.skipWaiting();
@@ -21,8 +21,10 @@ self.addEventListener('fetch', function (event) {
   var url;
   try { url = new URL(req.url); } catch (e) { return; }
   if (url.origin !== self.location.origin) return;
-  // /app/ (Expo 앱 웹 빌드)는 가로채지 않고 브라우저 기본(네트워크) 동작으로 통과
+  // /app/ (Expo 앱 웹 빌드) · /ops-k9m2/(비공개 운영 콘솔) · /api/ 는 가로채지 않고 브라우저 기본(네트워크) 동작으로 통과
   if (url.pathname === '/app' || url.pathname.indexOf('/app/') === 0) return;
+  if (url.pathname.indexOf('/ops-k9m2') === 0) return;
+  if (url.pathname.indexOf('/api/') === 0) return;
 
   event.respondWith(
     fetch(req).then(function (res) {

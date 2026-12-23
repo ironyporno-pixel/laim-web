@@ -1,4 +1,5 @@
 import { requireUser } from '../../../_lib/auth';
+import { isAdminUser } from '../../../_lib/admin';
 import {
   REHIRE_TAG,
   REVIEW_TAGS,
@@ -105,5 +106,5 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
       pushRoomDto(env, user.id, dto, 'review'),
     ]);
   }
-  return json({ ok: true, room: dto, me: toProfile(updatedMe), delta });
+  return json({ ok: true, room: dto, me: toProfile(updatedMe, isAdminUser(updatedMe, env)), delta });
 };

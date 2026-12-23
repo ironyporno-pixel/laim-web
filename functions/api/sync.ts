@@ -1,3 +1,4 @@
+import { isAdminUser } from '../_lib/admin';
 import { requireUser } from '../_lib/auth';
 import { json } from '../_lib/http';
 import { loadApplications, loadJobs, loadNotices, loadRooms, loadSeekers, loadFavorites, toProfile } from '../_lib/repo';
@@ -23,7 +24,7 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
   return json({
     ok: true,
     serverTime: Date.now(),
-    profile: toProfile(user),
+    profile: toProfile(user, isAdminUser(user, env)),
     jobs,
     myApplications: apps.myApplications,
     applicants: apps.applicants,

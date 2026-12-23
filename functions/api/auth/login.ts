@@ -1,5 +1,6 @@
 import { createSession, hashPin, verifyPin } from '../../_lib/auth';
 import { ApiError, json, normPhone, readJson, vStr } from '../../_lib/http';
+import { isAdminUser } from '../../_lib/admin';
 import { toProfile } from '../../_lib/repo';
 import type { PagesContext, UserRow } from '../../_lib/types';
 
@@ -24,5 +25,5 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
 
   const now = Date.now();
   const token = await createSession(env.DB, user.id, now);
-  return json({ ok: true, token, profile: toProfile(user) });
+  return json({ ok: true, token, profile: toProfile(user, isAdminUser(user, env)) });
 };

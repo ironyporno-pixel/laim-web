@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /ops-k9m2/
+Disallow: /api/

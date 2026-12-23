@@ -26,6 +26,12 @@
 /app/verify/     /app/  200
 /app/profile     /app/  200
 /app/profile/    /app/  200
+/app/regulars    /app/  200
+/app/regulars/   /app/  200
+/app/ledger      /app/  200
+/app/ledger/     /app/  200
+/app/safety      /app/  200
+/app/safety/     /app/  200
 
 # 동적 라우트
 /app/job/:id              /app/  200

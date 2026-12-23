@@ -42,6 +42,8 @@ export interface Env {
   CF_PAGES?: string;
   CF_PAGES_BRANCH?: string;
   CF_PAGES_COMMIT_SHA?: string;
+  /** 관리자 휴대폰 번호(쉼표 구분). 비어 있으면 대표 번호 01094978540 */
+  ADMIN_PHONES?: string;
 }
 
 export interface PagesContext {
@@ -76,6 +78,7 @@ export interface UserRow {
   verified_biz: number;
   verified_phone: number;
   response_rate: number;
+  is_admin: number;
   created_at: number;
 }
 

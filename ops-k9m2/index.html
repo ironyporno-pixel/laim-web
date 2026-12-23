@@ -1,0 +1,753 @@
+<!doctype html>
+<html lang="ko" data-theme="black-lime">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark light">
+<title>라임 운영 콘솔</title>
+<style>
+/* =====================================================================
+   라임(LAIM) 비공개 운영 콘솔 — 관리자 전용 (검색 엔진 색인 금지)
+   · PC · 모바일 반응형 1칼럼 카드 대시보드 · 큰 글씨 · 고대비
+   · 스킨(블랙+라임 ↔ 화이트+라임)을 여기서 바로 바꾼다
+   ===================================================================== */
+:root{
+  --bg:#0E0F10; --panel:#181A1C; --panel2:#202327; --panel3:#2A2E33;
+  --line:rgba(255,255,255,.10); --line2:rgba(255,255,255,.18);
+  --ink:#FFFFFF; --ink2:#D9DDE1; --ink3:#B8BEC5;
+  --lime:#C8FF3E; --lime2:#D8FF6A; --lime-ink:#C8FF3E; --on-lime:#0E0F10;
+  --lime-dim:rgba(200,255,62,.14); --lime-line:rgba(200,255,62,.5);
+  --danger:#FF8072; --danger-dim:rgba(255,128,114,.14);
+  --ok:#7BE7A5; --ok-dim:rgba(123,231,165,.14);
+  --warn:#FFD166; --warn-dim:rgba(255,209,102,.14);
+  color-scheme:dark;
+}
+html[data-theme="white-lime"]{
+  --bg:#F6F7F8; --panel:#FFFFFF; --panel2:#F1F3F5; --panel3:#E5E8EB;
+  --line:rgba(17,19,21,.10); --line2:rgba(17,19,21,.18);
+  --ink:#111315; --ink2:#2B3036; --ink3:#4A525A;
+  --lime:#B6EE14; --lime2:#A6DE0C; --lime-ink:#3F6900; --on-lime:#111315;
+  --lime-dim:rgba(160,215,10,.22); --lime-line:rgba(63,105,0,.45);
+  --danger:#C0342A; --danger-dim:rgba(192,52,42,.10);
+  --ok:#1F7A46; --ok-dim:rgba(31,122,70,.12);
+  --warn:#7A5A00; --warn-dim:rgba(122,90,0,.12);
+  color-scheme:light;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-appearance:none;appearance:none}
+input{font:inherit;color:inherit}
+[hidden]{display:none!important}
+a{color:var(--lime-ink)}
+:focus-visible{outline:2px solid var(--lime-ink);outline-offset:2px}
+#app{max-width:1120px;margin:0 auto;padding:16px 14px 64px}
+@media(min-width:760px){#app{padding:24px 28px 80px}}
+
+/* ---------- 공통 ---------- */
+.brand{display:flex;align-items:baseline;gap:8px}
+.brand .ko{font-weight:900;font-size:26px;letter-spacing:-.6px;color:var(--lime-ink)}
+.brand .en{font-weight:800;font-size:18px;letter-spacing:.8px}
+.brand .tag{font-size:13px;font-weight:700;color:var(--ink3);margin-left:4px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px}
+.card + .card{margin-top:12px}
+.muted{color:var(--ink3)}
+.small{font-size:13.5px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.spread{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:700;border:1px solid var(--line2);background:var(--panel2);color:var(--ink2);white-space:nowrap}
+.chip.lime{background:var(--lime-dim);border-color:var(--lime-line);color:var(--lime-ink)}
+.chip.ok{background:var(--ok-dim);border-color:transparent;color:var(--ok)}
+.chip.warn{background:var(--warn-dim);border-color:transparent;color:var(--warn)}
+.chip.danger{background:var(--danger-dim);border-color:transparent;color:var(--danger)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:0 18px;border-radius:999px;font-weight:800;font-size:15px;border:1px solid var(--line2);background:var(--panel2);color:var(--ink)}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--lime);border-color:var(--lime);color:var(--on-lime)}
+.btn.danger{color:var(--danger);border-color:var(--danger)}
+.btn.sm{min-height:38px;padding:0 13px;font-size:13.5px}
+.btn:disabled{opacity:.5}
+.btn.block{width:100%}
+input[type=text],input[type=tel],input[type=password],input[type=search]{
+  width:100%;min-height:52px;padding:0 16px;border-radius:14px;border:1px solid var(--line2);background:var(--panel2);color:var(--ink);font-size:17px;font-weight:600}
+input::placeholder{color:var(--ink3);font-weight:500}
+label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margin:14px 0 6px}
+
+/* ---------- 로그인 ---------- */
+.login-wrap{min-height:calc(100vh - 80px);display:flex;align-items:center;justify-content:center}
+.login-card{width:100%;max-width:440px;background:var(--panel);border:1px solid var(--line);border-radius:26px;padding:26px 22px}
+.login-card h1{font-size:24px;line-height:1.3;margin:14px 0 4px;letter-spacing:-.5px}
+.login-card .desc{margin:0 0 6px;color:var(--ink3);font-size:14.5px}
+.login-err{margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--danger-dim);color:var(--danger);font-weight:700;font-size:14.5px}
+.login-note{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);color:var(--ink3);font-size:13px}
+
+/* ---------- 상단 ---------- */
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.top .who{font-size:14px;font-weight:700;color:var(--ink2)}
+.tabs{display:flex;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:2px 2px 10px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;min-height:46px;padding:0 16px;border-radius:999px;border:1px solid var(--line2);background:var(--panel);color:var(--ink2);font-size:15px;font-weight:800;white-space:nowrap}
+.tab.on{background:var(--lime);border-color:var(--lime);color:var(--on-lime)}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 0 12px}
+.panel-head h2{margin:0;font-size:24px;letter-spacing:-.5px}
+.panel-head p{margin:2px 0 0;color:var(--ink3);font-size:14px}
+
+/* ---------- 지표 카드 ---------- */
+.stats-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:760px){.stats-grid{grid-template-columns:repeat(3,1fr)}}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:16px}
+.stat .k{font-size:14px;font-weight:800;color:var(--ink3)}
+.stat .v{font-size:32px;font-weight:900;letter-spacing:-1px;margin-top:4px;line-height:1.15;color:var(--lime-ink)}
+.stat .sub{font-size:13px;color:var(--ink3);margin-top:2px}
+.stat.alert .v{color:var(--danger)}
+
+/* ---------- 목록 카드 ---------- */
+.list{display:flex;flex-direction:column;gap:10px}
+.item{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+.item .title{font-size:17px;font-weight:800;letter-spacing:-.2px}
+.item .meta{font-size:13.5px;color:var(--ink3);margin-top:2px;word-break:break-all}
+.item .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.item .detail{margin-top:8px;font-size:15px;color:var(--ink2);white-space:pre-wrap;word-break:break-word}
+.searchbar{display:flex;gap:8px;margin-bottom:12px}
+.searchbar input{flex:1;min-width:0}
+.empty{padding:28px 16px;text-align:center;color:var(--ink3);border:1px dashed var(--line2);border-radius:18px}
+
+/* ---------- 스킨 선택 ---------- */
+.skin-grid{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:680px){.skin-grid{grid-template-columns:1fr 1fr}}
+.skin-card{position:relative;text-align:left;border-radius:22px;padding:16px;border:2px solid var(--line2);background:var(--panel);display:flex;flex-direction:column;gap:12px}
+.skin-card.on{border-color:var(--lime);box-shadow:0 0 0 3px var(--lime-dim)}
+.skin-card .swatch{border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.skin-card .swatch.dark{background:#0E0F10;color:#FFFFFF;border:1px solid rgba(255,255,255,.12)}
+.skin-card .swatch.light{background:#F6F7F8;color:#111315;border:1px solid rgba(17,19,21,.12)}
+.skin-card .swatch .p{font-size:13px;font-weight:700;opacity:.75}
+.skin-card .swatch .b{display:inline-flex;align-self:flex-start;padding:9px 16px;border-radius:999px;font-weight:800;font-size:14px}
+.skin-card .swatch.dark .b{background:#C8FF3E;color:#0E0F10}
+.skin-card .swatch.light .b{background:#B6EE14;color:#111315}
+.skin-card .name{font-size:19px;font-weight:900}
+.skin-card .desc{font-size:13.5px;color:var(--ink3)}
+.skin-card .pick{align-self:flex-start}
+.skin-card.on .pick{background:var(--lime);border-color:var(--lime);color:var(--on-lime)}
+.theme-status{margin-top:14px;padding:14px 16px;border-radius:16px;background:var(--panel2);font-size:14.5px;font-weight:700;color:var(--ink2)}
+
+/* ---------- 토스트 ---------- */
+#toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,14px);opacity:0;pointer-events:none;z-index:90;background:var(--ink);color:var(--bg);font-weight:800;font-size:15px;padding:12px 18px;border-radius:999px;transition:opacity .18s,transform .18s;max-width:calc(100vw - 32px);text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+.loading{padding:26px;text-align:center;color:var(--ink3);font-weight:700}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- 로그인 -->
+  <section id="loginView" class="login-wrap">
+    <div class="login-card">
+      <div class="brand"><span class="ko">라임</span><span class="en">LAIM</span><span class="tag">운영 콘솔</span></div>
+      <h1>관리자 전용</h1>
+      <p class="desc">관리 권한이 있는 라임 계정으로 로그인해 주세요.</p>
+      <form id="loginForm" autocomplete="off" novalidate>
+        <label class="field" for="loginPhone">휴대폰 번호</label>
+        <input id="loginPhone" type="tel" inputmode="numeric" placeholder="01012345678" autocomplete="username">
+        <label class="field" for="loginPin">PIN (4~6자리)</label>
+        <input id="loginPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" autocomplete="current-password">
+        <button type="submit" class="btn primary block" id="loginBtn" style="margin-top:18px">로그인</button>
+        <div id="loginErr" class="login-err" hidden></div>
+      </form>
+      <p class="login-note">이 화면은 검색에 노출되지 않으며, 관리자 권한이 없는 계정으로 로그인하면 바로 접근이 차단됩니다.</p>
+    </div>
+  </section>
+
+  <!-- 운영 콘솔 -->
+  <section id="opsView" hidden>
+    <div class="top">
+      <div class="brand"><span class="ko">라임</span><span class="en">LAIM</span><span class="tag">운영 콘솔</span></div>
+      <div class="row">
+        <span class="who" id="whoami">관리자</span>
+        <button type="button" class="btn sm" id="logoutBtn">로그아웃</button>
+      </div>
+    </div>
+
+    <nav class="tabs" id="tabs" aria-label="운영 메뉴">
+      <button type="button" class="tab on" data-panel="stats">운영 현황판</button>
+      <button type="button" class="tab" data-panel="users">회원/인증 관리</button>
+      <button type="button" class="tab" data-panel="jobs">공고 관리</button>
+      <button type="button" class="tab" data-panel="reports">신고/분쟁함</button>
+      <button type="button" class="tab" data-panel="theme">스킨/설정</button>
+    </nav>
+
+    <!-- 1. 운영 현황판 -->
+    <section id="panel-stats" class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>운영 현황판</h2>
+          <p>라임 서비스의 현재 숫자를 한눈에 봅니다.</p>
+        </div>
+        <button type="button" class="btn sm" data-refresh="stats">새로고침</button>
+      </div>
+      <div id="statsBody" class="loading">불러오는 중…</div>
+    </section>
+
+    <!-- 2. 회원/인증 관리 -->
+    <section id="panel-users" class="panel" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>회원/인증 관리</h2>
+          <p>회원 목록 · 관리자 권한 · 사업자/휴대폰 인증 배지를 관리합니다.</p>
+        </div>
+        <button type="button" class="btn sm" data-refresh="users">새로고침</button>
+      </div>
+      <div class="searchbar">
+        <input id="userSearch" type="search" placeholder="이름 · 전화번호 · 동네 · 역할 검색" aria-label="회원 검색">
+        <button type="button" class="btn" id="userSearchBtn">검색</button>
+      </div>
+      <div id="usersBody" class="list"></div>
+    </section>
+
+    <!-- 3. 공고 관리 -->
+    <section id="panel-jobs" class="panel" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>공고 관리</h2>
+          <p>공고를 숨김(마감) 처리하거나 삭제합니다.</p>
+        </div>
+        <button type="button" class="btn sm" data-refresh="jobs">새로고침</button>
+      </div>
+      <div class="searchbar">
+        <input id="jobSearch" type="search" placeholder="제목 · 현장 · 동네 · 올린 사람 검색" aria-label="공고 검색">
+        <button type="button" class="btn" id="jobSearchBtn">검색</button>
+      </div>
+      <div id="jobsBody" class="list"></div>
+    </section>
+
+    <!-- 4. 신고/분쟁함 -->
+    <section id="panel-reports" class="panel" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>신고/분쟁함</h2>
+          <p>안전 · 신고 센터로 접수된 신고를 확인하고 처리 상태를 바꿉니다.</p>
+        </div>
+        <button type="button" class="btn sm" data-refresh="reports">새로고침</button>
+      </div>
+      <div class="row" id="reportFilter" style="margin-bottom:12px">
+        <button type="button" class="chip" data-rstatus="">전체</button>
+        <button type="button" class="chip" data-rstatus="접수">접수</button>
+        <button type="button" class="chip" data-rstatus="검토중">검토중</button>
+        <button type="button" class="chip" data-rstatus="처리완료">처리완료</button>
+        <button type="button" class="chip" data-rstatus="기각">기각</button>
+      </div>
+      <div id="reportsBody" class="list"></div>
+    </section>
+
+    <!-- 5. 스킨/설정 -->
+    <section id="panel-theme" class="panel" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>스킨 / 설정</h2>
+          <p>스킨을 고르면 랜딩(laim.co.kr)과 라임 앱(/app/)에 바로 반영됩니다.</p>
+        </div>
+        <button type="button" class="btn sm" data-refresh="theme">새로고침</button>
+      </div>
+      <div class="skin-grid">
+        <button type="button" class="skin-card" id="skinBlack" data-skin="black-lime" aria-pressed="false">
+          <div class="swatch dark">
+            <span class="p">라임 서비스 기본 스킨</span>
+            <span class="b">작업 등록</span>
+          </div>
+          <div>
+            <div class="name">블랙 + 라임</div>
+            <div class="desc">딥 차콜 바탕(#0E0F10) · 애시드 라임 포인트(#C8FF3E)</div>
+          </div>
+          <span class="btn sm pick">이 스킨 사용</span>
+        </button>
+        <button type="button" class="skin-card" id="skinWhite" data-skin="white-lime" aria-pressed="false">
+          <div class="swatch light">
+            <span class="p">밝은 바탕 · 가독성 우선</span>
+            <span class="b">작업 등록</span>
+          </div>
+          <div>
+            <div class="name">화이트 + 라임</div>
+            <div class="desc">오프화이트 바탕(#F6F7F8) · 순백 카드 · 차콜 글씨(#111315) · 라임 포인트(#B6EE14)</div>
+          </div>
+          <span class="btn sm pick">이 스킨 사용</span>
+        </button>
+      </div>
+      <div class="theme-status" id="themeStatus">현재 스킨을 확인하는 중…</div>
+    </section>
+  </section>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  var TOKEN_KEY = 'laim.ops.token.v1';
+  var apiBase = '/api';
+
+  var state = {
+    token: null,
+    me: null,
+    stats: null,
+    users: [],
+    jobs: [],
+    reports: [],
+    reportStatus: '',
+    themeSkin: 'black-lime',
+    panel: 'stats'
+  };
+
+  function $(id){ return document.getElementById(id); }
+  function esc(s){
+    return String(s === undefined || s === null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function fmtDate(ms){
+    try {
+      var d = new Date(ms);
+      var p = function(n){ return (n < 10 ? '0' : '') + n; };
+      return d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    } catch (e){ return ''; }
+  }
+  function fmtMoney(n){
+    try { return Number(n).toLocaleString('ko-KR') + '원'; } catch (e){ return n + '원'; }
+  }
+
+  var toastTimer = null;
+  function toast(msg){
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('on');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ t.classList.remove('on'); }, 2400);
+  }
+
+  /* ---------- 토큰 ---------- */
+  function getToken(){
+    try { return sessionStorage.getItem(TOKEN_KEY); } catch (e){ return state.token; }
+  }
+  function setToken(t){
+    state.token = t;
+    try { if (t) sessionStorage.setItem(TOKEN_KEY, t); else sessionStorage.removeItem(TOKEN_KEY); } catch (e){}
+  }
+
+  /* ---------- API ---------- */
+  function api(path, opts){
+    opts = opts || {};
+    var headers = { 'Accept': 'application/json' };
+    if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+    if (state.token) headers['Authorization'] = 'Bearer ' + state.token;
+    return fetch(apiBase + path, {
+      method: opts.method || 'GET',
+      headers: headers,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      cache: 'no-store'
+    }).then(function(res){
+      return res.text().then(function(text){
+        var payload = null;
+        try { payload = text ? JSON.parse(text) : null; } catch (e){ payload = null; }
+        if (!res.ok || (payload && payload.ok === false)) {
+          var err = new Error((payload && payload.error) || ('요청을 처리하지 못했어요 (' + res.status + ')'));
+          err.status = res.status;
+          err.code = payload && payload.code;
+          throw err;
+        }
+        return payload || {};
+      });
+    });
+  }
+
+  /* ---------- 테마 ---------- */
+  function applyTheme(skin){
+    state.themeSkin = skin === 'white-lime' ? 'white-lime' : 'black-lime';
+    document.documentElement.setAttribute('data-theme', state.themeSkin);
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', state.themeSkin === 'white-lime' ? '#F6F7F8' : '#0E0F10');
+    renderThemeState();
+  }
+
+  function fetchConfig(){
+    return fetch(apiBase + '/config', { cache: 'no-store' })
+      .then(function(r){ return r.json(); })
+      .then(function(c){ if (c && c.themeSkin) applyTheme(c.themeSkin); })
+      .catch(function(){});
+  }
+
+  /* ---------- 화면 전환 ---------- */
+  function showLogin(msg){
+    $('opsView').hidden = true;
+    $('loginView').hidden = false;
+    $('loginErr').hidden = !msg;
+    $('loginErr').textContent = msg || '';
+    if (msg) {
+      $('loginPhone').focus();
+    }
+  }
+  function showOps(){
+    $('loginView').hidden = true;
+    $('opsView').hidden = false;
+    $('whoami').textContent = (state.me ? state.me.name + ' · ' : '') + '관리자';
+    switchPanel(state.panel);
+    loadStats();
+  }
+
+  function switchPanel(name){
+    state.panel = name;
+    var panels = ['stats', 'users', 'jobs', 'reports', 'theme'];
+    panels.forEach(function(p){
+      $('panel-' + p).hidden = (p !== name);
+    });
+    var tabs = document.querySelectorAll('#tabs .tab');
+    for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle('on', tabs[i].getAttribute('data-panel') === name);
+    if (name === 'stats') loadStats();
+    if (name === 'users') loadUsers();
+    if (name === 'jobs') loadJobs();
+    if (name === 'reports') loadReports();
+    if (name === 'theme') { fetchConfig(); loadThemeState(); }
+  }
+
+  /* ---------- 운영 현황판 ---------- */
+  function loadStats(){
+    $('statsBody').className = 'loading';
+    $('statsBody').textContent = '불러오는 중…';
+    api('/admin/stats').then(function(res){
+      state.stats = res.stats;
+      if (res.stats.themeSkin) applyTheme(res.stats.themeSkin);
+      renderStats();
+    }).catch(function(err){ handleApiError(err, 'statsBody'); });
+  }
+
+  function renderStats(){
+    var s = state.stats;
+    if (!s) return;
+    var skinName = s.themeSkin === 'white-lime' ? '화이트 + 라임' : '블랙 + 라임';
+    var cards = [
+      { k: '가입자', v: s.users, sub: '누적 회원', cls: '' },
+      { k: '등록 공고', v: s.jobs, sub: '모집중 ' + s.jobsOpen + '건', cls: '' },
+      { k: '구직글', v: s.seekers, sub: '구직자 등록 글', cls: '' },
+      { k: '지원', v: s.applications, sub: '공고에 들어온 지원', cls: '' },
+      { k: '채팅방', v: s.rooms, sub: '지원 연결된 대화', cls: '' },
+      { k: '신고 대기', v: s.reportsPending, sub: '전체 신고 ' + s.reportsTotal + '건', cls: s.reportsPending > 0 ? 'alert' : '' }
+    ];
+    var html = '<div class="stats-grid">' + cards.map(function(c){
+      return '<div class="stat ' + c.cls + '"><div class="k">' + esc(c.k) + '</div><div class="v">' + esc(c.v) + '</div><div class="sub">' + esc(c.sub) + '</div></div>';
+    }).join('') + '</div>';
+    html += '<div class="card" style="margin-top:12px">' +
+      '<div class="spread"><div><div class="title" style="font-size:18px;font-weight:800">현재 스킨</div>' +
+      '<div class="meta">' + esc(skinName) + ' · 마지막 확인 ' + esc(fmtDate(s.serverTime)) + '</div></div>' +
+      '<button type="button" class="btn sm" data-goto="theme">스킨 바꾸기</button></div></div>';
+    $('statsBody').className = '';
+    $('statsBody').innerHTML = html;
+  }
+
+  /* ---------- 회원/인증 관리 ---------- */
+  function loadUsers(){
+    var q = ($('userSearch').value || '').trim();
+    $('usersBody').innerHTML = '<div class="loading">불러오는 중…</div>';
+    api('/admin/users' + (q ? ('?q=' + encodeURIComponent(q)) : '')).then(function(res){
+      state.users = res.users || [];
+      renderUsers();
+    }).catch(function(err){ handleApiError(err, 'usersBody'); });
+  }
+
+  function renderUsers(){
+    var users = state.users;
+    if (!users.length) {
+      $('usersBody').innerHTML = '<div class="empty">회원이 없어요.</div>';
+      return;
+    }
+    $('usersBody').innerHTML = users.map(function(u){
+      var badges = '';
+      badges += '<span class="chip ' + (u.verifiedPhone ? 'ok' : '') + '">' + (u.verifiedPhone ? '휴대폰 인증' : '휴대폰 미인증') + '</span>';
+      badges += '<span class="chip ' + (u.verifiedBiz ? 'ok' : '') + '">' + (u.verifiedBiz ? '사업자 인증' : '사업자 미인증') + '</span>';
+      if (u.isAdmin) badges += '<span class="chip lime">관리자' + (u.isAdminFlag ? '' : ' · 대표 번호') + '</span>';
+      var adminBtn = '';
+      if (u.isAdminFlag) {
+        adminBtn = '<button type="button" class="btn sm" data-user="' + esc(u.id) + '" data-act="isAdmin" data-val="false">관리자 해제</button>';
+      } else if (!u.isAdmin) {
+        adminBtn = '<button type="button" class="btn sm" data-user="' + esc(u.id) + '" data-act="isAdmin" data-val="true">관리자 지정</button>';
+      }
+      return '<div class="item">' +
+        '<div class="spread"><div class="title">' + esc(u.name) + ' <span class="muted small" style="font-weight:600">' + esc(u.role) + ' · ' + esc(u.dong) + '</span></div>' +
+        '<div class="row">' + badges + '</div></div>' +
+        '<div class="meta">' + esc(u.phoneMasked) + ' · 신뢰도 ' + esc(u.temp) + '° · 완료 ' + esc(u.completedJobs) + '건 · 가입 ' + esc(fmtDate(u.createdAt)) + '</div>' +
+        '<div class="actions">' +
+          '<button type="button" class="btn sm" data-user="' + esc(u.id) + '" data-act="verifiedPhone" data-val="' + (u.verifiedPhone ? 'false' : 'true') + '">' + (u.verifiedPhone ? '휴대폰 인증 해제' : '휴대폰 인증 부여') + '</button>' +
+          '<button type="button" class="btn sm" data-user="' + esc(u.id) + '" data-act="verifiedBiz" data-val="' + (u.verifiedBiz ? 'false' : 'true') + '">' + (u.verifiedBiz ? '사업자 인증 해제' : '사업자 인증 부여') + '</button>' +
+          adminBtn +
+        '</div></div>';
+    }).join('');
+  }
+
+  function patchUser(id, act, val){
+    var body = {};
+    body[act] = (val === 'true');
+    return api('/admin/users/' + encodeURIComponent(id), { method: 'PATCH', body: body }).then(function(){
+      toast('회원 정보를 수정했어요');
+      loadUsers();
+    }).catch(function(err){
+      toast(err.message || '수정하지 못했어요');
+    });
+  }
+
+  /* ---------- 공고 관리 ---------- */
+  function loadJobs(){
+    var q = ($('jobSearch').value || '').trim();
+    $('jobsBody').innerHTML = '<div class="loading">불러오는 중…</div>';
+    api('/admin/jobs' + (q ? ('?q=' + encodeURIComponent(q)) : '')).then(function(res){
+      state.jobs = res.jobs || [];
+      renderJobs();
+    }).catch(function(err){ handleApiError(err, 'jobsBody'); });
+  }
+
+  function renderJobs(){
+    var jobs = state.jobs;
+    if (!jobs.length) {
+      $('jobsBody').innerHTML = '<div class="empty">공고가 없어요.</div>';
+      return;
+    }
+    $('jobsBody').innerHTML = jobs.map(function(j){
+      var statusCls = j.status === '모집중' ? 'ok' : (j.status === '마감' ? 'warn' : '');
+      var toggle = j.status === '모집중'
+        ? '<button type="button" class="btn sm" data-job="' + esc(j.id) + '" data-jact="status" data-val="마감">숨김(마감)</button>'
+        : '<button type="button" class="btn sm" data-job="' + esc(j.id) + '" data-jact="status" data-val="모집중">모집중 복구</button>';
+      return '<div class="item">' +
+        '<div class="spread"><div class="title">' + esc(j.title) + (j.urgent ? ' <span class="chip lime">급구</span>' : '') + '</div>' +
+        '<span class="chip ' + statusCls + '">' + esc(j.status) + '</span></div>' +
+        '<div class="meta">' + esc(j.process) + ' · ' + esc(j.role) + ' · ' + esc(j.payType) + ' ' + esc(fmtMoney(j.payAmount)) + ' · ' + esc(j.dong) + ' · 지원 ' + esc(j.applicants) + '명</div>' +
+        '<div class="meta">올린 사람 ' + esc(j.ownerName) + ' · ' + esc(fmtDate(j.createdAt)) + ' · ' + esc(j.site || '현장명 없음') + '</div>' +
+        '<div class="actions">' + toggle +
+          '<button type="button" class="btn sm danger" data-job="' + esc(j.id) + '" data-jact="delete">삭제</button>' +
+        '</div></div>';
+    }).join('');
+  }
+
+  function jobAction(id, act, val){
+    if (act === 'delete') {
+      if (!confirm('이 공고를 삭제할까요? 지원 · 채팅방 · 메시지도 함께 삭제돼요.')) return;
+      api('/admin/jobs/' + encodeURIComponent(id), { method: 'DELETE' }).then(function(){
+        toast('공고를 삭제했어요');
+        loadJobs();
+      }).catch(function(err){ toast(err.message || '삭제하지 못했어요'); });
+      return;
+    }
+    api('/admin/jobs/' + encodeURIComponent(id), { method: 'PATCH', body: { status: val } }).then(function(){
+      toast(val === '마감' ? '공고를 숨김(마감) 처리했어요' : '공고를 모집중으로 돌렸어요');
+      loadJobs();
+    }).catch(function(err){ toast(err.message || '바꾸지 못했어요'); });
+  }
+
+  /* ---------- 신고/분쟁함 ---------- */
+  function loadReports(){
+    $('reportsBody').innerHTML = '<div class="loading">불러오는 중…</div>';
+    var qs = state.reportStatus ? ('?status=' + encodeURIComponent(state.reportStatus)) : '';
+    api('/admin/reports' + qs).then(function(res){
+      state.reports = res.reports || [];
+      renderReports();
+    }).catch(function(err){ handleApiError(err, 'reportsBody'); });
+  }
+
+  function reportStatusCls(st){
+    if (st === '접수') return 'danger';
+    if (st === '검토중') return 'warn';
+    if (st === '처리완료') return 'ok';
+    return '';
+  }
+
+  function renderReports(){
+    var reports = state.reports;
+    if (!reports.length) {
+      $('reportsBody').innerHTML = '<div class="empty">접수된 신고가 없어요.</div>';
+      return;
+    }
+    $('reportsBody').innerHTML = reports.map(function(r){
+      var btns = ['검토중', '처리완료', '기각'].map(function(st){
+        return '<button type="button" class="btn sm" data-report="' + esc(r.id) + '" data-rval="' + esc(st) + '"' + (r.status === st ? ' disabled' : '') + '>' + esc(st) + '</button>';
+      }).join('');
+      return '<div class="item">' +
+        '<div class="spread"><div class="title">' + esc(r.reason) + ' <span class="muted small" style="font-weight:600">· ' + esc(r.targetType) + (r.targetId ? ' ' + esc(r.targetId) : '') + '</span></div>' +
+        '<span class="chip ' + reportStatusCls(r.status) + '">' + esc(r.status) + '</span></div>' +
+        '<div class="detail">' + esc(r.detail || '내용 없음') + '</div>' +
+        '<div class="meta">신고자 ' + esc(r.reporterName) + ' · ' + esc(fmtDate(r.createdAt)) + ' · ' + esc(r.id) + '</div>' +
+        '<div class="actions">' + btns + '</div></div>';
+    }).join('');
+  }
+
+  function patchReport(id, status){
+    api('/admin/reports/' + encodeURIComponent(id), { method: 'PATCH', body: { status: status } }).then(function(){
+      toast('신고 상태를 "' + status + '"(으)로 바꿨어요');
+      loadReports();
+      loadStats();
+    }).catch(function(err){ toast(err.message || '바꾸지 못했어요'); });
+  }
+
+  /* ---------- 스킨 / 설정 ---------- */
+  function loadThemeState(){
+    api('/admin/stats').then(function(res){
+      if (res.stats && res.stats.themeSkin) applyTheme(res.stats.themeSkin);
+    }).catch(function(err){ handleApiError(err); });
+  }
+
+  function renderThemeState(){
+    var black = $('skinBlack'), white = $('skinWhite');
+    if (!black || !white) return;
+    var isWhite = state.themeSkin === 'white-lime';
+    black.classList.toggle('on', !isWhite);
+    white.classList.toggle('on', isWhite);
+    black.setAttribute('aria-pressed', String(!isWhite));
+    white.setAttribute('aria-pressed', String(isWhite));
+    var st = $('themeStatus');
+    if (st) {
+      st.textContent = '현재 스킨: ' + (isWhite ? '화이트 + 라임' : '블랙 + 라임') +
+        ' — 저장하면 laim.co.kr 메인과 /app/ 앱에 자동 반영됩니다.';
+    }
+  }
+
+  function saveTheme(skin){
+    if (skin === state.themeSkin) { toast('이미 이 스킨을 쓰고 있어요'); return; }
+    api('/admin/theme', { method: 'PUT', body: { themeSkin: skin } }).then(function(res){
+      applyTheme(res.themeSkin);
+      toast(skin === 'white-lime' ? '화이트 + 라임으로 바꿨어요' : '블랙 + 라임으로 바꿨어요');
+    }).catch(function(err){ toast(err.message || '스킨을 바꾸지 못했어요'); });
+  }
+
+  /* ---------- 오류 처리 ---------- */
+  function handleApiError(err, targetId){
+    if (err && (err.status === 401 || err.status === 403)) {
+      setToken(null);
+      showLogin(err.status === 403 ? '관리자 권한이 없는 계정이에요. 접근이 거부되었어요.' : '로그인이 만료됐어요. 다시 로그인해 주세요.');
+      return;
+    }
+    if (targetId) {
+      var el = $(targetId);
+      if (el) { el.className = 'empty'; el.textContent = (err && err.message) || '불러오지 못했어요.'; }
+    } else {
+      toast((err && err.message) || '문제가 생겼어요');
+    }
+  }
+
+  /* ---------- 이벤트 ---------- */
+  $('loginForm').addEventListener('submit', function(e){
+    e.preventDefault();
+    var phone = $('loginPhone').value.replace(/[^0-9]/g, '');
+    var pin = $('loginPin').value;
+    $('loginErr').hidden = true;
+    if (phone.length < 10) { showLogin('휴대폰 번호를 정확히 입력해 주세요.'); $('loginPhone').focus(); return; }
+    if (pin.length < 4) { showLogin('PIN 4~6자리를 입력해 주세요.'); $('loginPin').focus(); return; }
+    $('loginBtn').disabled = true;
+    $('loginBtn').textContent = '확인 중…';
+    $('loginPin').value = '';
+    fetch(apiBase + '/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({ phone: phone, pin: pin })
+    }).then(function(res){
+      return res.json().then(function(payload){ return { res: res, payload: payload }; });
+    }).then(function(x){
+      if (!x.res.ok || !x.payload || !x.payload.token) {
+        throw new Error((x.payload && x.payload.error) || '휴대폰 번호 또는 PIN이 맞지 않아요.');
+      }
+      setToken(x.payload.token);
+      return api('/me');
+    }).then(function(me){
+      if (!me || me.isAdmin !== true) {
+        // 관리자가 아니면 즉시 세션 폐기
+        var t = state.token;
+        setToken(null);
+        if (t) {
+          fetch(apiBase + '/auth/logout', { method: 'POST', headers: { 'Authorization': 'Bearer ' + t } }).catch(function(){});
+        }
+        showLogin('관리자 권한이 없는 계정이에요. 접근이 거부되었어요.');
+        return;
+      }
+      state.me = me.profile || {};
+      setToken(state.token);
+      showOps();
+    }).catch(function(err){
+      setToken(null);
+      showLogin(err && err.message ? err.message : '로그인하지 못했어요.');
+    }).then(function(){
+      $('loginBtn').disabled = false;
+      $('loginBtn').textContent = '로그인';
+    });
+  });
+
+  $('logoutBtn').addEventListener('click', function(){
+    var t = state.token;
+    setToken(null);
+    state.me = null;
+    if (t) fetch(apiBase + '/auth/logout', { method: 'POST', headers: { 'Authorization': 'Bearer ' + t } }).catch(function(){});
+    showLogin('');
+  });
+
+  $('tabs').addEventListener('click', function(e){
+    var t = e.target && e.target.closest ? e.target.closest('.tab') : null;
+    if (!t) return;
+    switchPanel(t.getAttribute('data-panel'));
+  });
+
+  document.addEventListener('click', function(e){
+    var t = e.target && e.target.closest ? e.target.closest('[data-refresh],[data-goto],[data-user],[data-job],[data-report],[data-rstatus],[data-skin]') : null;
+    if (!t) return;
+    if (t.hasAttribute('data-refresh')) {
+      var r = t.getAttribute('data-refresh');
+      if (r === 'stats') loadStats();
+      if (r === 'users') loadUsers();
+      if (r === 'jobs') loadJobs();
+      if (r === 'reports') loadReports();
+      if (r === 'theme') loadThemeState();
+      return;
+    }
+    if (t.hasAttribute('data-goto')) { switchPanel(t.getAttribute('data-goto')); return; }
+    if (t.hasAttribute('data-skin')) { saveTheme(t.getAttribute('data-skin')); return; }
+    if (t.hasAttribute('data-user')) { patchUser(t.getAttribute('data-user'), t.getAttribute('data-act'), t.getAttribute('data-val')); return; }
+    if (t.hasAttribute('data-job')) {
+      var ja = t.getAttribute('data-jact');
+      jobAction(t.getAttribute('data-job'), ja, t.getAttribute('data-val'));
+      return;
+    }
+    if (t.hasAttribute('data-report')) { patchReport(t.getAttribute('data-report'), t.getAttribute('data-rval')); return; }
+    if (t.hasAttribute('data-rstatus')) {
+      state.reportStatus = t.getAttribute('data-rstatus') || '';
+      var chips = document.querySelectorAll('#reportFilter .chip');
+      for (var i = 0; i < chips.length; i++) chips[i].classList.toggle('on', chips[i].getAttribute('data-rstatus') === state.reportStatus);
+      loadReports();
+      return;
+    }
+  });
+
+  $('userSearchBtn').addEventListener('click', loadUsers);
+  $('userSearch').addEventListener('keydown', function(e){ if (e.key === 'Enter') loadUsers(); });
+  $('jobSearchBtn').addEventListener('click', loadJobs);
+  $('jobSearch').addEventListener('keydown', function(e){ if (e.key === 'Enter') loadJobs(); });
+
+  /* ---------- 시작 ---------- */
+  function boot(){
+    fetchConfig();
+    var token = getToken();
+    if (!token) { showLogin(''); return; }
+    state.token = token;
+    api('/me').then(function(me){
+      if (!me || me.isAdmin !== true) {
+        setToken(null);
+        showLogin('관리자 권한이 없는 계정이에요. 접근이 거부되었어요.');
+        return;
+      }
+      state.me = me.profile || {};
+      showOps();
+    }).catch(function(){
+      setToken(null);
+      showLogin('');
+    });
+  }
+
+  // 다른 기기에서 스킨을 바꿔도 이 화면이 따라간다
+  setInterval(function(){ fetchConfig(); }, 20000);
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden) fetchConfig(); });
+
+  boot();
+})();
+</script>
+</body>
+</html>

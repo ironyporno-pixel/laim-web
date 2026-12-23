@@ -1,6 +1,7 @@
 import { createSession, getUserById, hashPin, randomHex } from '../../_lib/auth';
 import { DONG_NAMES, PROCESSES, ROLES, parseJsonArray } from '../../_lib/domain';
 import { ApiError, conflict, json, normPhone, readJson, vEnum, vStr } from '../../_lib/http';
+import { isAdminUser } from '../../_lib/admin';
 import { toProfile } from '../../_lib/repo';
 import type { PagesContext, UserRow } from '../../_lib/types';
 
@@ -58,5 +59,5 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
 
   const token = await createSession(env.DB, id, now);
   const user = (await getUserById(env.DB, id)) as UserRow;
-  return json({ ok: true, token, profile: toProfile(user) }, 201);
+  return json({ ok: true, token, profile: toProfile(user, isAdminUser(user, env)) }, 201);
 };

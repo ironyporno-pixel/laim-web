@@ -1,4 +1,5 @@
 import { requireUser } from '../../../_lib/auth';
+import { isAdminUser } from '../../../_lib/admin';
 import { COMPLETE_DELTA, clampTemp, round1 } from '../../../_lib/domain';
 import { ApiError, json } from '../../../_lib/http';
 import { pushPeerRoomEvent, pushRoomDto } from '../../../_lib/realtime';
@@ -68,5 +69,5 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
       pushRoomDto(env, user.id, dto, 'complete', { notices: true }),
     ]);
   }
-  return json({ ok: true, room: dto, me: toProfile(updatedMe) });
+  return json({ ok: true, room: dto, me: toProfile(updatedMe, isAdminUser(updatedMe, env)) });
 };

@@ -124,3 +124,28 @@ wrangler d1 execute laim-db --remote --command "SELECT COUNT(*) FROM users"
 - 앱은 WebSocket 이 연결돼 있으면 폴링을 멈추고, 끊기면(백오프 재연결 중) 기존 4초(채팅방)·8초(채팅 목록) 폴링으로 자연스럽게 폴백합니다.
 - 마이그레이션: `migrations/0002_ws_tickets.sql` · Worker 배포: `cd ws && npx wrangler deploy` (무료 플랜 SQLite DO + Hibernation).
 - **읽음 표시**: 채팅방 DTO 에 `peerLastReadAt`(상대가 마지막으로 읽은 시각, ms)을 포함합니다. `POST /api/rooms/:roomId/read` 는 같은 계정의 다른 기기뿐 아니라 상대에게도 `read` 이벤트로 읽은 시각을 푸시해, 발신자 화면의 내 메시지 옆 `읽음` 표시가 즉시 바뀝니다.
+
+---
+
+## 비공개 운영 콘솔 · 스킨 스위치 (2차, 2026-12-23)
+
+- **경로**: `https://laim.co.kr/ops-k9m2/` — `ops-k9m2/index.html` (검색 엔진 색인 금지: `<meta name="robots" content="noindex,nofollow,noarchive">`, `robots.txt` 의 `Disallow: /ops-k9m2/`, `_headers` 의 `X-Robots-Tag`). `/admin/` 은 쓰지 않습니다.
+- **로그인**: 휴대폰 번호 + PIN → `/api/auth/login` → `/api/me` 의 `isAdmin` 확인. 관리자가 아니면 즉시 접근 거부하고 세션을 폐기합니다.
+- **메뉴 5개**: 운영 현황판 · 회원/인증 관리 · 공고 관리 · 신고/분쟁함 · 스킨/설정
+- **실시간 스킨 스위치**: `블랙 + 라임` ↔ `화이트 + 라임` 카드를 누르면 `PUT /api/admin/theme` → D1 `app_settings.theme_skin` 저장 → `laim.co.kr/` 메인 웹과 `/app/` 라임 앱이 `/api/config` 를 읽어 즉시 반영(앱은 진입 시 + 20초마다, 메인 웹은 진입 시 + 15초마다).
+- **관리자 판별** (`functions/_lib/admin.ts`): `users.is_admin = 1` 이거나 휴대폰 번호가 `ADMIN_PHONES`(환경변수, 기본 `01094978540`)에 포함.
+- **마이그레이션**: `migrations/0003_app_settings_and_admin.sql` — `app_settings` · `users.is_admin` · `reports` 추가(비파괴). `ALTER TABLE users ADD COLUMN is_admin` 은 한 번만 실행해야 하므로 적용 전 `PRAGMA table_info(users)` 로 확인합니다.
+
+### 추가 API
+
+| 메서드 · 경로 | 설명 |
+| --- | --- |
+| `GET /api/config` | 공개 설정 — `{ ok, themeSkin: 'black-lime' \| 'white-lime' }` |
+| `POST /api/reports` · `GET /api/reports` | 앱 안전·신고 센터에서 신고 접수(로그인) / 내 신고 내역 |
+| `GET /api/admin/stats` | 운영 현황판 지표 (관리자 전용) |
+| `GET /api/admin/users` · `PATCH /api/admin/users/:id` | 회원 목록(전화번호 마스킹) / `isAdmin`·`verifiedBiz`·`verifiedPhone` 토글 |
+| `GET /api/admin/jobs` · `PATCH /api/admin/jobs/:id` · `DELETE /api/admin/jobs/:id` | 공고 목록 / 숨김(마감)·모집중 복구 / 삭제 |
+| `GET /api/admin/reports` · `PATCH /api/admin/reports/:id` | 신고/분쟁함 목록 / 상태(`접수`·`검토중`·`처리완료`·`기각`) 변경 |
+| `PUT /api/admin/theme` | `{ themeSkin }` 검증 후 `app_settings` 저장 |
+
+- `/api/admin/*` 는 모두 로그인 세션 + 관리자 권한 필수입니다(미로그인 401, 비관리자 403).
