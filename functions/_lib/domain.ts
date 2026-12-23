@@ -98,11 +98,12 @@ const LEVELS = [
   { key: 'rookie', lv: 1, minTemp: 0, minJobs: 0, minRehires: 0, minTags: 0, strictNoShow: false },
   { key: 'standard', lv: 2, minTemp: 38, minJobs: 2, minRehires: 0, minTags: 0, strictNoShow: false },
   { key: 'pro', lv: 3, minTemp: 55, minJobs: 8, minRehires: 0, minTags: 0, strictNoShow: false },
-  { key: 'master', lv: 4, minTemp: 70, minJobs: 25, minRehires: 0, minTags: 0, strictNoShow: true },
+  { key: 'master', lv: 4, minTemp: 68, minJobs: 15, minRehires: 0, minTags: 0, strictNoShow: true },
+  { key: 'grandmaster', lv: 5, minTemp: 80, minJobs: 35, minRehires: 3, minTags: 0, strictNoShow: true },
 ] as const;
 
-export function levelOf(m: LevelMetrics): 'rookie' | 'standard' | 'pro' | 'master' {
-  let key: 'rookie' | 'standard' | 'pro' | 'master' = 'rookie';
+export function levelOf(m: LevelMetrics): 'rookie' | 'standard' | 'pro' | 'master' | 'grandmaster' {
+  let key: 'rookie' | 'standard' | 'pro' | 'master' | 'grandmaster' = 'rookie';
   for (const spec of LEVELS) {
     if (m.temp < spec.minTemp) continue;
     if (m.completedJobs < spec.minJobs) continue;
