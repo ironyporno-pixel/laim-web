@@ -2,7 +2,7 @@
 
 export const PROCESSES = [
   '목공', '전기', '타일', '도배', '설비', '철거', '필름', '페인트',
-  '마루', '장판', '가구', '창호', '금속', '방수', '에어컨', '양중', '청소', '기타',
+  '마루', '장판', '가구', '창호', '금속', '방수', '에어컨', '양중', '청소', '폐기물', '설계', '디자인', '기타',
 ] as const;
 
 export const ROLES = ['반장/팀', '기공', '준기공', '조공', '양중'] as const;
@@ -70,6 +70,9 @@ export const PROCESS_IMAGE: Record<string, string> = {
   에어컨: 'sub-elec-panel',
   양중: 'sub-demo-waste',
   청소: 'sub-demo-full',
+  폐기물: 'sub-demo-waste',
+  설계: 'sub-mok-kitchen',
+  디자인: 'sub-film-kitchen',
 };
 
 /* ───────────── 신뢰도 · 등급 ───────────── */
