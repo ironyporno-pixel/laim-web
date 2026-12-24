@@ -327,7 +327,7 @@ select.input{appearance:none;-webkit-appearance:none;background-image:url("data:
 .studio-card .sc-title{display:block;font-family:var(--disp);font-weight:700;font-size:19px;line-height:1.35;letter-spacing:-.4px;margin-top:7px;color:var(--ink)}
 .studio-card .sc-desc{display:block;font-size:13.5px;font-weight:500;line-height:1.5;color:var(--ink-2);margin-top:2px;word-break:keep-all}
 .studio-card .sc-go{width:22px;height:22px;color:var(--lime-ink)}
-html[data-theme="white-lime"] .studio-card{background:linear-gradient(135deg,#FFFFFF 0%,#EEF2E0 60%,#DDF2A8 100%);border-color:rgba(63,105,0,.4)}
+.hero-img-light{display:none}
 
 /* ---------- 오버레이 · 시트 · 모달 ---------- */
 .overlay{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.68);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);display:flex;justify-content:center}
@@ -493,53 +493,60 @@ html[data-theme="white-lime"] .studio-card{background:linear-gradient(135deg,#FF
 }
 
 /* =====================================================================
-   [스킨] 화이트 + 라임 — 관리자 콘솔(/ops-k9m2)에서 실시간 전환
-   · 오프화이트 바탕(#F6F7F8) · 순백 카드 · 차콜 글씨(#111315) · 라임 포인트(#B6EE14)
-   · 글자용 라임은 --lime-ink(#3F6900)로 고대비 유지
+   [스킨] 아이보리 + 라임 — 관리자 콘솔(/ops-k9m2)에서 실시간 전환
+   · 따뜻한 미색 바탕(#F1EADB) · 크림 카드(#FBF6EA) · 흑갈색 글씨(#1C1810) · 라임 포인트(#B6EE14)
+   · 박스는 선 대신 바탕과 카드의 색 구분으로 나눈다 (선은 입력칸·구분선에만)
+   · 글자용 라임은 --lime-ink(#365C00)로 고대비 유지
    ===================================================================== */
 html[data-theme="white-lime"]{
-  --bg:#F6F7F8;
-  --bg-2:#EDEFF2;
-  --surface:#FFFFFF;
-  --surface-2:#F1F3F5;
-  --surface-3:#E3E7EB;
-  --line:rgba(17,19,21,.10);
-  --line-2:rgba(17,19,21,.18);
-  --ink:#111315;
-  --ink-2:#2B3036;
-  --ink-3:#434B53;
-  --ink-4:#5A636C;
+  --bg:#F1EADB;
+  --bg-2:#EADFCB;
+  --surface:#FBF6EA;
+  --surface-2:#EFE6D4;
+  --surface-3:#E3D5BC;
+  --line:rgba(60,48,28,.08);
+  --line-2:rgba(60,48,28,.16);
+  --ink:#1C1810;
+  --ink-2:#352E21;
+  --ink-3:#4E4535;
+  --ink-4:#6B5F4B;
   --lime:#B6EE14;
   --lime-2:#A4DB0C;
-  --lime-ink:#3F6900;
-  --lime-dim:rgba(160,215,10,.22);
-  --lime-line:rgba(63,105,0,.45);
-  --on-lime:#111315;
-  --danger:#C0342A;
+  --lime-ink:#365C00;
+  --lime-dim:rgba(170,215,30,.26);
+  --lime-line:rgba(54,92,0,.40);
+  --on-lime:#17140A;
+  --danger:#B3261E;
   color-scheme:light;
 }
-html[data-theme="white-lime"]{background:#F6F7F8}
-html[data-theme="white-lime"] #topbar{background:rgba(246,247,248,.92);border-bottom-color:rgba(17,19,21,.08)}
+html[data-theme="white-lime"]{background:#F1EADB}
+html[data-theme="white-lime"] #topbar{background:rgba(241,234,219,.92);border-bottom-color:rgba(60,48,28,.06)}
 html[data-theme="white-lime"] .brand-en{color:var(--ink)}
-html[data-theme="white-lime"] .iconbtn:active{background:rgba(17,19,21,.08)}
-html[data-theme="white-lime"] .hero h1{color:#FFFFFF}
-html[data-theme="white-lime"] .hero h1 .hl{color:#C8FF3E}
-html[data-theme="white-lime"] .hero p{color:#D9DDE1}
-html[data-theme="white-lime"] .switch::after{background:#8A939B}
-html[data-theme="white-lime"] .toggle-row.on .switch::after{background:#111315}
-html[data-theme="white-lime"] .profile-card{background:linear-gradient(135deg,#FFFFFF 0%,#EEF2E0 65%,#DDF2A8 100%)}
-html[data-theme="white-lime"] .sheet{background:#FFFFFF}
-html[data-theme="white-lime"] .sheet-handle{background:rgba(17,19,21,.20)}
-html[data-theme="white-lime"] .modal-panel{background:#FFFFFF}
-html[data-theme="white-lime"] .mclose{background:rgba(246,247,248,.90);border-color:rgba(17,19,21,.14)}
-html[data-theme="white-lime"] .comment-bar,html[data-theme="white-lime"] .jd-actions{background:#FFFFFF}
-html[data-theme="white-lime"] .guide-card{background:linear-gradient(160deg,#FFFFFF 0%,#F1F4E8 55%,#E2F3B4 100%)}
+html[data-theme="white-lime"] .iconbtn:active{background:rgba(60,48,28,.08)}
+html[data-theme="white-lime"] .hero{background:#F1EADB}
+html[data-theme="white-lime"] .hero-img{filter:none;object-position:56% 50%}
+html[data-theme="white-lime"] .hero-img-light{display:block}
+html[data-theme="white-lime"] .hero-img-dark{display:none}
+html[data-theme="white-lime"] .hero-shade{background:linear-gradient(90deg,#F1EADB 0%,rgba(241,234,219,.98) 36%,rgba(241,234,219,.70) 54%,rgba(241,234,219,.16) 82%,rgba(241,234,219,0) 100%),linear-gradient(0deg,#F1EADB 0%,rgba(241,234,219,0) 26%)}
+html[data-theme="white-lime"] .hero h1{color:var(--ink)}
+html[data-theme="white-lime"] .hero h1 .hl{color:var(--lime-ink)}
+html[data-theme="white-lime"] .hero p{color:var(--ink-2)}
+html[data-theme="white-lime"] .switch::after{background:#9A8C74}
+html[data-theme="white-lime"] .toggle-row.on .switch::after{background:#17140A}
+html[data-theme="white-lime"] .profile-card{background:linear-gradient(135deg,#FBF6EA 0%,#F1EADB 65%,#DFEBB8 100%)}
+html[data-theme="white-lime"] .sheet{background:#FBF6EA}
+html[data-theme="white-lime"] .sheet-handle{background:rgba(60,48,28,.18)}
+html[data-theme="white-lime"] .modal-panel{background:#FBF6EA}
+html[data-theme="white-lime"] .mclose{background:rgba(241,234,219,.92);border-color:rgba(60,48,28,.14)}
+html[data-theme="white-lime"] .comment-bar,html[data-theme="white-lime"] .jd-actions{background:#FBF6EA}
+html[data-theme="white-lime"] .guide-card{background:linear-gradient(160deg,#FBF6EA 0%,#F1EADB 55%,#E4EDC0 100%)}
 html[data-theme="white-lime"] .g-brand .en{color:var(--ink)}
-html[data-theme="white-lime"] .g-steps li{background:rgba(17,19,21,.04)}
-html[data-theme="white-lime"] #tabbar{background:rgba(246,247,248,.96)}
-html[data-theme="white-lime"] #toast{background:#111315;color:#FFFFFF}
+html[data-theme="white-lime"] .g-steps li{background:rgba(60,48,28,.05)}
+html[data-theme="white-lime"] #tabbar{background:rgba(241,234,219,.96)}
+html[data-theme="white-lime"] #toast{background:#1C1810;color:#FBF6EA}
 html[data-theme="white-lime"] .tab-mid .plus-orb{box-shadow:0 8px 22px rgba(120,170,0,.28)}
-html[data-theme="white-lime"] .msg.me .bubble,html[data-theme="white-lime"] .send-btn,html[data-theme="white-lime"] .unread{color:#111315}
+html[data-theme="white-lime"] .msg.me .bubble,html[data-theme="white-lime"] .send-btn,html[data-theme="white-lime"] .unread{color:#17140A}
+html[data-theme="white-lime"] .studio-card{background:linear-gradient(135deg,#FBF6EA 0%,#F1EADB 60%,#DFEBB8 100%);border-color:rgba(54,92,0,.35)}
 </style>
 </head>
 <body>
@@ -626,7 +633,7 @@ html[data-theme="white-lime"] .msg.me .bubble,html[data-theme="white-lime"] .sen
     var s = skin === 'white-lime' ? 'white-lime' : 'black-lime';
     if (document.documentElement.getAttribute('data-theme') !== s) document.documentElement.setAttribute('data-theme', s);
     var m = document.querySelector('meta[name="theme-color"]');
-    if (m) m.setAttribute('content', s === 'white-lime' ? '#F6F7F8' : '#0E0F10');
+    if (m) m.setAttribute('content', s === 'white-lime' ? '#F1EADB' : '#0E0F10');
   }
   function loadThemeSkin(){
     if (typeof fetch !== 'function') return;
@@ -1111,7 +1118,8 @@ html[data-theme="white-lime"] .msg.me .bubble,html[data-theme="white-lime"] .sen
   function heroHtml(){
     return ''
       + '<section class="hero" aria-label="라임 소개">'
-      +   '<img class="hero-img" src="img/hero-arch.jpg" alt="간접조명이 켜진 인테리어 거실">'
+      +   '<img class="hero-img hero-img-dark" src="img/hero-arch.jpg" alt="간접조명이 켜진 인테리어 거실">'
+      +   '<img class="hero-img hero-img-light" src="img/hero-laim-ivory.jpg" alt="미색 바탕에 그린 인테리어 도면 일러스트">'
       +   '<div class="hero-shade"></div>'
       +   '<div class="hero-inner">'
       +     '<h1>지금,<br>필요한 작업을<br><span class="hl">바로 등록</span>하세요.</h1>'

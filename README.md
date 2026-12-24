@@ -130,9 +130,11 @@ wrangler d1 execute laim-db --remote --command "SELECT COUNT(*) FROM users"
 ## 비공개 운영 콘솔 · 스킨 스위치 (2차, 2026-12-23)
 
 - **경로**: `https://laim.co.kr/ops-k9m2/` — `ops-k9m2/index.html` (검색 엔진 색인 금지: `<meta name="robots" content="noindex,nofollow,noarchive">`, `robots.txt` 의 `Disallow: /ops-k9m2/`, `_headers` 의 `X-Robots-Tag`). `/admin/` 은 쓰지 않습니다.
-- **로그인**: 휴대폰 번호 + PIN → `/api/auth/login` → `/api/me` 의 `isAdmin` 확인. 관리자가 아니면 즉시 접근 거부하고 세션을 폐기합니다.
+- **로그인**: 휴대폰 번호 + PIN → `/api/auth/login` → `/api/me` 의 `isAdmin` 확인. 관리자가 아니면 즉시 접근 거부하고 세션을 폐기합니다. (인증번호 로그인 탭도 있음)
+- **앱에서 바로 입장 (2026-12-24)**: 라임 앱 마이페이지의 `관리자 콘솔` 행을 누르면 앱이 로그인 세션으로 `POST /api/admin/ops-ticket` 에서 60초·1회용 티켓을 받아 `/ops-k9m2/#t=<ticket>` 으로 이동한다. 콘솔은 해시를 읽자마자 `history.replaceState` 로 주소에서 지우고 `POST /api/admin/ops-ticket/claim` 으로 세션 토큰과 바꿔 로그인 화면 없이 운영 화면을 연다. 만료·재사용 티켓이면 로그인 화면에 "입장 시간이 지났어요. 앱에서 관리자 콘솔을 다시 눌러 주세요."를 띄운다. 기존 PIN·인증번호 로그인 탭은 그대로.
+- **티켓 테이블**: `migrations/0009_ops_tickets.sql` — `ops_tickets(ticket_hash PRIMARY KEY, user_id, created_at, expires_at)`. 원문은 저장하지 않고 SHA-256 해시만 두며 claim 시 `DELETE … RETURNING` 으로 한 번만 쓰이고 바로 삭제된다. 발급 시 같은 사용자의 이전 티켓과 만료분을 정리한다.
 - **메뉴 5개**: 운영 현황판 · 회원/인증 관리 · 공고 관리 · 신고/분쟁함 · 스킨/설정
-- **실시간 스킨 스위치**: `블랙 + 라임` ↔ `화이트 + 라임` 카드를 누르면 `PUT /api/admin/theme` → D1 `app_settings.theme_skin` 저장 → `laim.co.kr/` 메인 웹과 `/app/` 라임 앱이 `/api/config` 를 읽어 즉시 반영(앱은 진입 시 + 20초마다, 메인 웹은 진입 시 + 15초마다).
+- **실시간 스킨 스위치**: `블랙 + 라임` ↔ `아이보리 + 라임`(내부 값 `white-lime`, 2026-12-24 미색 팔레트로 개편 — 바탕 `#F1EADB` · 크림 카드 `#FBF6EA` · 흑갈색 글씨 `#1C1810` · 선 대신 색 구분) 카드를 누르면 `PUT /api/admin/theme` → D1 `app_settings.theme_skin` 저장 → `laim.co.kr/` 메인 웹과 `/app/` 라임 앱이 `/api/config` 를 읽어 즉시 반영(앱은 진입 시 + 20초마다, 메인 웹은 진입 시 + 15초마다).
 - **관리자 판별** (`functions/_lib/admin.ts`): `users.is_admin = 1` 이거나 휴대폰 번호가 `ADMIN_PHONES`(환경변수, 기본 `01094978540`)에 포함.
 - **마이그레이션**: `migrations/0003_app_settings_and_admin.sql` — `app_settings` · `users.is_admin` · `reports` 추가(비파괴). `ALTER TABLE users ADD COLUMN is_admin` 은 한 번만 실행해야 하므로 적용 전 `PRAGMA table_info(users)` 로 확인합니다.
 
@@ -147,6 +149,8 @@ wrangler d1 execute laim-db --remote --command "SELECT COUNT(*) FROM users"
 | `GET /api/admin/jobs` · `PATCH /api/admin/jobs/:id` · `DELETE /api/admin/jobs/:id` | 공고 목록 / 숨김(마감)·모집중 복구 / 삭제 |
 | `GET /api/admin/reports` · `PATCH /api/admin/reports/:id` | 신고/분쟁함 목록 / 상태(`접수`·`검토중`·`처리완료`·`기각`) 변경 |
 | `PUT /api/admin/theme` | `{ themeSkin }` 검증 후 `app_settings` 저장 |
+| `POST /api/admin/ops-ticket` | (관리자) 앱→콘솔 바로 입장용 1회용 티켓 발급 `{ ok:true, ticket, expiresAt }` (60초) |
+| `POST /api/admin/ops-ticket/claim` | `{ ticket }` → 콘솔 세션 토큰 `{ ok:true, token }`. 만료·재사용 401 `invalid_ticket`, 권한 회수 403 `forbidden` |
 
 - `/api/admin/*` 는 모두 로그인 세션 + 관리자 권한 필수입니다(미로그인 401, 비관리자 403).
 

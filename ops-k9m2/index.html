@@ -11,7 +11,7 @@
 /* =====================================================================
    라임(LAIM) 비공개 운영 콘솔 — 관리자 전용 (검색 엔진 색인 금지)
    · PC · 모바일 반응형 1칼럼 카드 대시보드 · 큰 글씨 · 고대비
-   · 스킨(블랙+라임 ↔ 화이트+라임)을 여기서 바로 바꾼다
+   · 스킨(블랙+라임 ↔ 아이보리+라임)을 여기서 바로 바꾼다
    ===================================================================== */
 :root{
   --bg:#0E0F10; --panel:#181A1C; --panel2:#202327; --panel3:#2A2E33;
@@ -25,16 +25,23 @@
   color-scheme:dark;
 }
 html[data-theme="white-lime"]{
-  --bg:#F6F7F8; --panel:#FFFFFF; --panel2:#F1F3F5; --panel3:#E5E8EB;
-  --line:rgba(17,19,21,.10); --line2:rgba(17,19,21,.18);
-  --ink:#111315; --ink2:#2B3036; --ink3:#4A525A;
-  --lime:#B6EE14; --lime2:#A6DE0C; --lime-ink:#3F6900; --on-lime:#111315;
-  --lime-dim:rgba(160,215,10,.22); --lime-line:rgba(63,105,0,.45);
-  --danger:#C0342A; --danger-dim:rgba(192,52,42,.10);
-  --ok:#1F7A46; --ok-dim:rgba(31,122,70,.12);
+  /* 아이보리(미색) + 라임 — 바탕보다 카드가 밝은 크림색이라 선 없이도 박스가 구분된다 */
+  --bg:#F1EADB; --panel:#FBF6EA; --panel2:#EFE6D4; --panel3:#E3D5BC;
+  --line:rgba(60,48,28,.08); --line2:rgba(60,48,28,.16);
+  --ink:#1C1810; --ink2:#352E21; --ink3:#4E4535;
+  --lime:#B6EE14; --lime2:#A4DB0C; --lime-ink:#365C00; --on-lime:#17140A;
+  --lime-dim:rgba(170,215,30,.26); --lime-line:rgba(54,92,0,.40);
+  --danger:#B3261E; --danger-dim:rgba(179,38,30,.10);
+  --ok:#1F6B3D; --ok-dim:rgba(31,107,61,.12);
   --warn:#7A5A00; --warn-dim:rgba(122,90,0,.12);
   color-scheme:light;
 }
+/* 미색 스킨에서는 큰 박스 테두리를 거의 없애고 색 구분(바탕 vs 크림 카드)으로 띄운다 */
+html[data-theme="white-lime"] .card,
+html[data-theme="white-lime"] .stat,
+html[data-theme="white-lime"] .item,
+html[data-theme="white-lime"] .login-card{border-color:transparent;box-shadow:0 2px 14px rgba(60,48,28,.06)}
+html[data-theme="white-lime"] .empty{border-color:rgba(60,48,28,.16)}
 *,*::before,*::after{box-sizing:border-box}
 html,body{margin:0;padding:0}
 body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
@@ -126,7 +133,7 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
 .skin-card.on{border-color:var(--lime);box-shadow:0 0 0 3px var(--lime-dim)}
 .skin-card .swatch{border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px}
 .skin-card .swatch.dark{background:#0E0F10;color:#FFFFFF;border:1px solid rgba(255,255,255,.12)}
-.skin-card .swatch.light{background:#F6F7F8;color:#111315;border:1px solid rgba(17,19,21,.12)}
+.skin-card .swatch.light{background:linear-gradient(135deg,#FBF6EA 0%,#F1EADB 100%);color:#1C1810;border:1px solid rgba(60,48,28,.10)}
 .skin-card .swatch .p{font-size:13px;font-weight:700;opacity:.75}
 .skin-card .swatch .b{display:inline-flex;align-self:flex-start;padding:9px 16px;border-radius:999px;font-weight:800;font-size:14px}
 .skin-card .swatch.dark .b{background:#C8FF3E;color:#0E0F10}
@@ -174,7 +181,7 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
         <button type="submit" class="btn primary block" id="otpLoginBtn" style="margin-top:18px">인증번호로 로그인</button>
         <div id="otpErr" class="login-err" hidden></div>
       </form>
-      <p class="login-note">이 화면은 검색에 노출되지 않으며, 관리자 권한이 없는 계정으로 로그인하면 바로 접근이 차단됩니다.</p>
+      <p class="login-note">이 화면은 검색에 노출되지 않으며, 관리자 권한이 없는 계정으로 로그인하면 바로 접근이 차단됩니다.<br>라임 앱 마이페이지의 ‘관리자 콘솔’로 들어오면 별도 로그인 없이 바로 열립니다.</p>
     </div>
   </section>
 
@@ -282,12 +289,12 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
         </button>
         <button type="button" class="skin-card" id="skinWhite" data-skin="white-lime" aria-pressed="false">
           <div class="swatch light">
-            <span class="p">밝은 바탕 · 가독성 우선</span>
+            <span class="p">따뜻한 미색 · 색으로 나누는 카드</span>
             <span class="b">작업 등록</span>
           </div>
           <div>
-            <div class="name">화이트 + 라임</div>
-            <div class="desc">오프화이트 바탕(#F6F7F8) · 순백 카드 · 차콜 글씨(#111315) · 라임 포인트(#B6EE14)</div>
+            <div class="name">아이보리 + 라임</div>
+            <div class="desc">따뜻한 미색 바탕(#F1EADB) · 크림 카드(#FBF6EA) · 흑갈색 글씨(#1C1810) · 라임 포인트(#B6EE14)</div>
           </div>
           <span class="btn sm pick">이 스킨 사용</span>
         </button>
@@ -384,7 +391,7 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
     state.themeSkin = skin === 'white-lime' ? 'white-lime' : 'black-lime';
     document.documentElement.setAttribute('data-theme', state.themeSkin);
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', state.themeSkin === 'white-lime' ? '#F6F7F8' : '#0E0F10');
+    if (meta) meta.setAttribute('content', state.themeSkin === 'white-lime' ? '#F1EADB' : '#0E0F10');
     renderThemeState();
   }
 
@@ -447,7 +454,7 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
   function renderStats(){
     var s = state.stats;
     if (!s) return;
-    var skinName = s.themeSkin === 'white-lime' ? '화이트 + 라임' : '블랙 + 라임';
+    var skinName = s.themeSkin === 'white-lime' ? '아이보리 + 라임' : '블랙 + 라임';
     var cards = [
       { k: '가입자', v: s.users, sub: '누적 회원', cls: '' },
       { k: '등록 공고', v: s.jobs, sub: '모집중 ' + s.jobsOpen + '건', cls: '' },
@@ -625,7 +632,7 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
     white.setAttribute('aria-pressed', String(isWhite));
     var st = $('themeStatus');
     if (st) {
-      st.textContent = '현재 스킨: ' + (isWhite ? '화이트 + 라임' : '블랙 + 라임') +
+      st.textContent = '현재 스킨: ' + (isWhite ? '아이보리 + 라임' : '블랙 + 라임') +
         ' — 저장하면 laim.co.kr 메인과 /app/ 앱에 자동 반영됩니다.';
     }
   }
@@ -634,7 +641,7 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
     if (skin === state.themeSkin) { toast('이미 이 스킨을 쓰고 있어요'); return; }
     api('/admin/theme', { method: 'PUT', body: { themeSkin: skin } }).then(function(res){
       applyTheme(res.themeSkin);
-      toast(skin === 'white-lime' ? '화이트 + 라임으로 바꿨어요' : '블랙 + 라임으로 바꿨어요');
+      toast(skin === 'white-lime' ? '아이보리 + 라임으로 바꿨어요' : '블랙 + 라임으로 바꿨어요');
     }).catch(function(err){ toast(err.message || '스킨을 바꾸지 못했어요'); });
   }
 
@@ -927,8 +934,66 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
   $('jobSearch').addEventListener('keydown', function(e){ if (e.key === 'Enter') loadJobs(); });
 
   /* ---------- 시작 ---------- */
+  // 앱 마이페이지의 '관리자 콘솔'에서 넘어오면 URL 해시에 1회용 티켓이 있다(#t=…).
+  // 해시는 서버로 전송되지 않으며, 읽자마자 주소창·방문 기록에서 지우고 세션 토큰으로 바꾼다.
+  function entryTicketFromHash(){
+    var hash = '';
+    try { hash = String(location.hash || ''); } catch (e){ hash = ''; }
+    var m = /(?:^#|&)t=([a-fA-F0-9]{64})(?:&|$)/.exec(hash);
+    return m ? m[1].toLowerCase() : null;
+  }
+
+  function enterWithTicket(ticket){
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e){}
+    $('loginView').hidden = true;
+    $('opsView').hidden = true;
+    fetch(apiBase + '/admin/ops-ticket/claim', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({ ticket: ticket }), cache: 'no-store'
+    }).then(function(res){
+      return res.text().then(function(text){
+        var payload = null;
+        try { payload = text ? JSON.parse(text) : null; } catch (e){ payload = null; }
+        if (!res.ok || !payload || payload.ok === false || !payload.token) {
+          var err = new Error('입장하지 못했어요.');
+          err.status = res.status;
+          err.code = payload && payload.code;
+          err.message = (payload && payload.error) || '입장하지 못했어요.';
+          throw err;
+        }
+        return payload.token;
+      });
+    }).then(function(token){
+      setToken(token);
+      return api('/me');
+    }).then(function(me){
+      if (!me || me.isAdmin !== true) {
+        var t = state.token;
+        setToken(null);
+        if (t) fetch(apiBase + '/auth/logout', { method: 'POST', headers: { 'Authorization': 'Bearer ' + t } }).catch(function(){});
+        showLogin('관리자 권한이 없는 계정이에요. 접근이 거부되었어요.');
+        return;
+      }
+      state.me = me.profile || {};
+      showOps();
+    }).catch(function(err){
+      setToken(null);
+      if (err && err.code === 'invalid_ticket') {
+        showLogin('입장 시간이 지났어요. 앱에서 관리자 콘솔을 다시 눌러 주세요.');
+      } else if (err && err.code === 'forbidden') {
+        showLogin(err.message || '관리자 권한이 있는 계정만 들어갈 수 있어요.');
+      } else if (err && err.status) {
+        showLogin(err.message || '입장하지 못했어요. 앱에서 관리자 콘솔을 다시 눌러 주세요.');
+      } else {
+        showLogin('콘솔에 연결하지 못했어요. 잠시 후 앱에서 관리자 콘솔을 다시 눌러 주세요.');
+      }
+    });
+  }
+
   function boot(){
     fetchConfig();
+    var entryTicket = entryTicketFromHash();
+    if (entryTicket) { enterWithTicket(entryTicket); return; }
     var token = getToken();
     if (!token) { showLogin(''); return; }
     state.token = token;
@@ -945,6 +1010,12 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
       showLogin('');
     });
   }
+
+  // 같은 탭에서 티켓 링크(#t=…)로 다시 들어오는 경우도 받아 준다
+  window.addEventListener('hashchange', function(){
+    var t = entryTicketFromHash();
+    if (t) enterWithTicket(t);
+  });
 
   // 다른 기기에서 스킨을 바꿔도 이 화면이 따라간다
   setInterval(function(){ fetchConfig(); }, 20000);

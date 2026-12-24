@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#F6F7F8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#F1EADB" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0E0F10" media="(prefers-color-scheme: dark)">
 <title>스케줄 — 라임 LAIM</title>
 <meta name="description" content="라임 LAIM 스케줄 달력 샘플 — 작업자(내 일정)와 업체(현장 일정)가 어떻게 보이는지 눌러서 확인해 보는 데모 화면입니다.">
@@ -12,27 +12,28 @@
 /* =====================================================================
    라임 LAIM — 스케줄 달력 샘플 (단일 HTML, 외부 의존 없음)
    라임 앱 토큰:
-   [라이트] 바탕 #F6F7F8 · 카드 #FFFFFF · 잉크 #111315 · 라임 #B6EE14 · 글자용 라임 #3F6900 · 라임 위 글자 #111315
+   [라이트 · 아이보리] 바탕 #F1EADB · 카드 #FBF6EA · 잉크 #1C1810 · 라임 #B6EE14 · 글자용 라임 #365C00 · 라임 위 글자 #17140A
    [다크]   바탕 #0E0F10 · 카드 #181A1C · 잉크 #FFFFFF · 라임 #C8FF3E
    선 없는 라운드 카드 · 큰 글씨 · 390px 모바일 우선. 서버 호출 없음(브라우저 메모리·localStorage만).
    ===================================================================== */
 :root{
-  --bg:#F6F7F8;
-  --card:#FFFFFF;
-  --card-2:#ECEFF2;
-  --ink:#111315;
-  --ink-2:#333A41;
-  --ink-3:#58616A;
-  --ink-4:#7B848D;
+  /* 아이보리(미색) + 라임 — 따뜻한 미색 바탕에 크림 카드, 흑갈색 잉크 */
+  --bg:#F1EADB;
+  --card:#FBF6EA;
+  --card-2:#EFE6D4;
+  --ink:#1C1810;
+  --ink-2:#352E21;
+  --ink-3:#4E4535;
+  --ink-4:#6B5F4B;
   --lime:#B6EE14;
-  --lime-ink:#3F6900;
-  --on-lime:#111315;
-  --lime-tint:#E6F4BF;
-  --glow:rgba(182,238,20,.20);
-  --shadow:0 10px 30px rgba(17,19,21,.06);
-  --sel-bg:#111315;
-  --sel-ink:#FFFFFF;
-  --sw-off:#C5CCD3;
+  --lime-ink:#365C00;
+  --on-lime:#17140A;
+  --lime-tint:#E4EDC0;
+  --glow:rgba(182,238,20,.22);
+  --shadow:0 10px 30px rgba(60,48,28,.06);
+  --sel-bg:#1C1810;
+  --sel-ink:#FBF6EA;
+  --sw-off:#C9BBA0;
   --c-lime:#7FBF00;
   --c-blue:#2F7BF5;
   --c-orange:#EF8A1E;

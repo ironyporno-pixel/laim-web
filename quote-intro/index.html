@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#F6F7F8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#F1EADB" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0E0F10" media="(prefers-color-scheme: dark)">
 <title>라임 견적 스튜디오 LAIM — 통화 한 번으로, 견적서까지</title>
 <meta name="description" content="라임 LAIM이 인테리어 업체에 제공하는 자동 견적 도구. 상담 통화를 녹음해 올리면 AI가 상담을 정리하고, 공정별 금액과 공간 무드 이미지까지 갖춘 견적서를 링크 하나로 보내 드립니다.">
@@ -13,39 +13,40 @@
 /* =====================================================================
    라임 견적 스튜디오 (LAIM) — 소개 랜딩 (단일 HTML, 외부 의존 없음)
    라임 앱(projects/laim-web/index.html)의 브랜드 토큰을 그대로 쓴다:
-   [라이트 스킨 white-lime] 바탕 #F6F7F8 · 카드 #FFFFFF · 잉크 #111315 · 라임 포인트 #B6EE14 · 글자용 라임 #3F6900
+   [라이트 스킨 white-lime · 아이보리] 바탕 #F1EADB · 카드 #FBF6EA · 잉크 #1C1810 · 라임 포인트 #B6EE14 · 글자용 라임 #365C00
    [다크 스킨] 바탕 #0E0F10 · 카드 #181A1C · 잉크 #FFFFFF · 라임 포인트 #C8FF3E
    선(border) 없이 여백·타이포 대비·면의 톤 차이와 간접 조명 같은 부드러운 그라디언트로만 나눈다.
    포인트 색은 라임 하나만, 작은 면적에. 모바일 우선 · 큰 글씨 · 높은 가독성.
    ===================================================================== */
 :root{
-  --bg:#F6F7F8;
-  --bg-soft:#EDEFF2;
-  --card:#FFFFFF;
-  --card-2:#FFFFFF;
-  --ink:#111315;
-  --ink-2:#2B3036;
-  --ink-3:#434B53;
-  --ink-4:#5A636C;
+  /* 아이보리(미색) + 라임 — 따뜻한 미색 바탕에 크림 카드, 흑갈색 잉크 */
+  --bg:#F1EADB;
+  --bg-soft:#EADFCB;
+  --card:#FBF6EA;
+  --card-2:#FBF6EA;
+  --ink:#1C1810;
+  --ink-2:#352E21;
+  --ink-3:#4E4535;
+  --ink-4:#6B5F4B;
   --lime:#B6EE14;
   --lime-2:#A4DB0C;
-  --lime-ink:#3F6900;
+  --lime-ink:#365C00;
   --lime-soft:#A9CD63;
-  --lime-tint:#E9F6C6;
-  --lime-dim:rgba(160,215,10,.22);
-  --on-lime:#111315;
-  --lime-ring:rgba(182,238,20,.30);
+  --lime-tint:#E4EDC0;
+  --lime-dim:rgba(170,215,30,.26);
+  --on-lime:#17140A;
+  --lime-ring:rgba(182,238,20,.32);
   --lime-mark:rgba(182,238,20,.72);
-  --hero-glow:rgba(182,238,20,.22);
-  --stage-a:#FFFFFF;
-  --stage-b:#E9EEDD;
+  --hero-glow:rgba(182,238,20,.24);
+  --stage-a:#FBF6EA;
+  --stage-b:#E9E4D6;
   --glow:rgba(200,255,62,.34);
-  --scene-before:#B9BEC4;
-  --scene-before-2:#9AA0A7;
+  --scene-before:#BDB3A2;
+  --scene-before-2:#9E9483;
   --scene-after:#EDF5DC;
   --scene-after-2:#CFE39E;
-  --shadow:0 14px 40px rgba(17,19,21,.06);
-  --shadow-lift:0 22px 60px rgba(17,19,21,.10);
+  --shadow:0 14px 40px rgba(60,48,28,.07);
+  --shadow-lift:0 22px 60px rgba(60,48,28,.11);
   --cta-shadow:0 16px 40px rgba(120,170,0,.26);
   --radius:30px;
   --ease:cubic-bezier(.22,1,.36,1);
