@@ -25,9 +25,9 @@
   color-scheme:dark;
 }
 html[data-theme="white-lime"]{
-  /* 아이보리(미색) + 라임 — 바탕보다 카드가 밝은 크림색이라 선 없이도 박스가 구분된다 */
-  --bg:#F1EADB; --panel:#FBF6EA; --panel2:#EFE6D4; --panel3:#E3D5BC;
-  --line:rgba(60,48,28,.08); --line2:rgba(60,48,28,.16);
+  /* 아이보리(미색) + 라임 — 따뜻한 미색 바탕 위 순백 화이트 박스, 선 없이 면 대비로 박스가 구분된다 */
+  --bg:#F1EADB; --panel:#FFFFFF; --panel2:#F7F3EA; --panel3:#EAE2D2;
+  --line:rgba(60,48,28,.05); --line2:rgba(60,48,28,.14);
   --ink:#1C1810; --ink2:#352E21; --ink3:#4E4535;
   --lime:#B6EE14; --lime2:#A4DB0C; --lime-ink:#365C00; --on-lime:#17140A;
   --lime-dim:rgba(170,215,30,.26); --lime-line:rgba(54,92,0,.40);
@@ -36,12 +36,12 @@ html[data-theme="white-lime"]{
   --warn:#7A5A00; --warn-dim:rgba(122,90,0,.12);
   color-scheme:light;
 }
-/* 미색 스킨에서는 큰 박스 테두리를 거의 없애고 색 구분(바탕 vs 크림 카드)으로 띄운다 */
+/* 미색 스킨에서는 큰 박스 테두리를 완전히 없애고 순백 화이트 박스가 미색 바탕 위에 면 대비로 뜨게 한다 */
 html[data-theme="white-lime"] .card,
 html[data-theme="white-lime"] .stat,
 html[data-theme="white-lime"] .item,
-html[data-theme="white-lime"] .login-card{border-color:transparent;box-shadow:0 2px 14px rgba(60,48,28,.06)}
-html[data-theme="white-lime"] .empty{border-color:rgba(60,48,28,.16)}
+html[data-theme="white-lime"] .login-card{border-color:transparent;box-shadow:0 2px 14px rgba(60,48,28,.05)}
+html[data-theme="white-lime"] .empty{border-color:transparent;background:#FFFFFF}
 *,*::before,*::after{box-sizing:border-box}
 html,body{margin:0;padding:0}
 body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
@@ -133,7 +133,7 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
 .skin-card.on{border-color:var(--lime);box-shadow:0 0 0 3px var(--lime-dim)}
 .skin-card .swatch{border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px}
 .skin-card .swatch.dark{background:#0E0F10;color:#FFFFFF;border:1px solid rgba(255,255,255,.12)}
-.skin-card .swatch.light{background:linear-gradient(135deg,#FBF6EA 0%,#F1EADB 100%);color:#1C1810;border:1px solid rgba(60,48,28,.10)}
+.skin-card .swatch.light{background:linear-gradient(135deg,#FFFFFF 0%,#F1EADB 100%);color:#1C1810;border:1px solid rgba(60,48,28,.10)}
 .skin-card .swatch .p{font-size:13px;font-weight:700;opacity:.75}
 .skin-card .swatch .b{display:inline-flex;align-self:flex-start;padding:9px 16px;border-radius:999px;font-weight:800;font-size:14px}
 .skin-card .swatch.dark .b{background:#C8FF3E;color:#0E0F10}
@@ -294,7 +294,7 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
           </div>
           <div>
             <div class="name">아이보리 + 라임</div>
-            <div class="desc">따뜻한 미색 바탕(#F1EADB) · 크림 카드(#FBF6EA) · 흑갈색 글씨(#1C1810) · 라임 포인트(#B6EE14)</div>
+            <div class="desc">따뜻한 미색 바탕(#F1EADB) · 순백 화이트 박스(#FFFFFF) · 박스 테두리 선 없음 · 흑갈색 글씨(#1C1810) · 라임 포인트(#B6EE14)</div>
           </div>
           <span class="btn sm pick">이 스킨 사용</span>
         </button>
