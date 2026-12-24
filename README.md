@@ -149,3 +149,21 @@ wrangler d1 execute laim-db --remote --command "SELECT COUNT(*) FROM users"
 | `PUT /api/admin/theme` | `{ themeSkin }` 검증 후 `app_settings` 저장 |
 
 - `/api/admin/*` 는 모두 로그인 세션 + 관리자 권한 필수입니다(미로그인 401, 비관리자 403).
+
+---
+
+## 견적서 공유 링크 (2026-12-24)
+
+견적 스튜디오(`/quote/`)에서 발행한 견적서를 고객에게 **읽기 전용 링크**로 보낼 수 있게 D1 에 저장한다.
+
+- **테이블**: `quote_share` — `migrations/0007_quote_share.sql` (비파괴, 새 테이블만 추가). `id, payload, edit_key_hash, rev, ip_hash, created_at, updated_at`.
+- **고객 링크 형식**: `https://laim.co.kr/quote/?id=<12자리 id>` — 추측 불가능한 무작위 id(헷갈리는 i·l·o·0·1 제외 31글자, 약 59비트).
+- **payload**: `{ v:1, quote, theme, contact }` JSON — 견적 데이터 전체 + 디자인 템플릿(`theme`) + 상담 번호. 고객은 다른 기기에서 열어도 같은 테마로 본다.
+
+| 메서드 · 경로 | 설명 |
+| --- | --- |
+| `POST /api/quote/publish` | `{ quote, theme?, contact? }` → 새 링크 `{ ok:true, id, url, editKey, updated:false, rev:1 }` (201). 같은 견적을 다시 발행할 때는 `{ quote, theme?, contact?, id, editKey }` 를 보내면 **같은 링크 주소를 최신 내용으로 덮어쓴다**(200, `updated:true`, `rev` 증가). `editKey` 는 발행 응답에서 한 번만 알려 주며 서버에는 SHA-256 해시만 저장한다 — 관리자 기기의 보관함(`iqp_quotes_index` 항목의 `shareId`·`shareKey`, 공개 견적 `iqp_published`)에만 보관된다. 키가 없으면 새 링크가 만들어진다. |
+| `GET /api/quote/share?id=<id>` | 고객 화면용 읽기 전용 견적서 `{ ok:true, id, quote, theme, contact, rev, createdAt, updatedAt }`. 없으면 404 `{ ok:false, code:'not_found', error }`. **id 목록·검색·공개 삭제 API 는 없다.** |
+
+- **제한**: 본문 약 600KB(초과 시 413 + 한국어 안내 — AI 공간 이미지를 많이 넣으면 넘을 수 있음), `<script>`·`javascript:` 문구 거부, 같은 IP 에서 한 시간에 새 링크 40개까지(429).
+- **운영**: 링크 갱신은 같은 주소를 유지하므로 이미 고객에게 보낸 링크도 최신 견적서를 보여 준다. 테스트로 만든 행은 `wrangler d1 execute laim-db --remote --command "DELETE FROM quote_share WHERE id='...'"` 로 지운다.
