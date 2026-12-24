@@ -3,16 +3,18 @@
 # 앱 안에서 이동하다 새로고침하거나 링크로 바로 들어와도
 # Cloudflare Pages 루트(/)가 아닌 /app/ 앱이 뜨게 합니다.
 
-# 정적 라우트 (하단 5탭 + 스택 화면)
-/app/home        /app/  200
-/app/home/       /app/  200
-/app/community   /app/  200
-/app/community/  /app/  200
-/app/chats       /app/  200
-/app/chats/      /app/  200
-/app/notices     /app/  200
-/app/notices/    /app/  200
-/app/my          /app/  200
+# 정적 라우트 (하단 5탭 — 홈·구인구직·커뮤니티·채팅·마이 + 스택 화면)
+/app/home          /app/  200
+/app/home/         /app/  200
+/app/jobs          /app/  200
+/app/jobs/         /app/  200
+/app/community     /app/  200
+/app/community/    /app/  200
+/app/chats         /app/  200
+/app/chats/        /app/  200
+/app/notifications /app/  200
+/app/notifications/ /app/  200
+/app/my            /app/  200
 /app/my/         /app/  200
 /app/work        /app/  200
 /app/work/       /app/  200

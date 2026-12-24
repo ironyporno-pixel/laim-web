@@ -81,6 +81,12 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
 .login-card .desc{margin:0 0 6px;color:var(--ink3);font-size:14.5px}
 .login-err{margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--danger-dim);color:var(--danger);font-weight:700;font-size:14.5px}
 .login-note{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);color:var(--ink3);font-size:13px}
+.login-tabs{display:flex;gap:8px;margin-top:16px}
+.login-tab{flex:1;min-height:46px;padding:0 10px;border-radius:999px;border:1px solid var(--line2);background:var(--panel2);color:var(--ink2);font-size:14.5px;font-weight:800}
+.login-tab.on{background:var(--lime);border-color:var(--lime);color:var(--on-lime)}
+.otp-dev{margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--lime-dim);border:1px solid var(--lime);color:var(--ink2);font-size:14px;font-weight:700;line-height:1.5;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.otp-dev b{font-size:20px;letter-spacing:2px;color:var(--lime-ink)}
+.otp-dev .btn{margin-left:auto}
 
 /* ---------- 상단 ---------- */
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
@@ -146,6 +152,10 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
       <div class="brand"><span class="ko">라임</span><span class="en">LAIM</span><span class="tag">운영 콘솔</span></div>
       <h1>관리자 전용</h1>
       <p class="desc">관리 권한이 있는 라임 계정으로 로그인해 주세요.</p>
+      <div class="login-tabs" role="tablist" aria-label="로그인 방식">
+        <button type="button" class="login-tab on" id="tabPin" role="tab" aria-selected="true" data-loginmode="pin">PIN 로그인</button>
+        <button type="button" class="login-tab" id="tabOtp" role="tab" aria-selected="false" data-loginmode="otp">인증번호 로그인</button>
+      </div>
       <form id="loginForm" autocomplete="off" novalidate>
         <label class="field" for="loginPhone">휴대폰 번호</label>
         <input id="loginPhone" type="tel" inputmode="numeric" placeholder="01012345678" autocomplete="username">
@@ -153,6 +163,16 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
         <input id="loginPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" autocomplete="current-password">
         <button type="submit" class="btn primary block" id="loginBtn" style="margin-top:18px">로그인</button>
         <div id="loginErr" class="login-err" hidden></div>
+      </form>
+      <form id="otpForm" autocomplete="off" novalidate hidden>
+        <label class="field" for="otpPhone">휴대폰 번호</label>
+        <input id="otpPhone" type="tel" inputmode="numeric" placeholder="010-1234-5678" autocomplete="tel">
+        <button type="button" class="btn block" id="otpSendBtn" style="margin-top:12px">인증번호 받기</button>
+        <div id="otpDev" class="otp-dev" hidden></div>
+        <label class="field" for="otpCode">인증번호 6자리</label>
+        <input id="otpCode" type="text" inputmode="numeric" maxlength="6" placeholder="숫자 6자리" autocomplete="one-time-code">
+        <button type="submit" class="btn primary block" id="otpLoginBtn" style="margin-top:18px">인증번호로 로그인</button>
+        <div id="otpErr" class="login-err" hidden></div>
       </form>
       <p class="login-note">이 화면은 검색에 노출되지 않으며, 관리자 권한이 없는 계정으로 로그인하면 바로 접근이 차단됩니다.</p>
     </div>
@@ -379,10 +399,15 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
   function showLogin(msg){
     $('opsView').hidden = true;
     $('loginView').hidden = false;
-    $('loginErr').hidden = !msg;
-    $('loginErr').textContent = msg || '';
+    var otpActive = $('otpForm') && !$('otpForm').hidden;
+    $('loginErr').hidden = !msg || otpActive;
+    $('loginErr').textContent = otpActive ? '' : (msg || '');
+    if ($('otpErr')) {
+      $('otpErr').hidden = !msg || !otpActive;
+      $('otpErr').textContent = otpActive ? (msg || '') : '';
+    }
     if (msg) {
-      $('loginPhone').focus();
+      (otpActive ? $('otpPhone') : $('loginPhone')).focus();
     }
   }
   function showOps(){
@@ -628,6 +653,173 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
     }
   }
 
+  /* ---------- 인증번호(OTP) 로그인 ---------- */
+  var otpCooldownTimer = null;
+
+  function setLoginMode(mode){
+    var m = mode === 'otp' ? 'otp' : 'pin';
+    $('loginForm').hidden = m !== 'pin';
+    $('otpForm').hidden = m !== 'otp';
+    $('tabPin').classList.toggle('on', m === 'pin');
+    $('tabOtp').classList.toggle('on', m === 'otp');
+    $('tabPin').setAttribute('aria-selected', String(m === 'pin'));
+    $('tabOtp').setAttribute('aria-selected', String(m === 'otp'));
+    $('loginErr').hidden = true;
+    $('otpErr').hidden = true;
+  }
+
+  function otpShowErr(msg){
+    $('otpErr').hidden = !msg;
+    $('otpErr').textContent = msg || '';
+  }
+
+  function otpPhoneDigits(){
+    return $('otpPhone').value.replace(/[^0-9]/g, '');
+  }
+
+  function formatPhoneInput(raw){
+    var d = raw.replace(/[^0-9]/g, '').slice(0, 11);
+    if (d.length < 4) return d;
+    if (d.length <= 7) return d.slice(0, 3) + '-' + d.slice(3);
+    if (d.length === 10 && d.indexOf('010') !== 0) return d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6);
+    if (d.length <= 10) return d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7);
+    return d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7, 11);
+  }
+
+  function otpStartCooldown(sec){
+    var n = Math.max(1, Math.min(60, sec || 20));
+    var btn = $('otpSendBtn');
+    if (otpCooldownTimer) clearInterval(otpCooldownTimer);
+    var tick = function(){
+      if (n > 0) {
+        btn.disabled = true;
+        btn.textContent = '인증번호 다시 받기 (' + n + '초)';
+        n -= 1;
+        return;
+      }
+      clearInterval(otpCooldownTimer);
+      otpCooldownTimer = null;
+      btn.disabled = false;
+      btn.textContent = '인증번호 받기';
+    };
+    tick();
+    otpCooldownTimer = setInterval(tick, 1000);
+  }
+
+  function otpRequest(){
+    var phone = otpPhoneDigits();
+    otpShowErr('');
+    $('otpDev').hidden = true;
+    $('otpDev').textContent = '';
+    if (!/^01[016789]\d{7,8}$/.test(phone)) {
+      otpShowErr('휴대폰 번호를 정확히 입력해 주세요. (예: 010-1234-5678)');
+      $('otpPhone').focus();
+      return;
+    }
+    var btn = $('otpSendBtn');
+    btn.disabled = true;
+    btn.textContent = '보내는 중…';
+    fetch(apiBase + '/auth/otp/request', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({ phone: phone })
+    }).then(function(res){
+      return res.text().then(function(text){
+        var payload = null;
+        try { payload = text ? JSON.parse(text) : null; } catch (e){ payload = null; }
+        if (!res.ok || (payload && payload.ok === false)) {
+          var err = new Error((payload && payload.error) || ('인증번호를 보내지 못했어요 (' + res.status + ')'));
+          err.status = res.status;
+          err.code = payload && payload.code;
+          throw err;
+        }
+        return payload || {};
+      });
+    }).then(function(res){
+      $('otpDev').hidden = false;
+      $('otpDev').textContent = '';
+      $('otpCode').value = '';
+      if (res.devCode) {
+        var span = document.createElement('span');
+        span.textContent = '문자 발송 연결 전이에요 — 인증번호';
+        var b = document.createElement('b');
+        b.textContent = res.devCode;
+        var fill = document.createElement('button');
+        fill.type = 'button';
+        fill.className = 'btn sm';
+        fill.textContent = '넣기';
+        fill.addEventListener('click', function(){ $('otpCode').value = res.devCode; $('otpCode').focus(); otpShowErr(''); });
+        $('otpDev').appendChild(span);
+        $('otpDev').appendChild(b);
+        $('otpDev').appendChild(fill);
+      } else {
+        $('otpDev').textContent = '인증번호를 문자로 보냈어요. 5분 안에 입력해 주세요.';
+      }
+      otpStartCooldown(20);
+      $('otpCode').focus();
+    }).catch(function(err){
+      if (err && err.code === 'too_fast') {
+        var m = /(\d+)\s*초/.exec(err.message || '');
+        otpStartCooldown(m ? Number(m[1]) : 20);
+      } else {
+        btn.disabled = false;
+        btn.textContent = '인증번호 받기';
+      }
+      otpShowErr(err && err.message ? err.message : '인증번호를 보내지 못했어요.');
+    });
+  }
+
+  function otpVerify(){
+    var phone = otpPhoneDigits();
+    var code = $('otpCode').value.replace(/[^0-9]/g, '');
+    otpShowErr('');
+    if (!/^01[016789]\d{7,8}$/.test(phone)) { otpShowErr('휴대폰 번호를 정확히 입력해 주세요.'); return; }
+    if (!/^\d{6}$/.test(code)) { otpShowErr('인증번호 6자리를 입력해 주세요.'); $('otpCode').focus(); return; }
+    var btn = $('otpLoginBtn');
+    btn.disabled = true;
+    btn.textContent = '확인 중…';
+    fetch(apiBase + '/auth/otp/verify', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({ phone: phone, code: code })
+    }).then(function(res){
+      return res.text().then(function(text){
+        var payload = null;
+        try { payload = text ? JSON.parse(text) : null; } catch (e){ payload = null; }
+        if (!res.ok || (payload && payload.ok === false)) {
+          var err = new Error((payload && payload.error) || ('인증번호를 확인하지 못했어요 (' + res.status + ')'));
+          err.status = res.status;
+          err.code = payload && payload.code;
+          throw err;
+        }
+        return payload || {};
+      });
+    }).then(function(res){
+      if (res.needsName) {
+        throw new Error('아직 라임에 가입되지 않은 번호예요. 라임 앱에서 이름을 정해 가입한 뒤 다시 시도해 주세요.');
+      }
+      if (!res.token) throw new Error('로그인하지 못했어요.');
+      setToken(res.token);
+      return api('/me');
+    }).then(function(me){
+      if (!me || me.isAdmin !== true) {
+        var t = state.token;
+        setToken(null);
+        if (t) fetch(apiBase + '/auth/logout', { method: 'POST', headers: { 'Authorization': 'Bearer ' + t } }).catch(function(){});
+        showLogin('관리자 권한이 없는 계정이에요. 접근이 거부되었어요.');
+        return;
+      }
+      state.me = me.profile || {};
+      $('otpDev').hidden = true;
+      $('otpCode').value = '';
+      showOps();
+    }).catch(function(err){
+      setToken(null);
+      otpShowErr(err && err.message ? err.message : '로그인하지 못했어요.');
+    }).then(function(){
+      btn.disabled = false;
+      btn.textContent = '인증번호로 로그인';
+    });
+  }
+
   /* ---------- 이벤트 ---------- */
   $('loginForm').addEventListener('submit', function(e){
     e.preventDefault();
@@ -671,6 +863,18 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
       $('loginBtn').disabled = false;
       $('loginBtn').textContent = '로그인';
     });
+  });
+
+  $('otpForm').addEventListener('submit', function(e){
+    e.preventDefault();
+    otpVerify();
+  });
+  $('otpSendBtn').addEventListener('click', otpRequest);
+  $('otpPhone').addEventListener('input', function(){
+    this.value = formatPhoneInput(this.value);
+  });
+  document.querySelectorAll('[data-loginmode]').forEach(function(btn){
+    btn.addEventListener('click', function(){ setLoginMode(btn.getAttribute('data-loginmode')); });
   });
 
   $('logoutBtn').addEventListener('click', function(){

@@ -1,5 +1,5 @@
 import { optionalUser, requireUser } from '../../_lib/auth';
-import { PAY_TYPES, PROCESSES, ROLES } from '../../_lib/domain';
+import { PAY_TYPES, PROCESSES, ROLES, parseJsonArray, round1 } from '../../_lib/domain';
 import { json, readJson, vEnum, vInt, vStr } from '../../_lib/http';
 import { loadSeekers, noticeStmt } from '../../_lib/repo';
 import type { PagesContext, UserRow } from '../../_lib/types';
@@ -51,6 +51,8 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
         payType,
         payAmount,
         available,
+        temp: round1(owner.temp),
+        tagsCount: parseJsonArray(owner.tags_received).length,
         createdAt: now,
         mine: true,
       },

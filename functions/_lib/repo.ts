@@ -481,12 +481,22 @@ function groupBy<T>(list: T[], keyOf: (item: T) => string): Map<string, T[]> {
 export async function loadSeekers(db: D1Database, viewerId: string | null, limit = 100) {
   const { results } = await db
     .prepare(
-      `SELECT s.*, u.name AS u_name, u.initial AS u_initial, u.dong AS u_dong, u.career_years AS u_career_years
+      `SELECT s.*, u.name AS u_name, u.initial AS u_initial, u.dong AS u_dong, u.career_years AS u_career_years,
+              u.temp AS u_temp, u.tags_received AS u_tags_received
        FROM seeker_posts s JOIN users u ON u.id = s.user_id
        ORDER BY s.created_at DESC LIMIT ?`,
     )
     .bind(limit)
-    .all<SeekerPostRow & { u_name: string; u_initial: string; u_dong: string; u_career_years: number }>();
+    .all<
+      SeekerPostRow & {
+        u_name: string;
+        u_initial: string;
+        u_dong: string;
+        u_career_years: number;
+        u_temp: number;
+        u_tags_received: string;
+      }
+    >();
   return (results ?? []).map((r) => ({
     id: r.id,
     name: r.u_name,
@@ -500,6 +510,9 @@ export async function loadSeekers(db: D1Database, viewerId: string | null, limit
     payType: r.pay_type,
     payAmount: r.pay_amount,
     available: r.available,
+    // 작성자 신뢰도·받은 추천 태그 수 — 구직 카드의 '신뢰도 42.8 · 추천 태그 12' 줄과 추천순 정렬에 쓴다
+    temp: round1(r.u_temp),
+    tagsCount: parseJsonArray(r.u_tags_received).length,
     createdAt: r.created_at,
     mine: viewerId ? r.user_id === viewerId : false,
   }));
