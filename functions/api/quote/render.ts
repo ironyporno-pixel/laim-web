@@ -55,7 +55,7 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
     if (!prompt) return json({ ok: false, code: 'empty_prompt', error: '만들 이미지 설명이 비어 있어요.' });
 
     const attempts: { model: string; input: Record<string, unknown>; type: string }[] = [
-      { model: '@cf/black-forest-labs/flux-1-schnell', input: { prompt, steps: 4, seed: Math.floor(Math.random() * 100000) }, type: 'image/jpeg' },
+      { model: '@cf/black-forest-labs/flux-1-schnell', input: { prompt, steps: 4 }, type: 'image/jpeg' },
       { model: '@cf/stabilityai/stable-diffusion-xl-base-1.0', input: { prompt, width: 1024, height: 768 }, type: 'image/png' },
       { model: '@cf/bytedance/stable-diffusion-xl-lightning', input: { prompt, width: 1024, height: 768 }, type: 'image/png' },
       { model: '@cf/stabilityai/stable-diffusion-3.5-large', input: { prompt, width: 1024, height: 768 }, type: 'image/png' },
