@@ -5281,7 +5281,7 @@ function renderGradeSwitch(q){
   if (mats) {
     var b = normalizeBudgets(q.budgets)[g];
     var gdesc = gradeDesc(q, g);
-    mats.innerHTML = '<li class="grade-desc">' + esc(gradeName(q, g)) + (gdesc ? ' · ' + esc(gdesc) : '') + ' (' + b.rate + '%)</li>'
+    mats.innerHTML = '<li class="grade-desc">' + esc(gradeName(q, g)) + (gdesc ? ' · ' + esc(gdesc) : '') + '</li>'
       + (b.materials || []).map(function(m){ return '<li>' + esc(m) + '</li>'; }).join('');
   }
 }
