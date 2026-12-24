@@ -74,7 +74,7 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       console.error('[quote/transcribe] ASR failed', msg);
-      throw new ApiError(502, 'asr_failed', '음을 글로 바꾸는 데 실패했습니다: ' + msg.slice(0, 120));
+      throw new ApiError(500, 'asr_failed', '음을 글로 바꾸는 데 실패했습니다: ' + msg.slice(0, 120));
     }
     if (!transcript) {
       return json({ ok: true, transcript: '', memo: '', note: '음성이 거의 들리지 않았습니다.' });
