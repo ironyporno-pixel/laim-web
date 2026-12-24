@@ -16,3 +16,7 @@ preview_database_id = "f4e531f6-b6dc-4095-9dc8-aaba38e58246"
 name = "ROOM_HUB"
 class_name = "RoomHub"
 script_name = "laim-ws"
+
+# Workers AI — 견적 스튜디오 상담 녹음 받아쓰기(whisper) · 상담 메모 정리(LLM)
+[ai]
+binding = "AI"
