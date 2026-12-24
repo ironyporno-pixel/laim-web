@@ -482,6 +482,7 @@ input[type=date]{text-align:left;min-width:0}
 .issued-box .qbtn{background:var(--card);color:var(--ink)}
 .issued-box .qbtn.main{background:var(--ink);color:var(--bg)}
 .save-draft-btn{margin-top:4px;background:var(--bg-soft);color:var(--ink);min-height:54px;border-radius:999px;font-weight:500;letter-spacing:.005em}
+.step3-preview-btn{margin-top:0;margin-bottom:10px;min-height:54px;background:var(--bg-soft);color:var(--ink);border:1px solid rgba(20,19,17,.1)}
 
 /* ---------- motion polish: 스크롤 스태거·패널 전환·호버 ---------- */
 @keyframes riseIn{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
@@ -9078,6 +9079,7 @@ function step3HTML(){
     + '</div>'
     + themeCardHTML()
     + seasonCardHTML(q)
+    + '<button type="button" class="ghost-btn step3-preview-btn" id="step3PreviewBtn">고객 화면 미리 보기 · 테마 적용 확인</button>'
     + '<button type="button" class="primary-btn" id="publishBtn">견적서 발행하기</button>'
     + '<p class="publish-err" id="publishErr" hidden role="alert"></p>'
     + '<button type="button" class="ghost-btn save-draft-btn" id="saveDraftBtn">임시저장 · 보관함에 넣어 두기</button>'
@@ -9090,6 +9092,18 @@ function step3HTML(){
 function bindStep3(){
   var pub = $('#publishBtn');
   if (pub) pub.addEventListener('click', publishQuote);
+  var pv3 = $('#step3PreviewBtn');
+  if (pv3) pv3.addEventListener('click', function(){
+    if (state.demoMode) { demoEnterPreview(false); return; }
+    q_clean();
+    state.preview = true;
+    state.demoPublishPreview = false;
+    state.mode = 'consumer';
+    showOnly('consumer');
+    renderConsumer();
+    updatePreviewBar();
+    window.scrollTo(0, 0);
+  });
   var sd = $('#saveDraftBtn');
   if (sd) sd.addEventListener('click', saveDraftQuote);
   var back = $('#backTo2Btn');
