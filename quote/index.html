@@ -757,6 +757,7 @@ input[type=date]{text-align:left;min-width:0}
 .opt-card .switch{justify-self:end}
 .option-summary{margin:14px 6px 0;font-size:calc(14.5px * var(--type-scale, 1));font-weight:400;color:var(--ink-2);line-height:1.55;text-align:center}
 .option-summary b{font-weight:500;color:var(--bronze-ink)}
+.option-sum-total{display:block;margin-top:8px}
 
 /* =====================================================================
    PRO 확장 4 — 구조화된 세부 공정 카드 (STEP 1 → STEP 2 → …)
@@ -5302,7 +5303,7 @@ function renderOptions(q){
     var gAmt = gradeTotal(q, state.grade);
     var gNm = gradeName(q, state.grade);
     if (!opts.length) sumEl.innerHTML = '';
-    else if (enabled.length) sumEl.innerHTML = fmt(gAmt) + '만원 + 추가공사 <b>' + fmt(tot) + '만원</b> — 총 견적은 <b>' + fmt(gAmt + tot) + '만원</b>이 됐어요.';
+    else if (enabled.length) sumEl.innerHTML = fmt(gAmt) + '만원 + 추가공사 <b>' + fmt(tot) + '만원</b><span class="option-sum-total">총 견적은 <b>' + fmt(gAmt + tot) + '만원</b>이 됐어요.</span>';
     else sumEl.innerHTML = '총 견적은 <b>' + fmt(gAmt) + '만원</b>이에요. 필요할 때 추가공사를 하나씩 켜 보세요.';
   }
   activateStagger(list);
