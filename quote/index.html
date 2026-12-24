@@ -3427,6 +3427,14 @@ function drawStar(ctx, x, y, r, a){
   ctx.fillStyle = 'rgba(246,232,192,' + a + ')';
   ctx.fill();
 }
+function bez(t, a, b, c){ var u = 1 - t; return u * u * a + 2 * u * t * b + t * t * c; }
+var santaImgA = null, santaImgB = null, santaLoading = false;
+function loadSantaImages(){
+  if (santaLoading) return;
+  santaLoading = true;
+  santaImgA = new Image(); santaImgA.src = 'images/santa_a.webp';
+  santaImgB = new Image(); santaImgB.src = 'images/santa_b.webp';
+}
 function drawSantaScene(ctx, w, h, dt){
   /* 별 반짝임 */
   var stars = seasonStars(w, h);
@@ -3439,82 +3447,46 @@ function drawSantaScene(ctx, w, h, dt){
     ctx.fillStyle = 'rgba(255,252,240,' + Math.min(1, sa + 0.15) + ')';
     ctx.arc(st.x, st.y, st.r * 0.55, 0, 6.2832); ctx.fill();
   }
-  /* 산타 썰매 실루엣 — 오른쪽으로 천천히 지나가고 위아래로 살짝 흔들린다 */
+  if (!santaImgA || !santaImgA.complete || !santaImgA.naturalWidth) { loadSantaImages(); return; }
+  /* 산타 썰매 — 아래에서 위로 솟아 오르며 오른쪽/왼쪽을 번갈아 가로지른다 */
   seasonAnim.sleighT = (seasonAnim.sleighT || 0) + dt;
-  var period = 1400;
+  var period = 760; /* 60fps 기준 약 12초에 한 번 */
+  var cyc = Math.floor(seasonAnim.sleighT / period);
   var prog = (seasonAnim.sleighT % period) / period;
-  var dir = seasonAnim.sleighDir || 1;
-  var span = w + 260;
-  var sx = dir > 0 ? (-130 + prog * span) : (w + 130 - prog * span);
-  var sy = h * 0.13 + Math.sin(prog * 6.2832 * 2) * 7;
-  var sc = Math.max(0.62, Math.min(1.0, w / 430));
-  ctx.save();
-  ctx.translate(sx, sy);
-  ctx.scale(sc * dir, sc);
-  ctx.globalAlpha = 0.72;
-  /* 썰매 줄 (고삐) */
-  ctx.strokeStyle = 'rgba(46,38,34,0.5)';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(26, -6);
-  ctx.quadraticCurveTo(52, -2, 74, -10);
-  ctx.stroke();
-  /* 순록 두 마리 (앞쪽 실루엇) */
-  var deer = [74, 104];
-  for (var d2 = 0; d2 < deer.length; d2++) {
-    var dx = deer[d2];
-    ctx.fillStyle = 'rgba(44,36,32,0.62)';
+  var dir = (cyc % 2 === 0) ? 1 : -1;
+  var x0s, x1e, ctrlX;
+  if (dir > 0) { x0s = -150; x1e = w + 150; ctrlX = w * 0.56; }
+  else { x0s = w + 150; x1e = -150; ctrlX = w * 0.44; }
+  var yStart = h * 0.96, yEnd = -h * 0.10, ctrlY = h * 0.46;
+  var px = bez(prog, x0s, ctrlX, x1e), py = bez(prog, yStart, ctrlY, yEnd);
+  var tx = bez(Math.min(1, prog + 0.01), x0s, ctrlX, x1e), ty = bez(Math.min(1, prog + 0.01), yStart, ctrlY, yEnd);
+  var ang = Math.atan2(ty - py, tx - px);
+  var fade = Math.min(1, prog * 7) * Math.min(1, (1 - prog) * 7);
+
+  /* 별가루 꼬리 */
+  for (var k = 1; k <= 10; k++) {
+    var tp = prog - k * 0.007 * dir;
+    if (tp < 0) break;
+    var qx = bez(tp, x0s, ctrlX, x1e), qy = bez(tp, yStart, ctrlY, yEnd);
+    var ta = (1 - k / 11) * 0.45 * fade;
     ctx.beginPath();
-    ctx.ellipse(dx, -12, 13, 6.4, -0.06, 0, 6.2832); ctx.fill();          /* 몸통 */
-    ctx.beginPath();                                                       /* 목·머리 */
-    ctx.moveTo(dx + 9, -15);
-    ctx.lineTo(dx + 15, -25);
-    ctx.lineTo(dx + 20, -24);
-    ctx.lineTo(dx + 16, -14);
-    ctx.closePath(); ctx.fill();
-    /* */
-    ctx.strokeStyle = 'rgba(44,36,32,0.62)'; ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(dx + 17, -25); ctx.lineTo(dx + 21, -32);
-    ctx.moveTo(dx + 19, -28); ctx.lineTo(dx + 24, -30);
-    ctx.stroke();
-    /* 다리 */
-    ctx.beginPath();
-    ctx.moveTo(dx - 8, -7); ctx.lineTo(dx - 9, 2);
-    ctx.moveTo(dx - 3, -7); ctx.lineTo(dx - 2, 2);
-    ctx.moveTo(dx + 5, -7); ctx.lineTo(dx + 6, 2);
-    ctx.moveTo(dx + 9, -7); ctx.lineTo(dx + 11, 2);
-    ctx.stroke();
+    var tg = ctx.createRadialGradient(qx, qy, 0, qx, qy, 6 - k * 0.4);
+    tg.addColorStop(0, 'rgba(250,236,196,' + ta + ')');
+    tg.addColorStop(1, 'rgba(250,236,196,0)');
+    ctx.fillStyle = tg;
+    ctx.arc(qx, qy, 6 - k * 0.4, 0, 6.2832); ctx.fill();
   }
-  /* 썰매 몸체 */
-  ctx.fillStyle = 'rgba(40,32,30,0.72)';
-  ctx.beginPath();
-  ctx.moveTo(-26, -4);
-  ctx.lineTo(6, -4);
-  ctx.quadraticCurveTo(22, -4, 24, -18);
-  ctx.lineTo(20, -20);
-  ctx.quadraticCurveTo(18, -8, 4, -8);
-  ctx.lineTo(-24, -8);
-  ctx.quadraticCurveTo(-32, -8, -34, -1);
-  ctx.closePath(); ctx.fill();
-  /* 썰매 안 산타 (앉은 모자 촉) */
-  ctx.beginPath();
-  ctx.arc(2, -20, 5.2, 0, 6.2832); ctx.fill();                       /* 머리 */
-  ctx.beginPath();                                                    /* 빨간 모자 */
-  ctx.moveTo(-3.4, -22.4);
-  ctx.quadraticCurveTo(2, -32, 8.4, -23.6);
-  ctx.closePath();
-  ctx.fillStyle = 'rgba(168,62,58,0.8)'; ctx.fill();
-  ctx.beginPath();                                                    /* 모자 방울 */
-  ctx.arc(8.8, -23.4, 1.7, 0, 6.2832);
-  ctx.fillStyle = 'rgba(244,240,228,0.9)'; ctx.fill();
-  /* 썰매 발판 곡선 */
-  ctx.strokeStyle = 'rgba(40,32,30,0.6)'; ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.moveTo(-32, 0);
-  ctx.quadraticCurveTo(-10, 4, 22, 0);
-  ctx.stroke();
-  /* 모자 촉 뒤로 지나는 눈 솜 */
+
+  var img = (Math.floor(seasonAnim.sleighT / 6) % 2 === 0 && santaImgB.complete && santaImgB.naturalWidth) ? santaImgB : santaImgA;
+  var targetW = Math.min(Math.max(w * 0.62, 210), 470);
+  var sc = targetW / img.naturalWidth;
+  var bob = Math.sin(seasonAnim.sleighT * 0.11) * 3.2;
+  ctx.save();
+  ctx.translate(px, py + bob);
+  ctx.rotate(ang + Math.sin(seasonAnim.sleighT * 0.09) * 0.02);
+  if (dir < 0) ctx.scale(-1, 1);
+  ctx.globalAlpha = 0.88 * fade;
+  ctx.drawImage(img, -img.naturalWidth * sc * 0.5, -img.naturalHeight * sc * 0.55, img.naturalWidth * sc, img.naturalHeight * sc);
   ctx.restore();
   ctx.globalAlpha = 1;
 }
@@ -3616,6 +3588,7 @@ function startSeasonFx(fx){
   seasonAnim.t = 0;
   seasonAnim.sleighT = 0;
   seasonAnim.stars = null;
+  if (fx === 'santa') loadSantaImages();
   seasonAnim.raf = requestAnimationFrame(seasonStep);
 }
 var _seasonOnResize = null;
