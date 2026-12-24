@@ -4667,7 +4667,7 @@ function applyConsumerDesign(q){
   }
 }
 /* ---------- 시즌 테마 효과 (파티클 캔버스) ---------- */
-var seasonAnim = { raf:0, fx:'', parts:[], w:0, h:0, dpr:1, t:0 };
+var seasonAnim = { raf:0, fx:'', parts:[], w:0, h:0, dpr:1, t:0, santaBox:null, santaBounce:0, gifts:[], bursts:[] };
 /* 읽는 구역(히어로를 벗어난 지점)에서는 계속 움직이는 요소를 멈추고 원화한다 */
 var calmState = { calm:false, cue:false, pending:false };
 function seasonCanRun(){
@@ -4823,16 +4823,168 @@ function drawSantaSleigh(ctx, w, h, dt){
   var img = (Math.floor(seasonAnim.sleighT / 6) % 2 === 0 && santaImgB.complete && santaImgB.naturalWidth) ? santaImgB : santaImgA;
   var targetW = Math.min(Math.max(w * 0.62, 210), 470);
   var sc = targetW / img.naturalWidth;
+  var dw = img.naturalWidth * sc, dh = img.naturalHeight * sc;
   var bob = Math.sin(seasonAnim.sleighT * 0.11) * 3.2;
+  var bounce = seasonAnim.santaBounce || 0;
+  var bScale = 1 + Math.sin(bounce * Math.PI) * 0.14;
+  if (bounce > 0) seasonAnim.santaBounce = Math.max(0, bounce - 0.06 * dt);
+  seasonAnim.santaBox = { cx: px, cy: py + bob, hw: dw * 0.52, hh: dh * 0.52, fade: fade };
   ctx.save();
   ctx.translate(px, py + bob);
   ctx.rotate(Math.max(-0.16, Math.min(0.16, ang * 0.22)) + Math.sin(seasonAnim.sleighT * 0.09) * 0.02);
-  if (dir < 0) ctx.scale(-1, 1);
+  ctx.scale((dir < 0 ? -1 : 1) * bScale, bScale);
   ctx.globalAlpha = 0.88 * fade;
-  ctx.drawImage(img, -img.naturalWidth * sc * 0.5, -img.naturalHeight * sc * 0.55, img.naturalWidth * sc, img.naturalHeight * sc);
+  ctx.drawImage(img, -dw * 0.5, -dh * 0.55, dw, dh);
   ctx.restore();
   ctx.globalAlpha = 1;
 }
+/* ---------- 산타 터치 → 선물 팡! 파티클 ---------- */
+var GIFT_PALETTES = [
+  { box:'#C8373B', lid:'#DF484C', rib:'#F6D483' },
+  { box:'#215F49', lid:'#2B765B', rib:'#F5D993' },
+  { box:'#F3E7CE', lid:'#FFF5E1', rib:'#B9353B' },
+  { box:'#8E2433', lid:'#AA3042', rib:'#F2C97D' },
+  { box:'#29446B', lid:'#36588A', rib:'#F4D284' },
+  { box:'#C8933A', lid:'#DFAC54', rib:'#FFF4D8' }
+];
+function spawnGiftBurst(x, y){
+  var gifts = seasonAnim.gifts || (seasonAnim.gifts = []);
+  var bursts = seasonAnim.bursts || (seasonAnim.bursts = []);
+  var gCount = 24;
+  for (var i = 0; i < gCount; i++) {
+    var ang = (Math.PI * 2 * i) / gCount + seasonRand(-0.22, 0.22);
+    var sp = seasonRand(3.2, 9.8);
+    var pal = GIFT_PALETTES[Math.floor(Math.random() * GIFT_PALETTES.length)];
+    var sz = seasonRand(13, 25);
+    gifts.push({
+      x: x + seasonRand(-10, 10),
+      y: y + seasonRand(-8, 8),
+      vx: Math.cos(ang) * sp,
+      vy: Math.sin(ang) * sp - seasonRand(2.0, 5.2),
+      g: seasonRand(0.16, 0.25),
+      drag: seasonRand(0.982, 0.992),
+      sz: sz,
+      rot: seasonRand(0, 6.28),
+      vrot: seasonRand(-0.16, 0.16),
+      pal: pal,
+      life: 1,
+      decay: seasonRand(0.0065, 0.0115),
+      kind: 'box'
+    });
+  }
+  var sCount = 20;
+  for (var k = 0; k < sCount; k++) {
+    var a2 = Math.random() * Math.PI * 2;
+    var s2 = seasonRand(2.2, 11.2);
+    gifts.push({
+      x: x, y: y,
+      vx: Math.cos(a2) * s2,
+      vy: Math.sin(a2) * s2 - seasonRand(1.0, 3.8),
+      g: seasonRand(0.08, 0.14),
+      drag: 0.975,
+      sz: seasonRand(4, 8.5),
+      rot: seasonRand(0, 6.28),
+      vrot: seasonRand(-0.22, 0.22),
+      color: ['#F8DE9C','#FFF8E7','#E45353','#57B98A','#FFD56B'][k % 5],
+      life: 1,
+      decay: seasonRand(0.012, 0.022),
+      kind: k % 2 === 0 ? 'star' : 'confetti'
+    });
+  }
+  bursts.push({ x: x, y: y, r: 8, maxR: 130, life: 1 });
+  seasonAnim.santaBounce = 1;
+  /* 과부하 방지 */
+  if (gifts.length > 180) gifts.splice(0, gifts.length - 180);
+  if (bursts.length > 6) bursts.splice(0, bursts.length - 6);
+  if (typeof navigator !== 'undefined' && navigator.vibrate) {
+    try { navigator.vibrate(18); } catch (e) {}
+  }
+  if (!seasonAnim.raf && seasonAnim.fx && seasonCanRun()) {
+    seasonAnim.t = 0;
+    seasonAnim.raf = requestAnimationFrame(seasonStep);
+  }
+}
+function drawGiftBox(ctx, g){
+  var s = g.sz, h = s * 0.5;
+  /* 본체 */
+  ctx.fillStyle = g.pal.box;
+  ctx.fillRect(-h, -h + s * 0.16, s, s * 0.84);
+  /* 뚜껑 */
+  ctx.fillStyle = g.pal.lid;
+  ctx.fillRect(-h - s * 0.07, -h, s * 1.14, s * 0.28);
+  /* 세로·가로 리본 */
+  ctx.fillStyle = g.pal.rib;
+  var rw = Math.max(2.2, s * 0.18);
+  ctx.fillRect(-rw * 0.5, -h, rw, s);
+  ctx.fillRect(-h, -h + s * 0.5, s, rw * 0.85);
+  /* 상단 리본 매듭 */
+  ctx.beginPath();
+  ctx.ellipse(-s * 0.19, -h - s * 0.08, s * 0.18, s * 0.11, -0.45, 0, 6.2832);
+  ctx.ellipse(s * 0.19, -h - s * 0.08, s * 0.18, s * 0.11, 0.45, 0, 6.2832);
+  ctx.fill();
+}
+function drawGiftBursts(ctx, w, h, dt){
+  var bursts = seasonAnim.bursts;
+  if (bursts && bursts.length) {
+    for (var bi = bursts.length - 1; bi >= 0; bi--) {
+      var br = bursts[bi];
+      br.life -= 0.045 * dt;
+      br.r += (br.maxR - br.r) * 0.16 * dt;
+      if (br.life <= 0) { bursts.splice(bi, 1); continue; }
+      ctx.save();
+      ctx.globalAlpha = br.life * 0.65;
+      ctx.strokeStyle = '#F7DBA0';
+      ctx.lineWidth = Math.max(1, 5 * br.life);
+      ctx.beginPath(); ctx.arc(br.x, br.y, br.r, 0, 6.2832); ctx.stroke();
+      ctx.globalAlpha = br.life * 0.36;
+      var rg = ctx.createRadialGradient(br.x, br.y, 0, br.x, br.y, br.r * 0.85);
+      rg.addColorStop(0, 'rgba(255,244,205,0.9)');
+      rg.addColorStop(1, 'rgba(255,244,205,0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.arc(br.x, br.y, br.r * 0.85, 0, 6.2832); ctx.fill();
+      ctx.restore();
+    }
+  }
+  var gifts = seasonAnim.gifts;
+  if (!gifts || !gifts.length) return;
+  for (var gi = gifts.length - 1; gi >= 0; gi--) {
+    var g = gifts[gi];
+    g.vx *= Math.pow(g.drag, dt);
+    g.vy = g.vy * Math.pow(g.drag, dt) + g.g * dt;
+    g.x += g.vx * dt;
+    g.y += g.vy * dt;
+    g.rot += g.vrot * dt;
+    g.life -= g.decay * dt;
+    if (g.life <= 0 || g.y > h + 60) { gifts.splice(gi, 1); continue; }
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, g.life * 1.4));
+    ctx.translate(g.x, g.y);
+    ctx.rotate(g.rot);
+    if (g.kind === 'box') {
+      drawGiftBox(ctx, g);
+    } else if (g.kind === 'star') {
+      ctx.fillStyle = g.color;
+      drawStar(ctx, 0, 0, g.sz, Math.max(0, Math.min(1, g.life * 1.4)));
+    } else {
+      ctx.fillStyle = g.color;
+      ctx.fillRect(-g.sz * 0.7, -g.sz * 0.28, g.sz * 1.4, g.sz * 0.56);
+    }
+    ctx.restore();
+  }
+}
+document.addEventListener('pointerdown', function(e){
+  if (seasonAnim.fx !== 'santa' && seasonAnim.fx !== 'xmasnight') return;
+  var box = seasonAnim.santaBox;
+  if (!box || box.fade < 0.08) return;
+  var tgt = e.target;
+  if (tgt && tgt.closest && tgt.closest('button, a, input, select, textarea, .admin-bar, .admin-bottom')) return;
+  var x = e.clientX, y = e.clientY;
+  var pad = 22;
+  if (x >= box.cx - box.hw - pad && x <= box.cx + box.hw + pad &&
+      y >= box.cy - box.hh - pad && y <= box.cy + box.hh + pad) {
+    spawnGiftBurst(x, y);
+  }
+}, { passive: true });
 function drawXmasNight(ctx, w, h, dt){
   if (!seasonAnim.bokeh || seasonAnim.bokehW !== w || seasonAnim.bokehH !== h) {
     var arr = [], bn = Math.max(10, Math.min(20, Math.round(w / 24)));
@@ -4931,6 +5083,7 @@ function seasonStep(now){
   }
   if (fx === 'santa') drawSantaScene(ctx, w, h, dt);
   if (fx === 'xmasnight') drawXmasNight(ctx, w, h, dt);
+  if (fx === 'santa' || fx === 'xmasnight') drawGiftBursts(ctx, w, h, dt);
   seasonAnim.raf = requestAnimationFrame(seasonStep);
 }
 function startSeasonFx(fx){
@@ -4957,6 +5110,10 @@ function startSeasonFx(fx){
   seasonAnim.t = 0;
   seasonAnim.sleighT = 0;
   seasonAnim.stars = null;
+  seasonAnim.santaBox = null;
+  seasonAnim.santaBounce = 0;
+  seasonAnim.gifts = [];
+  seasonAnim.bursts = [];
   if (fx === 'santa' || fx === 'xmasnight') loadSantaImages();
   if (fx === 'xmasnight') { seasonAnim.bokeh = null; }
   if (seasonCanRun()) seasonAnim.raf = requestAnimationFrame(seasonStep);
