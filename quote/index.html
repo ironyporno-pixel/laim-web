@@ -2210,9 +2210,21 @@ function normalizeBudgets(b){
     if (typeof mats === 'string') mats = mats.split('\n');
     if (!Array.isArray(mats)) mats = BUDGET_LIB[k].materials.slice();
     mats = mats.map(function(x){ return String(x == null ? '' : x).trim(); }).filter(Boolean);
-    out[k] = { rate: rate, materials: mats };
+    var nm = String(src.name == null ? '' : src.name).trim();
+    var ds = (src.desc === undefined || src.desc === null) ? (BUDGET_LIB[k].desc || '') : String(src.desc).trim();
+    out[k] = { name: nm || BUDGET_LIB[k].name, desc: ds, rate: rate, materials: mats };
   });
   return out;
+}
+function gradeName(q, k){
+  var b = (q && q.budgets && q.budgets[k]) || {};
+  var n = String(b.name == null ? '' : b.name).trim();
+  return n || (BUDGET_LIB[k] ? BUDGET_LIB[k].name : '');
+}
+function gradeDesc(q, k){
+  var b = (q && q.budgets && q.budgets[k]) || {};
+  if (b.desc === undefined || b.desc === null) return BUDGET_LIB[k] ? (BUDGET_LIB[k].desc || '') : '';
+  return String(b.desc).trim();
 }
 function budgetModeOf(q){
   if (q && (q.budgetMode === 'compare' || q.budgetMode === 'single')) return q.budgetMode;
@@ -5235,8 +5247,7 @@ function checkedConsiderations(q){
 }
 function consumerSummaryLine(q){
   var parts = [];
-  var B = BUDGET_LIB[state.grade] || BUDGET_LIB.recommended;
-  parts.push(B.name);
+  parts.push(gradeName(q, state.grade));
   var nOpt = consumerEnabledList(q).length;
   if (nOpt) parts.push('추가공사 ' + nOpt + '건');
   var nChk = checkedConsiderations(q).length;
@@ -5249,14 +5260,13 @@ function renderGradeSwitch(q){
   if (!box) return;
   var g = state.grade;
   box.innerHTML = BUDGET_ORDER.map(function(k){
-    var B = BUDGET_LIB[k];
     var on = k === g;
-    return '<button type="button" class="gbtn' + (on ? ' is-active' : '') + '" data-grade="' + k + '" aria-pressed="' + (on ? 'true' : 'false') + '"><b>' + esc(B.name) + '</b><small>' + fmt(withVat(q, gradeTotal(q, k))) + '만원</small></button>';
+    return '<button type="button" class="gbtn' + (on ? ' is-active' : '') + '" data-grade="' + k + '" aria-pressed="' + (on ? 'true' : 'false') + '"><b>' + esc(gradeName(q, k)) + '</b><small>' + fmt(withVat(q, gradeTotal(q, k))) + '만원</small></button>';
   }).join('');
   if (mats) {
     var b = normalizeBudgets(q.budgets)[g];
-    var B2 = BUDGET_LIB[g];
-    mats.innerHTML = '<li class="grade-desc">' + esc(B2.name) + ' · ' + esc(B2.desc) + ' (' + b.rate + '%)</li>'
+    var gdesc = gradeDesc(q, g);
+    mats.innerHTML = '<li class="grade-desc">' + esc(gradeName(q, g)) + (gdesc ? ' · ' + esc(gdesc) : '') + ' (' + b.rate + '%)</li>'
       + (b.materials || []).map(function(m){ return '<li>' + esc(m) + '</li>'; }).join('');
   }
 }
@@ -5316,7 +5326,7 @@ function updateHeroTotal(q, quick){
   var supply = gradeAmt + optAmt;
   var total = withVat(q, supply);
   animateTotal($('#heroTotal'), total, quick);
-  var B = BUDGET_LIB[state.grade] || BUDGET_LIB.recommended;
+  var B = { name: gradeName(q, state.grade) };
   var incCount = q.processes.filter(function(p){ return p.included; }).length;
   var sub = $('#heroTotalSub');
   if (sub) sub.textContent = '';
@@ -6333,7 +6343,7 @@ function designEditorHTML(q){
     + '<button type="button" class="dchip' + (rg === 'common' ? ' is-active' : '') + '" data-room-grade-tab="common" aria-pressed="' + (rg === 'common' ? 'true' : 'false') + '"><span>공통</span></button>'
     + BUDGET_ORDER.map(function(k){
         var on = rg === k;
-        return '<button type="button" class="dchip' + (on ? ' is-active' : '') + '" data-room-grade-tab="' + k + '" aria-pressed="' + (on ? 'true' : 'false') + '"><span>' + esc(BUDGET_LIB[k].name) + '</span></button>';
+        return '<button type="button" class="dchip' + (on ? ' is-active' : '') + '" data-room-grade-tab="' + k + '" aria-pressed="' + (on ? 'true' : 'false') + '"><span>' + esc(gradeName(q, k)) + '</span></button>';
       }).join('')
     + '</div>';
   var rows = rooms.map(function(R){
@@ -6350,11 +6360,11 @@ function designEditorHTML(q){
     var bsrc = bimgs[id] || bdef;
     return '<div class="rm-row" data-room-row="' + id + '">'
       + (src ? '<div class="rm-thumb"><img data-room-thumb="' + id + '" src="' + esc(src) + '" alt="' + esc(R.name) + ' 완성 사진 미리 보기"></div>' : '<div class="rm-thumb is-empty" data-room-thumb-wrap="' + id + '"><span>사진 없음</span></div>')
-      + '<div class="rm-info"><b>' + esc(R.name) + ' · After' + (rg !== 'common' ? ' · ' + esc(BUDGET_LIB[rg].name) : '') + '</b><span class="rm-state" data-room-state="' + id + '">' + stateText + '</span></div>'
+      + '<div class="rm-info"><b>' + esc(R.name) + ' · After' + (rg !== 'common' ? ' · ' + esc(gradeName(q, rg)) : '') + '</b><span class="rm-state" data-room-state="' + id + '">' + stateText + '</span></div>'
       + '<div class="rm-actions">'
       + '<input type="file" id="roomFile_' + id + '" class="sr-only rm-file" data-room-file="' + id + '"' + gradeAttr + ' accept="image/*">'
       + '<label for="roomFile_' + id + '" class="rm-btn" data-room-upload-lbl="' + id + '">' + (custom ? 'After 사진 바꾸기' : 'After 사진 올리기') + '</label>'
-      + '<button type="button" class="rm-btn ai" data-room-ai="' + id + '"' + gradeAttr + ' aria-label="' + esc(R.name) + (rg !== 'common' ? ' ' + esc(BUDGET_LIB[rg].name) : '') + ' 공간을 AI로 만들기">AI로 만들기</button>'
+      + '<button type="button" class="rm-btn ai" data-room-ai="' + id + '"' + gradeAttr + ' aria-label="' + esc(R.name) + (rg !== 'common' ? ' ' + esc(gradeName(q, rg)) : '') + ' 공간을 AI로 만들기">AI로 만들기</button>'
       + '<button type="button" class="rm-btn ghost" data-room-reset="' + id + '"' + gradeAttr + (custom ? '' : ' disabled') + '>' + (rg !== 'common' ? '등급 사진 비우기' : '기본 실사 복원') + '</button>'
       + '<button type="button" class="rm-btn ghost" data-room-del="' + id + '"' + (rooms.length <= 1 ? ' disabled' : '') + '>공간 빼기</button>'
       + '</div>'
@@ -7887,15 +7897,15 @@ function budgetEditorHTML(q){
   var rows = BUDGET_ORDER.map(function(k){
     var B = BUDGET_LIB[k];
     return '<div class="grade-row" data-grade-row="' + k + '">'
-      + '<div class="grade-row-top"><span class="grade-row-name">' + esc(B.name) + ' <span class="grade-row-sub">' + esc(B.desc) + '</span></span>'
-      + '<div class="grade-rate-wrap"><input class="inp grade-rate-inp" type="number" inputmode="numeric" min="40" max="250" step="1" data-grade-rate="' + k + '" value="' + b[k].rate + '" aria-label="' + esc(B.name) + ' 기준 비율"><span>% <small>(추천안 100)</small></span></div></div>'
+      + '<div class="grade-row-top" style="gap:8px"><input class="inp grade-name-inp" style="flex:1;min-width:110px" data-grade-name="' + k + '" value="' + esc(b[k].name) + '" placeholder="등급 이름" aria-label="등급 이름"><input class="inp grade-desc-inp" style="flex:1.4;min-width:140px" data-grade-desc="' + k + '" value="' + esc(b[k].desc) + '" placeholder="짧은 설명" aria-label="등급 설명"></div>'
+      + '<div class="grade-row-top" style="margin-top:8px"><div class="grade-rate-wrap"><input class="inp grade-rate-inp" type="number" inputmode="numeric" min="40" max="250" step="1" data-grade-rate="' + k + '" value="' + b[k].rate + '" aria-label="' + esc(gradeName(q, k)) + ' 기준 비율"><span>% <small>(추천안 100)</small></span></div></div>'
       + '<label class="fld slim"><span>자재·구성 차이</span><textarea class="ta small grade-mat-inp" data-grade-mat="' + k + '" placeholder="한 줄에 하나씩">' + esc((b[k].materials || []).join('\n')) + '</textarea></label>'
       + '</div>';
   }).join('');
   var singleChips = '<div class="design-chips" id="singleGradeChips" data-single-grade-group="1"' + (mode === 'single' ? '' : ' hidden') + '>'
     + BUDGET_ORDER.map(function(k){
         var on = k === sg;
-        return '<button type="button" class="dchip' + (on ? ' is-active' : '') + '" data-single-grade="' + k + '" aria-pressed="' + (on ? 'true' : 'false') + '"><span>' + esc(BUDGET_LIB[k].name) + '</span></button>';
+        return '<button type="button" class="dchip' + (on ? ' is-active' : '') + '" data-single-grade="' + k + '" aria-pressed="' + (on ? 'true' : 'false') + '"><span>' + esc(b[k].name) + '</span></button>';
       }).join('')
     + '</div>';
   return '<div class="acard design-card" id="budgetCard">'
@@ -8342,6 +8352,22 @@ function onStep2Input(e){
     q.budgets = normalizeBudgets(q.budgets);
     q.budgets[d.gradeMat].materials = t.value.split('\n').map(function(s){ return s.trim(); }).filter(Boolean);
     saveDraft();
+    return;
+  }
+  if (d.gradeName !== undefined) {
+    q.budgets = normalizeBudgets(q.budgets);
+    var gnm = String(t.value || '').trim();
+    q.budgets[d.gradeName].name = gnm || BUDGET_LIB[d.gradeName].name;
+    saveDraft();
+    updateAllGradeNotes();
+    if (state.mode === 'consumer') renderConsumer();
+    return;
+  }
+  if (d.gradeDesc !== undefined) {
+    q.budgets = normalizeBudgets(q.budgets);
+    q.budgets[d.gradeDesc].desc = String(t.value || '').trim();
+    saveDraft();
+    if (state.mode === 'consumer') renderConsumer();
     return;
   }
   /* ---- PRO: 추가공사 옵션 입력 ---- */
@@ -8795,7 +8821,7 @@ function step3HTML(){
   var inc = q.processes.filter(function(p){ return p.included; });
   var bm = budgetModeOf(q);
   var baseGrade = bm === 'single' ? singleGradeOf(q) : 'recommended';
-  var baseName = BUDGET_LIB[baseGrade].name;
+  var baseName = gradeName(q, baseGrade);
   var total = gradeTotal(q, baseGrade);
   var editing = state.editingId ? findQuoteEntry(state.editingId) : null;
   var budgets = normalizeBudgets(q.budgets);
@@ -8817,7 +8843,7 @@ function step3HTML(){
     + '<p class="c-meta">' + esc(specLine(q)) + (q.concept ? ' · ' + esc(q.concept) : '') + '</p>'
     + '<p class="c-period">' + esc(periodText(q)) + '</p>'
     + '<p class="c-design" id="step3DesignSummary">디자인 설정 · ' + esc(designSummary(q)) + '</p>'
-    + '<p class="c-design">' + (bm === 'single' ? '예산 등급 · ' + esc(baseName) + ' 하나로만 보여 주기 (' + budgets[baseGrade].rate + '%)' : '예산 등급 · ' + BUDGET_ORDER.map(function(k){ return esc(BUDGET_LIB[k].name) + ' ' + budgets[k].rate + '% (' + fmt(gradeTotal(q, k)) + '만원)'; }).join(' · ')) + '</p>'
+    + '<p class="c-design">' + (bm === 'single' ? '예산 등급 · ' + esc(baseName) + ' 하나로만 보여 주기 (' + budgets[baseGrade].rate + '%)' : '예산 등급 · ' + BUDGET_ORDER.map(function(k){ return esc(gradeName(q, k)) + ' ' + budgets[k].rate + '% (' + fmt(gradeTotal(q, k)) + '만원)'; }).join(' · ')) + '</p>'
     + '<p class="c-design">세부 공정 단계 · ' + stepCount + '단계 · 추가공사 옵션 ' + opts.length + '개' + (defOn ? ' (기본 켜짐 ' + defOn + '개)' : '') + ' · 고민 포인트 ' + cons.length + '개</p>'
     + '<div class="c-total"><span>총 견적 금액 · ' + esc(baseName) + ' 기준</span><strong>' + fmt(total) + '</strong><em>만원</em><small>' + (vatIncluded(q) ? '부가세 포함' : '부가세 별도') + '</small></div>'
     + '<ul class="c-list">' + inc.map(function(p){
@@ -9390,7 +9416,7 @@ function onConsumerClick(e){
       updateHeroTotal(q, true);
       renderProcesses(q);
       selectRoom(state.room, { silent: true });
-      showToast(BUDGET_LIB[g].name + ' 기준으로 바꿨어요');
+      showToast(gradeName(q, g) + ' 기준으로 바꿨어요');
     }
     return;
   }
@@ -9434,7 +9460,7 @@ function onCtaClick(e){
     site: q.site,
     unit: q.unit,
     grade: state.grade,
-    gradeName: (BUDGET_LIB[state.grade] || BUDGET_LIB.recommended).name,
+    gradeName: gradeName(q, state.grade),
     options: enabled.map(function(id){ var o = optionById(q, id); return o ? { id: id, name: o.name, amount: o.amount } : { id: id }; }),
     checks: checkedConsiderations(q).map(function(c){ return { id: c.id, title: c.title }; }),
     total: finalTotal(q, state.grade, enabled),
