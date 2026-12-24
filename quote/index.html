@@ -230,7 +230,7 @@ h1,h2,h3,h4,p,dl,dd{margin:0}
 .foot{margin-top:52px;display:flex;flex-direction:column;align-items:center;gap:2px}
 .cta-alt{display:block;margin-top:10px;text-align:center;font-size:calc(14.5px * var(--type-scale, 1));font-weight:500;color:var(--bronze-ink);text-decoration:underline;text-underline-offset:3px;min-height:44px;line-height:44px}
 .cta-alt[hidden]{display:none}
-.foot-brand{font-family:var(--roman);font-weight:500;font-size:calc(13px * var(--type-scale, 1));color:var(--ink-3);letter-spacing:.3em;padding-left:.3em;text-transform:uppercase;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;cursor:default}
+.foot-brand{font-family:var(--roman);font-weight:500;font-size:calc(13px * var(--type-scale, 1));color:var(--ink-3);letter-spacing:.3em;padding:10px 18px;display:inline-block;text-transform:uppercase;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
 .foot-admin{font-size:calc(13.5px * var(--type-scale, 1));font-weight:400;letter-spacing:.01em;color:var(--ink-3);padding:10px 16px;min-height:44px;display:inline-flex;align-items:center;opacity:.9;transition:opacity .25s var(--ease)}
 .foot-sec{font-size:calc(13px * var(--type-scale, 1));font-weight:400;letter-spacing:-.005em;color:var(--ink-3);line-height:1.62;text-align:center;margin-top:8px;max-width:360px;opacity:.92}
 
@@ -9476,18 +9476,27 @@ function bindStaticEvents(){
   document.addEventListener('visibilitychange', function(){
     if (document.hidden) seasonPause(); else updateMotionCalm();
   });
-  // 숨은 관리자 입구: 푸터 브랜드 문구를 1초 이상 길게 누르면 관리자 로그인 게이트가 열린다
+  // 관리자 입구: 푸터 브랜드 문구('수공간')를 누르면 관리자 로그인/스튜디오가 열린다 (공유 링크에선 0.9초 길게 누르면 /quote/로 이동)
   var brand = $('#footBrand');
   if (brand){
     var pressTimer = null;
+    var openedAt = 0;
     var openAdminGate = function(){
-      if (state.shareMode) return;
+      var now = Date.now();
+      if (now - openedAt < 600) return;
+      openedAt = now;
+      if (state.shareMode) { location.href = 'https://laim.co.kr/quote/'; return; }
       if (state.demoMode) { showToast('체험 모드예요 · 일주일 무료 체험은 위쪽 [일주일 무료 체험 신청]에서 할 수 있어요'); return; }
       if (isAdminAuthed() && state.admin && state.admin.id) { state.step = 0; setMode('admin'); }
       else if (isAdminAuthed()) { restoreAdminSession(false); }
       else openLogin();
     };
     var cancelPress = function(){ if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; } };
+    brand.addEventListener('click', function(){
+      if (state.shareMode) return;
+      cancelPress();
+      openAdminGate();
+    });
     brand.addEventListener('pointerdown', function(){
       cancelPress();
       pressTimer = setTimeout(function(){ pressTimer = null; openAdminGate(); }, 900);
