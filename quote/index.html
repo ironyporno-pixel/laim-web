@@ -243,6 +243,7 @@ h1,h2,h3,h4,p,dl,dd{margin:0}
 .cta-alt{display:block;margin-top:10px;text-align:center;font-size:calc(14.5px * var(--type-scale, 1));font-weight:500;color:var(--bronze-ink);text-decoration:underline;text-underline-offset:3px;min-height:44px;line-height:44px}
 .cta-alt[hidden]{display:none}
 .foot-brand{font-family:var(--roman);font-weight:500;font-size:calc(13px * var(--type-scale, 1));color:var(--ink-3);letter-spacing:.3em;padding:10px 18px;display:inline-block;text-transform:uppercase;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
+.foot-corp{font-size:calc(12.5px * var(--type-scale, 1));font-weight:400;color:var(--ink-3);opacity:.85;letter-spacing:-.005em;line-height:1.5;text-align:center;padding:0 12px 6px}
 .foot-admin{font-size:calc(13.5px * var(--type-scale, 1));font-weight:400;letter-spacing:.01em;color:var(--ink-3);padding:10px 16px;min-height:44px;display:inline-flex;align-items:center;opacity:.9;transition:opacity .25s var(--ease)}
 .foot-sec{font-size:calc(13px * var(--type-scale, 1));font-weight:400;letter-spacing:-.005em;color:var(--ink-3);line-height:1.62;text-align:center;margin-top:8px;max-width:360px;opacity:.92}
 
@@ -797,6 +798,9 @@ input[type=date]{text-align:left;min-width:0}
 .cons-title{display:block;font-size:calc(17px * var(--type-scale, 1));font-weight:500;letter-spacing:-.015em;line-height:1.42}
 .cons-hint{display:block;font-size:calc(14.5px * var(--type-scale, 1));font-weight:400;color:var(--ink-2);line-height:1.6;margin-top:4px}
 .cons-count{margin:14px 6px 0;font-size:calc(14px * var(--type-scale, 1));font-weight:400;color:var(--ink-3);line-height:1.55;text-align:center}
+.cons-note{display:block;width:100%;min-height:112px;resize:vertical;background:var(--card);border:1px solid transparent;border-radius:22px;padding:16px 18px;box-shadow:var(--shadow);font-family:inherit;font-size:calc(16px * var(--type-scale, 1));line-height:1.6;letter-spacing:-.01em;color:var(--ink)}
+.cons-note::placeholder{color:var(--ink-3)}
+.cons-note:focus{outline:none;box-shadow:var(--shadow-lift)}
 .cons-count b{font-weight:500;color:var(--bronze-ink)}
 .cta-summary{margin:0 0 18px;font-size:calc(15px * var(--type-scale, 1));font-weight:400;color:var(--ink-2);line-height:1.6;background:var(--card);border-radius:18px;padding:13px 16px;box-shadow:var(--shadow)}
 .cta-summary b{font-weight:500;color:var(--ink)}
@@ -1772,9 +1776,10 @@ html[data-share-pending] #consumerView{display:none !important}
   <section class="block reveal" id="consBlock">
     <div class="sec-head">
       <h2 class="sec-title" id="consTitle">함께 더 고민해 볼 부분</h2>
-      <p class="sec-desc" id="consDesc">상담에서 아직 정하지 못한 부분을 AI가 골라 두었어요. 신경 쓰이는 항목을 체크해 두면 상담 신청에 함께 담겨요.</p>
+      <p class="sec-desc" id="consDesc">추가로 함께 고민해 볼 부분이 있으시면 아래에 편하게 적어 주세요. 적어 주신 내용은 상담 신청에 함께 담겨요.</p>
     </div>
-    <div class="cons-list" id="consList"></div>
+    <div class="cons-list" id="consList" hidden></div>
+    <textarea class="cons-note" id="consNote" rows="4" maxlength="500" placeholder="추가로 함께 고민해 볼 부분을 편하게 적어 주세요."></textarea>
     <p class="cons-count" id="consCount"></p>
   </section>
 
@@ -1798,6 +1803,7 @@ html[data-share-pending] #consumerView{display:none !important}
 
   <footer class="foot">
     <p class="foot-brand" id="footBrand">수공간</p>
+    <p class="foot-corp" id="footCorp">© 2026 주식회사 아무것도두려워말라</p>
   </footer>
 </main>
 
@@ -2638,7 +2644,7 @@ var PAGE_DEFAULT = {
   gallery: { show:true, title:'완성된 집 미리 보기', desc:'' },
   options: { show:true, title:'실전 추가공사 골라 담기', desc:'현장에서 자주 묻는 추가공사 항목이에요. 스위치를 켜고 끄면 총 예상 금액이 바로 바뀌어요.' },
   processes: { show:true, title:'공정 세부 내역', desc:'궁금한 공정을 누르면 단계별 세부 시공 카드가 펼쳐져요. 단계마다 소요 일수·핵심 체크포인트·금액 비중을 볼 수 있고, [실사 이미지 보기]를 누르면 실제 사진도 크게 확인할 수 있어요.' },
-  cons: { show:true, title:'함께 더 고민해 볼 부분', desc:'상담에서 아직 정하지 못한 부분을 AI가 골라 두었어요. 신경 쓰이는 항목을 체크해 두면 상담 신청에 함께 담겨요.' },
+  cons: { show:true, title:'함께 더 고민해 볼 부분', desc:'추가로 함께 고민해 볼 부분이 있으시면 아래에 편하게 적어 주세요. 적어 주신 내용은 상담 신청에 함께 담겨요.' },
   timeline: { show:true, title:'공사는 이렇게 진행돼요', desc:'주마다 어떤 공정이 이어지는지 가지런히 정리했어요.' },
   cta: { show:true, lead:'마음에 드셨다면, 이 견적으로\n편하게 상담 이어 가 보세요.', btn:'', alt:'', note:'부가세는 별도예요\n최종 금액은 현장을 직접 살펴본 뒤 다듬어 드려요.' },
   footBrand: '수공간',
@@ -2697,6 +2703,7 @@ function normalizePage(pg){
     note: c.note == null ? PAGE_DEFAULT.cta.note : String(c.note)
   };
   out.footBrand = pg.footBrand == null ? PAGE_DEFAULT.footBrand : String(pg.footBrand);
+  if (out.cons.desc === '상담에서 아직 정하지 못한 부분을 AI가 골라 두었어요. 신경 쓰이는 항목을 체크해 두면 상담 신청에 함께 담겨요.') out.cons.desc = PAGE_DEFAULT.cons.desc;
   out.season = seasonInfo(String(pg.season || 'none')).id;
   out.vat = String(pg.vat || '') === 'incl' ? 'incl' : 'excl';
   return out;
@@ -2726,7 +2733,7 @@ function applyConsumerPage(q){
   var inc = ((q && q.processes) || []).filter(function(p){ return p.included; });
   var plan = [];
   try { plan = buildTimeline(q) || []; } catch (e) { plan = []; }
-  var empties = { options: !opts.length, processes: !inc.length, cons: !((q && q.considerations) || []).length, timeline: !plan.length, gallery: false };
+  var empties = { options: !opts.length, processes: !inc.length, cons: false, timeline: !plan.length, gallery: false };
   Object.keys(PAGE_SECTION_IDS).forEach(function(k){
     var s = pg[k];
     var ids = PAGE_SECTION_IDS[k];
@@ -3922,6 +3929,7 @@ var state = {
   room: 'living',
   grade: 'recommended',
   enabledOptions: [],
+  consNote: '',
   checks: {},
   comparePos: 55,
   openProc: -1,
@@ -5252,6 +5260,7 @@ function loadConsumerChoices(q){
   var checks = readChoiceJSON(consumerChoiceKey('checks'), null);
   state.checks = {};
   if (Array.isArray(checks)) checks.forEach(function(id){ if (typeof id === 'string') state.checks[id] = true; });
+  state.consNote = String(readChoiceJSON(consumerChoiceKey('consNote'), '') || '');
 }
 function consumerEnabledList(q){
   var ids = (q.options || []).filter(function(o){ return o.visible !== false; }).map(function(o){ return o.id; });
@@ -5265,8 +5274,7 @@ function consumerSummaryLine(q){
   parts.push(gradeName(q, state.grade));
   var nOpt = consumerEnabledList(q).length;
   if (nOpt) parts.push('추가공사 ' + nOpt + '건');
-  var nChk = checkedConsiderations(q).length;
-  if (nChk) parts.push('고민 체크 ' + nChk + '개');
+  if (String(state.consNote || '').trim()) parts.push('고민 메모 1건');
   return parts.join(' · ');
 }
 function renderGradeSwitch(q){
@@ -5315,25 +5323,12 @@ function renderOptions(q){
   activateStagger(list);
 }
 function renderConsiderations(q){
-  var wrap = $('#consBlock');
-  var list = $('#consList');
+  var note = $('#consNote');
   var countEl = $('#consCount');
-  var cons = q.considerations || [];
-  if (wrap) wrap.hidden = !cons.length;
-  if (!list) return;
-  if (!cons.length) { list.innerHTML = ''; if (countEl) countEl.textContent = ''; return; }
-  list.innerHTML = cons.map(function(c, i){
-    var on = !!state.checks[c.id];
-    return '<button type="button" class="cons-card stagger-item' + (on ? ' checked' : '') + '" style="--i:' + i + '" data-cons-id="' + esc(c.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">'
-      + '<span class="cons-box" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.6 3.6 7.4-8.2"/></svg></span>'
-      + '<span><span class="cons-title">' + esc(c.title) + '</span>' + (c.hint ? '<span class="cons-hint">' + esc(c.hint) + '</span>' : '') + '</span>'
-      + '</button>';
-  }).join('');
-  if (countEl) {
-    var n = checkedConsiderations(q).length;
-    countEl.innerHTML = n ? '<b>' + n + '개</b>를 체크했어요. 체크한 항목은 상담 신청에 함께 담겨요.' : '아직 체크한 항목이 없어요. 신경 쓰이는 부분을 골라 체크해 보세요.';
-  }
-  activateStagger(list);
+  if (!note) return;
+  var val = String(state.consNote || '');
+  if (document.activeElement !== note && note.value !== val) note.value = val;
+  if (countEl) countEl.textContent = val.trim() ? '적어 주신 내용은 상담 신청에 함께 담겨요.' : '';
 }
 function updateHeroTotal(q, quick){
   var gradeAmt = gradeTotal(q, state.grade);
@@ -7724,7 +7719,7 @@ var PHRASE_SEED = [
   { id:'d_proc_desc2', label:'공정별 견적 설명', text:'공정을 누르면 단계별 시공 내용과 금액 비중을 확인할 수 있어요.' },
   { id:'d_cons_title', label:'함께 고민할 부분 제목', text:'함께 더 고민해 볼 부분' },
   { id:'d_cons_title2', label:'함께 고민할 부분 제목', text:'함께 정해 볼 부분' },
-  { id:'d_cons_desc', label:'함께 고민할 부분 설명', text:'상담에서 아직 정하지 못한 부분을 AI가 골라 두었어요. 신경 쓰이는 항목을 체크해 두면 상담 신청에 함께 담겨요.' },
+  { id:'d_cons_desc', label:'함께 고민할 부분 설명', text:'추가로 함께 고민해 볼 부분이 있으시면 아래에 편하게 적어 주세요. 적어 주신 내용은 상담 신청에 함께 담겨요.' },
   { id:'d_cons_desc2', label:'함께 고민할 부분 설명', text:'아직 정하지 못한 부분을 체크해 두면 상담 신청에 함께 담겨요.' },
   { id:'d_time_title', label:'공사 타임라인 제목', text:'공사는 이렇게 진행돼요' },
   { id:'d_time_title2', label:'공사 타임라인 제목', text:'공사 진행 순서' },
@@ -9503,6 +9498,7 @@ function onCtaClick(e){
     gradeName: gradeName(q, state.grade),
     options: enabled.map(function(id){ var o = optionById(q, id); return o ? { id: id, name: o.name, amount: o.amount } : { id: id }; }),
     checks: checkedConsiderations(q).map(function(c){ return { id: c.id, title: c.title }; }),
+    note: String(state.consNote || '').trim(),
     total: finalTotal(q, state.grade, enabled),
     summary: consumerSummaryLine(q)
   };
@@ -9519,6 +9515,7 @@ function onCtaClick(e){
 
 function shareConsultRequest(text, payload){
   var summary = (payload && payload.summary) ? (text + '\n' + payload.summary) : text;
+  if (payload && payload.note) summary += '\n함께 고민할 부분: ' + payload.note;
   if (navigator.share) {
     try {
       var p = navigator.share({ title: '수공간 인테리어 상담 요청', text: summary });
@@ -9539,6 +9536,13 @@ function shareConsultRequest(text, payload){
 
 function bindStaticEvents(){
   // 스크롤·탭 전환에 따라 계속 움직이는 요소를 멈추고/재개한다
+  var consNoteEl = $('#consNote');
+  if (consNoteEl) consNoteEl.addEventListener('input', function(){
+    state.consNote = consNoteEl.value;
+    saveChoice('consNote', state.consNote);
+    var cc = $('#consCount');
+    if (cc) cc.textContent = consNoteEl.value.trim() ? '적어 주신 내용은 상담 신청에 함께 담겨요.' : '';
+  });
   window.addEventListener('scroll', onMotionScroll, { passive: true });
   window.addEventListener('resize', onMotionScroll, { passive: true });
   document.addEventListener('visibilitychange', function(){
