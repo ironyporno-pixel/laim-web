@@ -2355,14 +2355,18 @@ function stepAmtForGrade(st, p, level, q){
   var rate = gradeRateOf(q, lv);
   var ov = st && st.gradeOverride && typeof st.gradeOverride === 'object' ? st.gradeOverride : null;
   if (ov && ov[lv] !== undefined && ov[lv] !== null && ov[lv] !== '' && isFinite(Number(ov[lv])) && Number(ov[lv]) >= 0) return Math.round(Number(ov[lv]));
-  if (rate === 100) return Math.max(0, Number(st && st.amount) || 0);
   var procG = procAmountForGrade(p, lv, q);
+  var baseG = procAmount(p);
+  if (rate === 100 && procG === baseG) return Math.max(0, Number(st && st.amount) || 0);
   var idx = steps.indexOf(st);
   if (idx < 0) return 0;
   if (idx === steps.length - 1) {
     var prev = 0;
     for (var i = 0; i < steps.length - 1; i++) prev += stepAmtForGrade(steps[i], p, lv, q);
     return Math.max(0, procG - prev);
+  }
+  if (baseG && procG !== baseG) {
+    return Math.round((Number(st.amount) || 0) * procG / baseG / 5) * 5;
   }
   return Math.round((Number(st.amount) || 0) * rate / 100 / 5) * 5;
 }
@@ -2532,9 +2536,19 @@ function normalizeSteps(arr){
       amount: Math.max(0, Math.round(Number(s.amount) || 0)),
       image: img,
       images: imgs,
-      defImg: def
+      defImg: def,
+      gradeOverride: normGradeOverride(s.gradeOverride)
     };
   });
+}
+function normGradeOverride(ov){
+  if (!ov || typeof ov !== 'object') return undefined;
+  var out = {}, any = false;
+  BUDGET_ORDER.forEach(function(lv){
+    var v = ov[lv];
+    if (v !== undefined && v !== null && v !== '' && isFinite(Number(v)) && Number(v) >= 0) { out[lv] = Math.round(Number(v)); any = true; }
+  });
+  return any ? out : undefined;
 }
 function makeSteps(key, amount){
   var lib = PROCESS_LIB[key];
@@ -3712,6 +3726,7 @@ function normalizeQuote(q){
       items: Array.isArray(p.items) ? p.items.map(function(x){ return String(x); }).filter(function(x){ return x.trim(); }) : String(p.items || '').split('\n').map(function(x){ return x.trim(); }).filter(Boolean),
       way: String(p.way || ''),
       steps: steps,
+      gradeOverride: normGradeOverride(p.gradeOverride),
       custom: !!p.custom || !PROCESS_LIB[p.key]
     };
   });
@@ -3733,7 +3748,8 @@ function sanitizeForPublish(q){
       summary: p.summary,
       items: p.items,
       way: p.way,
-      steps: p.steps.map(function(s){ return { id:s.id, name:s.name, desc:s.desc, days:s.days, amount:s.amount, image:s.image, images:s.images || [], defImg:s.defImg }; })
+      gradeOverride: p.gradeOverride,
+      steps: p.steps.map(function(s){ return { id:s.id, name:s.name, desc:s.desc, days:s.days, amount:s.amount, image:s.image, images:s.images || [], defImg:s.defImg, gradeOverride: s.gradeOverride }; })
     };
   });
   return out;
