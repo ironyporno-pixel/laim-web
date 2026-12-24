@@ -3299,12 +3299,13 @@ function sanitizeForPublish(q){
 }
 
 /* ---------- 관리자 잠금 (대표 · 운영자 계정 — 서버 D1 저장) ----------
-   - 계정·세션은 서버(/api/quote-admin/*)에 있고, 이 탭의 로그인 토큰만 sessionStorage 'iqp_admin_session'에 둔다
+   - 계정·세션은 서버(/api/quote-admin/*)에 있고, 로그인 토큰은 이 기기의 localStorage 'iqp_admin_session'에 둬서 탭을 닫았다 열어도 30일 동안 로그인이 유지된다
    - 새로고침하면 저장된 토큰으로 GET /api/quote-admin/me 를 불러 state.admin = {id, role, token} 을 복원한다
    - role: 'owner'(대표 · 설정 전체) | 'operator'(운영자 · 내 비밀번호만) */
-function adminToken(){ return String(sess.get(SESS_ADMIN) || ''); }
+function adminToken(){ return String(store.get(SESS_ADMIN) || sess.get(SESS_ADMIN) || ''); }
 function isAdminAuthed(){ return !!adminToken(); }
 function clearAdminAuthed(){
+  store.remove(SESS_ADMIN);
   sess.remove(SESS_ADMIN);
   state.admin = { id: '', role: '', token: '' };
   state.adminUsers = null;
@@ -3312,7 +3313,9 @@ function clearAdminAuthed(){
   state.adminIssued = null;
 }
 function saveAdminSession(token, id, role){
-  sess.set(SESS_ADMIN, token);
+  /* 이 기기 기억 로그인: 탭을 닫았다 열어도 30일 동안 로그인이 유지되게 localStorage에 둔다 */
+  store.set(SESS_ADMIN, token);
+  sess.remove(SESS_ADMIN);
   state.admin = { id: id, role: role, token: token };
 }
 function isOwner(){ return !!(state.admin && state.admin.role === 'owner'); }
@@ -3675,7 +3678,7 @@ function bootState(){
   state.draft = dr ? displayQuote(dr) : displayQuote(clone(state.published));
   state.quotes = readQuoteIndex();
   state.editingId = sess.get(SESS_EDIT) || null;
-  var m = sess.get(SESS_MODE);
+  var m = sess.get(SESS_MODE) || store.get(SESS_MODE);
   state.mode = (m === 'admin' && isAdminAuthed()) ? 'admin' : 'consumer';
   if (state.mode === 'admin') {
     var st = Number(sess.get(SESS_STEP));
@@ -8071,6 +8074,7 @@ function attemptLogin(id, pw){
       state.adminUsersErr = '';
       state.adminIssued = null;
       sess.set(SESS_MODE, 'admin');
+      store.set(SESS_MODE, 'admin');
       sess.set(SESS_STEP, '0');
       showOnly('admin');
       renderAdmin();
@@ -8090,6 +8094,7 @@ function logoutAdmin(){
   var finish = function(){
     clearAdminAuthed();
     sess.remove(SESS_MODE);
+    store.remove(SESS_MODE);
     sess.remove(SESS_STEP);
     state.mode = 'consumer';
     showOnly('consumer');
@@ -8106,6 +8111,7 @@ function logoutAdmin(){
 function handleAdminExpired(msg){
   clearAdminAuthed();
   sess.remove(SESS_MODE);
+  store.remove(SESS_MODE);
   sess.remove(SESS_STEP);
   state.mode = 'consumer';
   openLogin();
@@ -8127,6 +8133,7 @@ function restoreAdminSession(initial){
     }
     clearAdminAuthed();
     sess.remove(SESS_MODE);
+    store.remove(SESS_MODE);
     sess.remove(SESS_STEP);
     state.mode = 'consumer';
     openLogin();
