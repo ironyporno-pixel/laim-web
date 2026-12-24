@@ -189,6 +189,8 @@ h1,h2,h3,h4,p,dl,dd{margin:0}
 .phead{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;width:100%;text-align:left;padding:22px 20px 22px 24px;min-height:44px}
 .phead:active .pname{opacity:.65}
 .pname{display:block;font-family:var(--sans);font-size:calc(21px * var(--type-scale, 1));font-weight:500;letter-spacing:-.02em;line-height:1.36;transition:opacity .2s var(--ease)}
+.phead .psum{display:none !important}
+#procDesc{display:none !important}
 .phead-main{display:block;min-width:0}
 .psum{display:-webkit-box;margin-top:5px;font-size:calc(15px * var(--type-scale, 1));font-weight:400;color:var(--ink-2);line-height:1.55;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .pamt{display:flex;align-items:baseline;gap:2px;white-space:nowrap}
@@ -1747,8 +1749,8 @@ html[data-share-pending] #consumerView{display:none !important}
   <!-- 세부 공정 견적 -->
   <section class="block reveal" id="procBlock">
     <div class="sec-head">
-      <h2 class="sec-title" id="procTitle">견적 세부 내용</h2>
-      <p class="sec-desc" id="procDesc">궁금한 공정을 누르면 단계별 세부 시공 카드가 펼쳐져요. 단계마다 소요 일수·핵심 체크포인트·금액 비중을 볼 수 있고, [실사 이미지 보기]를 누르면 실제 사진도 크게 확인할 수 있어요.</p>
+      <h2 class="sec-title" id="procTitle">공정 세부 내역</h2>
+      <p class="sec-desc" id="procDesc" hidden></p>
     </div>
     <div class="process-list" id="processList"></div>
   </section>
@@ -2632,7 +2634,7 @@ var PAGE_DEFAULT = {
           showGrade:true, gradeLabel:'예산 맞춤 비교', gradeHint:'' },
   gallery: { show:true, title:'완성된 집 미리 보기', desc:'' },
   options: { show:true, title:'실전 추가공사 골라 담기', desc:'현장에서 자주 묻는 추가공사 항목이에요. 스위치를 켜고 끄면 총 예상 금액이 바로 바뀌어요.' },
-  processes: { show:true, title:'견적 세부 내용', desc:'궁금한 공정을 누르면 단계별 세부 시공 카드가 펼쳐져요. 단계마다 소요 일수·핵심 체크포인트·금액 비중을 볼 수 있고, [실사 이미지 보기]를 누르면 실제 사진도 크게 확인할 수 있어요.' },
+  processes: { show:true, title:'공정 세부 내역', desc:'궁금한 공정을 누르면 단계별 세부 시공 카드가 펼쳐져요. 단계마다 소요 일수·핵심 체크포인트·금액 비중을 볼 수 있고, [실사 이미지 보기]를 누르면 실제 사진도 크게 확인할 수 있어요.' },
   cons: { show:true, title:'함께 더 고민해 볼 부분', desc:'상담에서 아직 정하지 못한 부분을 AI가 골라 두었어요. 신경 쓰이는 항목을 체크해 두면 상담 신청에 함께 담겨요.' },
   timeline: { show:true, title:'공사는 이렇게 진행돼요', desc:'주마다 어떤 공정이 이어지는지 가지런히 정리했어요.' },
   cta: { show:true, lead:'마음에 드셨다면, 이 견적으로\n편하게 상담 이어 가 보세요.', btn:'', alt:'', note:'부가세는 별도예요\n최종 금액은 현장을 직접 살펴본 뒤 다듬어 드려요.' },
