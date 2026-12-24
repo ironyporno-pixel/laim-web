@@ -416,6 +416,29 @@ input[type=date]{text-align:left;min-width:0}
 .sec-actions{display:grid;gap:8px;margin-top:2px}
 .sec-hint{font-size:calc(13.5px * var(--type-scale, 1));font-weight:400;color:var(--ink-3);line-height:1.64;margin-top:10px}
 .foot-note{font-size:calc(13px * var(--type-scale, 1));font-weight:400;color:var(--ink-3);line-height:1.62;margin:16px 4px 0;text-align:center}
+/* ---------- 설정: 대표 · 운영자 계정 ---------- */
+.role-chip{display:inline-block;padding:3px 10px;border-radius:999px;background:var(--bronze-tint);color:var(--bronze-ink);font-size:calc(12.5px * var(--type-scale, 1));font-weight:600;letter-spacing:.01em;vertical-align:1px;margin-right:4px}
+.op-chk{display:flex;align-items:center;gap:9px;margin:2px 0 4px;font-size:calc(14px * var(--type-scale, 1));font-weight:400;color:var(--ink-2);line-height:1.5;cursor:pointer}
+.op-chk input{width:20px;height:20px;flex:0 0 auto;accent-color:var(--ink)}
+.op-list{display:grid;gap:8px;margin-top:14px}
+.op-row{display:flex;align-items:center;justify-content:space-between;gap:8px 10px;flex-wrap:wrap;background:var(--bg-soft);border-radius:18px;padding:12px 14px}
+.op-info{min-width:0}
+.op-info b{display:block;font-size:calc(16px * var(--type-scale, 1));font-weight:600;letter-spacing:-.01em;word-break:break-all}
+.op-info small{display:block;margin-top:2px;font-size:calc(13px * var(--type-scale, 1));font-weight:400;color:var(--ink-3)}
+.op-row.is-off .op-info b{color:var(--ink-3);text-decoration:line-through}
+.op-row.is-off .op-info small{color:var(--err)}
+.op-btns{display:flex;gap:6px;flex-wrap:wrap}
+.op-btns .qbtn{padding:0 12px;font-size:calc(13.5px * var(--type-scale, 1))}
+.op-btns .qbtn.is-confirm{background:var(--err);color:#fff}
+.issued-box{margin-top:14px;background:var(--bronze-tint);border-radius:18px;padding:14px 16px}
+.issued-title{font-size:calc(15.5px * var(--type-scale, 1));font-weight:600;color:var(--bronze-ink);letter-spacing:-.01em}
+.issued-line{display:flex;gap:10px;align-items:baseline;margin-top:8px;font-size:calc(14.5px * var(--type-scale, 1));line-height:1.5}
+.issued-line span{width:98px;flex:0 0 auto;color:var(--ink-2)}
+.issued-line b{word-break:break-all;color:var(--ink)}
+.issued-line code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:calc(17px * var(--type-scale, 1));font-weight:600;letter-spacing:.05em;color:var(--ink)}
+.issued-hint{margin:10px 0 12px;font-size:calc(13px * var(--type-scale, 1));font-weight:400;color:var(--ink-2);line-height:1.62}
+.issued-box .qbtn{background:var(--card);color:var(--ink)}
+.issued-box .qbtn.main{background:var(--ink);color:var(--bg)}
 .save-draft-btn{margin-top:4px;background:var(--bg-soft);color:var(--ink);min-height:54px;border-radius:999px;font-weight:500;letter-spacing:.005em}
 
 /* ---------- motion polish: 스크롤 스태거·패널 전환·호버 ---------- */
@@ -1613,14 +1636,14 @@ html[data-share-pending] #consumerView{display:none !important}
     <div class="login-card">
       <p class="login-brand">수공간</p>
       <h2 class="login-title">관리자 로그인</h2>
-      <p class="login-lead">PRO 관리자 스튜디오예요. 견적을 만들고 세부 공정·실사 사진을 다듬어 발행하는 공간이에요. 관리자 계정으로 로그인해 주세요.</p>
+      <p class="login-lead">수공간 견적 스튜디오예요. 대표 계정이나 대표가 발급한 운영자 계정으로 로그인해 주세요.</p>
       <form id="loginForm" novalidate autocomplete="off">
         <label class="fld"><span>아이디</span><input class="inp" id="loginId" name="loginId" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="아이디"></label>
         <label class="fld"><span>비밀번호</span><input class="inp" id="loginPw" name="loginPw" type="password" autocomplete="current-password" placeholder="비밀번호"></label>
         <p class="err-note login-err" id="loginErr" hidden></p>
         <button type="submit" class="primary-btn" id="loginSubmitBtn">로그인</button>
       </form>
-      <p class="login-sec">관리자 전용 화면이에요 · 로그인 상태는 이 탭을 닫으면 풀려요.</p>
+      <p class="login-sec">대표는 첫 로그인에 쓴 아이디·비밀번호로 대표 계정이 만들어져요 · 로그인 상태는 이 탭을 닫으면 풀려요.</p>
     </div>
   </div>
 </section>
@@ -1632,7 +1655,6 @@ html[data-share-pending] #consumerView{display:none !important}
   <div class="admin-bar">
     <b>수공간 관리자 스튜디오</b>
     <button type="button" id="settingsBtn">설정</button>
-    <button type="button" id="logoutBtn">로그아웃</button>
   </div>
   <div class="admin-wrap">
     <nav class="steps" id="stepsNav" aria-label="견적 제작 단계"></nav>
@@ -3104,7 +3126,6 @@ function parseConsultation(raw){
 /* ============================================================
    5. 상태 & 저장 (관리자 잠금 · 견적서 보관함 · 공개 견적)
    ============================================================ */
-var AUTH_KEY = 'iqp_admin_auth';
 var CONTACT_KEY = 'iqp_contact_phone';
 var CONTACT_DEFAULT = '010-9497-8540'; /* 비어 있으면 대표님 상담 번호로 바로 연결 */
 var INDEX_KEY = 'iqp_quotes_index';
@@ -3115,7 +3136,6 @@ var SESS_MODE = 'iqp_mode';
 var SESS_JUSTPUB = 'iqp_just_published';
 var SESS_EDIT = 'iqp_edit_id';
 var SESS_STEP = 'iqp_admin_step';
-var ADMIN_DEFAULT = { id: 'admin', pw: '1234' };
 var SEED_IDS = { jamsil: 'pro-jamsil-34c', banpo: 'pro-banpo-25a' };
 
 /* ---------- 디자인 템플릿 5종 (localStorage['iqp_theme']) ---------- */
@@ -3278,29 +3298,45 @@ function sanitizeForPublish(q){
   return out;
 }
 
-/* ---------- 관리자 잠금 (아이디·비밀번호) ----------
-   - 계정: localStorage 'iqp_admin_auth' (없으면 초기 데모 계정 admin / 1234)
-   - 로그인 상태: sessionStorage 에만 유지 → 보기 전용 링크/새 탭에서는 항상 로그인 화면부터 */
-function readAuth(){
-  var raw = store.get(AUTH_KEY);
-  if (raw) {
-    try {
-      var o = JSON.parse(raw);
-      if (o && typeof o.id === 'string' && typeof o.pw === 'string' && o.id && o.pw) return { id: o.id, pw: o.pw };
-    } catch (e) {}
+/* ---------- 관리자 잠금 (대표 · 운영자 계정 — 서버 D1 저장) ----------
+   - 계정·세션은 서버(/api/quote-admin/*)에 있고, 이 탭의 로그인 토큰만 sessionStorage 'iqp_admin_session'에 둔다
+   - 새로고침하면 저장된 토큰으로 GET /api/quote-admin/me 를 불러 state.admin = {id, role, token} 을 복원한다
+   - role: 'owner'(대표 · 설정 전체) | 'operator'(운영자 · 내 비밀번호만) */
+function adminToken(){ return String(sess.get(SESS_ADMIN) || ''); }
+function isAdminAuthed(){ return !!adminToken(); }
+function clearAdminAuthed(){
+  sess.remove(SESS_ADMIN);
+  state.admin = { id: '', role: '', token: '' };
+  state.adminUsers = null;
+  state.adminUsersErr = '';
+  state.adminIssued = null;
+}
+function saveAdminSession(token, id, role){
+  sess.set(SESS_ADMIN, token);
+  state.admin = { id: id, role: role, token: token };
+}
+function isOwner(){ return !!(state.admin && state.admin.role === 'owner'); }
+function adminRoleLabel(role){ return role === 'owner' ? '대표' : '운영자'; }
+/* 서버 호출 도우미 — 네트워크 오류·비JSON 응답도 같은 모양({ status, ok, data })으로 돌려준다 */
+function qadminFetch(path, method, body){
+  var opts = { method: method || 'GET', headers: { 'Accept': 'application/json' }, cache: 'no-store' };
+  var token = adminToken();
+  if (body !== undefined && body !== null) {
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body);
   }
-  return { id: ADMIN_DEFAULT.id, pw: ADMIN_DEFAULT.pw };
+  if (token) opts.headers['Authorization'] = 'Bearer ' + token;
+  return fetch('/api/quote-admin' + path, opts).then(function(r){
+    return r.json().catch(function(){ return null; }).then(function(data){
+      if (!data || typeof data !== 'object') {
+        data = { ok: false, code: 'bad_response', error: '서버 응답을 읽지 못했어요. 잠시 후 다시 시도해 주세요.' };
+      }
+      return { status: r.status, ok: !!(r.ok && data.ok), data: data };
+    });
+  }, function(){
+    return { status: 0, ok: false, data: { ok: false, code: 'network', error: '서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.' } };
+  });
 }
-function verifyLogin(id, pw){
-  var a = readAuth();
-  return String(id == null ? '' : id).trim() === a.id && String(pw == null ? '' : pw) === a.pw;
-}
-function writeAuth(id, pw){
-  return store.set(AUTH_KEY, JSON.stringify({ id: String(id), pw: String(pw) }));
-}
-function isAdminAuthed(){ return sess.get(SESS_ADMIN) === '1'; }
-function markAdminAuthed(){ return sess.set(SESS_ADMIN, '1'); }
-function clearAdminAuthed(){ sess.remove(SESS_ADMIN); }
 
 /* ---------- 초기 샘플 견적 (저장 값이 없을 때 쓰는 기본 보관함) ---------- */
 function seedJamsilQuote(){ return defaultQuote(); }
@@ -3617,6 +3653,10 @@ var state = {
   comparePos: 55,
   openProc: -1,
   quotes: [],
+  admin: { id: '', role: '', token: '' },
+  adminUsers: null,
+  adminUsersErr: '',
+  adminIssued: null,
   _inc: [],
   _q: null
 };
@@ -4567,6 +4607,7 @@ function fmtDur(sec){
 var ADMIN_STEPS = [['0', '보관함'], ['1', '상담 정리'], ['2', '견적 다듬기'], ['3', '발행하기']];
 
 function renderAdmin(){
+  if (state.step !== 4 && state.adminIssued) state.adminIssued = null;
   var nav = $('#stepsNav');
   if (nav) nav.innerHTML = ADMIN_STEPS.map(function(s){
     var n = +s[0];
@@ -4577,7 +4618,10 @@ function renderAdmin(){
     if (state.step === 0) { body.innerHTML = step0HTML(); }
     else if (state.step === 1) { body.innerHTML = step1HTML(); bindStep1(); }
     else if (state.step === 2) { body.innerHTML = step2HTML(); bindStep2(); syncDesignPreview(false); }
-    else if (state.step === 4) { body.innerHTML = settingsHTML(); }
+    else if (state.step === 4) {
+      body.innerHTML = settingsHTML();
+      if (isOwner() && state.adminUsers === null) loadAdminUsers();
+    }
     else { body.innerHTML = step3HTML(); bindStep3(); }
   }
   var bottom = $('#adminBottom');
@@ -4628,38 +4672,95 @@ function step0HTML(){
 }
 
 
-/* ---------- 관리자 설정 (계정 · 상담 연락처) ---------- */
+/* ---------- STEP 4: 설정 (대표·운영자 계정 · 운영자 관리 · 상담 연락처) ---------- */
+function opRowHTML(u){
+  var active = u.active !== false;
+  return '<div class="op-row' + (active ? '' : ' is-off') + '" data-opid="' + esc(u.id) + '">'
+    + '<div class="op-info"><b>' + esc(u.id) + '</b><small>' + (active ? '운영자 · 사용 중' : '운영자 · 사용 중지됨') + '</small></div>'
+    + '<div class="op-btns">'
+    + '<button type="button" class="qbtn" data-opact="reset" data-opid="' + esc(u.id) + '">비밀번호 초기화</button>'
+    + '<button type="button" class="qbtn" data-opact="toggle" data-opid="' + esc(u.id) + '" data-next="' + (active ? '0' : '1') + '">' + (active ? '사용 중지' : '다시 사용') + '</button>'
+    + '<button type="button" class="qbtn danger" data-opact="del" data-opid="' + esc(u.id) + '">삭제</button>'
+    + '</div></div>';
+}
+function opListHTML(){
+  if (!isOwner()) return '';
+  var list = state.adminUsers;
+  var inner;
+  if (list === null || list === 'loading') {
+    inner = '<p class="sec-hint">운영자 목록을 불러오고 있어요…</p>';
+  } else if (state.adminUsersErr) {
+    inner = '<p class="sec-hint" style="color:var(--err)">' + esc(state.adminUsersErr) + '</p>'
+      + '<div class="sec-actions"><button type="button" class="qbtn" id="opReloadBtn">다시 불러오기</button></div>';
+  } else {
+    var ops = (list || []).filter(function(u){ return u && u.role !== 'owner'; });
+    inner = ops.length ? ops.map(opRowHTML).join('') : '<p class="sec-hint">아직 발급한 운영자 계정이 없어요.</p>';
+  }
+  return '<div class="op-list" id="opList">' + inner + '</div>';
+}
+function issuedBoxHTML(){
+  var it = state.adminIssued;
+  if (!it || !it.pw) return '';
+  var title = it.kind === 'reset' ? '새 임시 비밀번호를 만들었어요' : '운영자 계정을 발급했어요';
+  var pwLabel = it.kind === 'set' ? '정한 비밀번호' : '임시 비밀번호';
+  return '<div class="issued-box" id="issuedBox" role="status" aria-live="polite">'
+    + '<p class="issued-title">' + title + '</p>'
+    + '<p class="issued-line"><span>아이디</span><b>' + esc(it.id) + '</b></p>'
+    + '<p class="issued-line"><span>' + pwLabel + '</span><b><code>' + esc(it.pw) + '</code></b></p>'
+    + '<p class="issued-hint">운영자에게 위 아이디와 비밀번호를 직접 전해 주세요. 이 번호는 지금 한 번만 보여요. 운영자가 로그인한 뒤 설정에서 자기 비밀번호로 바꿀 수 있어요.</p>'
+    + '<div class="sec-actions"><button type="button" class="qbtn main" id="issuedCopyBtn">아이디·비밀번호 복사</button></div>'
+    + '</div>';
+}
 function settingsHTML(){
-  var auth = readAuth();
-  return '<div class="step-panel" data-step="4">'
-    + '<h2 class="a-title">설정</h2>'
-    + '<p class="a-lead">관리자 아이디·비밀번호와 고객이 상담 버튼을 눌렀을 때 걸려 오는 번호를 여기서 바꿔요.</p>'
-    + '<div class="acard sec-card">'
-    + '<h3 class="sec-title-sm">관리자 계정 설정</h3>'
-    + '<p class="sec-lead">현재 아이디는 <b>' + esc(auth.id) + '</b>예요 · 로그인 상태는 이 탭을 닫을 때까지만 유지돼요. 바꾼 아이디와 비밀번호는 이 미니앱의 저장소(iqp_admin_auth)에 보관돼요.</p>'
-    + '<div class="field-grid">'
-    + '<label class="fld span2"><span>새 아이디</span><input class="inp" id="authNewId" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="2자 이상 (예: wonjung-admin)"></label>'
+  var a = state.admin || {};
+  var owner = isOwner();
+  var myId = a.id || '…';
+  var roleLabel = owner ? '대표' : '운영자';
+  var pwFields = '<div class="field-grid">'
+    + '<label class="fld span2"><span>지금 비밀번호</span><input class="inp" id="authOldPw" type="password" autocomplete="current-password" placeholder="지금 쓰는 비밀번호"></label>'
     + '<label class="fld span2"><span>새 비밀번호</span><input class="inp" id="authNewPw" type="password" autocomplete="new-password" placeholder="4자 이상"></label>'
     + '<label class="fld span2"><span>새 비밀번호 확인</span><input class="inp" id="authNewPw2" type="password" autocomplete="new-password" placeholder="한 번 더 입력"></label>'
     + '</div>'
     + '<p class="err-note" id="authErr" hidden></p>'
-    + '<div class="sec-actions">'
-    + '<button type="button" class="primary-btn" id="authSaveBtn">아이디·비밀번호 바꾸기</button>'
-    + '<button type="button" class="ghost-btn" id="authResetBtn">초기 데모 계정(admin / 1234)으로 되돌리기</button>'
-    + '</div>'
-    + '<p class="sec-hint">초기 데모 계정은 admin / 1234예요. 브라우저 저장이 막힌 화면(사생활 보호 모드 등)에서는 계정을 바꿀 수 없어요.</p>'
-    + '</div>'
-    + '<div class="acard sec-card">'
-    + '<h3 class="sec-title-sm">상담 연락처</h3>'
-    + '<p class="sec-lead">고객이 견적서 아래 상담 버튼을 눌렀을 때 걸려 오는 번호예요. 번호를 넣으면 버튼이 전화·문자 링크로 바뀌어서 고객 폰에서도 바로 눌러집니다.</p>'
-    + '<div class="field-grid">'
-    + '<label class="fld span2"><span>상담 전화번호</span><input class="inp" id="contactPhone" type="tel" inputmode="tel" autocomplete="tel" value="' + esc(store.get(CONTACT_KEY) || '') + '" placeholder="' + CONTACT_DEFAULT + ' (비우면 이 번호)"></label>'
-    + '</div>'
-    + '<div class="sec-actions">'
-    + '<button type="button" class="primary-btn" id="contactSaveBtn">상담 번호 저장</button>'
-    + '</div>'
-    + '</div>'
-    + '<div class="sec-actions"><button type="button" class="ghost-btn" id="settingsBackBtn">← 보관함으로</button></div>'
+    + '<div class="sec-actions"><button type="button" class="primary-btn" id="authSaveBtn">비밀번호 바꾸기</button></div>';
+  var accountCard = '<div class="acard sec-card">'
+    + '<h3 class="sec-title-sm">' + (owner ? '대표 계정' : '내 계정') + '</h3>'
+    + '<p class="sec-lead"><span class="role-chip">' + roleLabel + '</span> <b>' + esc(myId) + '</b>' + (owner ? '으로 로그인돼 있어요 · 아이디는 바꿀 수 없고 비밀번호만 바꿀 수 있어요.' : '으로 로그인돼 있어요 · 아이디는 그대로 두고 비밀번호만 바꿀 수 있어요.') + '</p>'
+    + pwFields
+    + '<p class="sec-hint">비밀번호를 바꾸면 다른 기기에서 로그인한 상태는 풀려요.</p>'
+    + '</div>';
+  var opsCard = owner
+    ? '<div class="acard sec-card">'
+      + '<h3 class="sec-title-sm">운영자 관리</h3>'
+      + '<p class="sec-lead">운영자 아이디를 발급해 줄 수 있어요. 운영자는 견적 작업만 할 수 있고, 설정에서는 자기 비밀번호만 바꿀 수 있어요. 비밀번호를 잊어버리면 여기서 초기화해 새 임시 비밀번호를 알려 주세요.</p>'
+      + '<div class="field-grid">'
+      + '<label class="fld span2"><span>새 운영자 아이디</span><input class="inp" id="opNewId" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="영문·숫자 3~20자 (예: jiwon01)"></label>'
+      + '<label class="op-chk span2"><input type="checkbox" id="opManualPw"><span>비밀번호 직접 정하기 (체크하지 않으면 임시 비밀번호를 자동으로 만들어요)</span></label>'
+      + '<label class="fld span2" id="opPwWrap" hidden><span>운영자에게 줄 비밀번호</span><input class="inp" id="opNewPw" type="password" autocomplete="new-password" placeholder="4자 이상"></label>'
+      + '</div>'
+      + '<p class="err-note" id="opErr" hidden></p>'
+      + '<div class="sec-actions"><button type="button" class="primary-btn" id="opCreateBtn">운영자 아이디 발급</button></div>'
+      + issuedBoxHTML()
+      + opListHTML()
+      + '</div>'
+    : '';
+  var contactCard = owner
+    ? '<div class="acard sec-card">'
+      + '<h3 class="sec-title-sm">상담 연락처</h3>'
+      + '<p class="sec-lead">고객이 견적서 아래 상담 버튼을 눌렀을 때 걸려 오는 번호예요. 번호를 넣으면 버튼이 전화·문자 링크로 바뀌어서 고객 폰에서도 바로 눌러집니다.</p>'
+      + '<div class="field-grid">'
+      + '<label class="fld span2"><span>상담 전화번호</span><input class="inp" id="contactPhone" type="tel" inputmode="tel" autocomplete="tel" value="' + esc(store.get(CONTACT_KEY) || '') + '" placeholder="' + CONTACT_DEFAULT + ' (비우면 이 번호)"></label>'
+      + '</div>'
+      + '<div class="sec-actions"><button type="button" class="primary-btn" id="contactSaveBtn">상담 번호 저장</button></div>'
+      + '</div>'
+    : '';
+  return '<div class="step-panel" data-step="4">'
+    + '<h2 class="a-title">설정</h2>'
+    + '<p class="a-lead">' + (owner ? '대표 계정이에요. 비밀번호·운영자 계정·상담 연락처를 여기서 관리해요.' : '운영자 계정이에요. 내 비밀번호는 여기서 바꿀 수 있어요.') + '</p>'
+    + accountCard
+    + opsCard
+    + contactCard
+    + '<div class="sec-actions"><button type="button" class="ghost-btn" id="settingsLogoutBtn">로그아웃</button><button type="button" class="ghost-btn" id="settingsBackBtn">← 보관함으로</button></div>'
     + '<p class="foot-note">발행한 견적서는 서버에 저장되고, 추측할 수 없는 주소의 읽기 전용 링크로 고객에게 전해져요. 링크를 아는 사람은 누구나 볼 수 있으니 필요한 분에게만 보내 주세요.</p>'
     + '</div>';
 }
@@ -4703,19 +4804,125 @@ function refreshCtaContact(){
   }
 }
 
+/* ---------- 설정 동작 (서버 /api/quote-admin/*) ---------- */
+function loadAdminUsers(){
+  if (!isOwner() || state.adminUsers === 'loading') return;
+  state.adminUsers = 'loading';
+  qadminFetch('/users', 'GET').then(function(r){
+    if (r.status === 401) { handleAdminExpired(r.data && r.data.error); return; }
+    if (!r.ok) {
+      state.adminUsersErr = (r.data && r.data.error) || '운영자 목록을 불러오지 못했어요.';
+      state.adminUsers = [];
+    } else {
+      state.adminUsersErr = '';
+      state.adminUsers = Array.isArray(r.data.users) ? r.data.users : [];
+    }
+    if (state.step === 4) renderAdmin();
+  });
+}
 function saveAuthFromForm(){
-  var idEl = $('#authNewId'), pwEl = $('#authNewPw'), pw2El = $('#authNewPw2'), err = $('#authErr');
-  if (!idEl || !pwEl || !pw2El || !err) return;
-  var id = String(idEl.value || '').trim(), pw = String(pwEl.value || ''), pw2 = String(pw2El.value || '');
+  var oldEl = $('#authOldPw'), pwEl = $('#authNewPw'), pw2El = $('#authNewPw2'), err = $('#authErr'), btn = $('#authSaveBtn');
+  if (!oldEl || !pwEl || !pw2El || !err) return;
+  var oldPw = String(oldEl.value || ''), pw = String(pwEl.value || ''), pw2 = String(pw2El.value || '');
   err.hidden = true;
-  if (id.length < 2) { err.textContent = '아이디는 2자 이상으로 정해 주세요.'; err.hidden = false; return; }
-  if (pw.length < 4) { err.textContent = '비밀번호는 4자 이상으로 정해 주세요.'; err.hidden = false; return; }
-  if (pw !== pw2) { err.textContent = '비밀번호가 서로 달라요. 다시 확인해 주세요.'; err.hidden = false; return; }
-  var ok = writeAuth(id, pw);
-  if (!ok) { err.textContent = '이 화면에서는 계정을 저장할 수 없어요. 브라우저 저장이 허용된 화면에서 다시 시도해 주세요.'; err.hidden = false; return; }
-  renderAdmin();
-  window.scrollTo(0, 0);
-  showToast('관리자 계정을 바꿨어요 · 새 아이디 ' + id);
+  if (!oldPw) { err.textContent = '지금 쓰는 비밀번호를 입력해 주세요.'; err.hidden = false; return; }
+  if (pw.length < 4) { err.textContent = '새 비밀번호는 4자 이상으로 정해 주세요.'; err.hidden = false; return; }
+  if (pw === oldPw) { err.textContent = '지금 비밀번호와 다른 새 비밀번호를 정해 주세요.'; err.hidden = false; return; }
+  if (pw !== pw2) { err.textContent = '새 비밀번호가 서로 달라요. 다시 확인해 주세요.'; err.hidden = false; return; }
+  if (btn) { btn.disabled = true; btn.textContent = '바꾸는 중…'; }
+  qadminFetch('/change-password', 'POST', { oldPw: oldPw, newPw: pw }).then(function(r){
+    if (btn) { btn.disabled = false; btn.textContent = '비밀번호 바꾸기'; }
+    if (r.ok) {
+      renderAdmin();
+      window.scrollTo(0, 0);
+      showToast('비밀번호를 바꿨어요 · 다른 기기에서는 다시 로그인해 주세요');
+      return;
+    }
+    if (r.status === 401) { handleAdminExpired(r.data && r.data.error); return; }
+    err.textContent = (r.data && r.data.error) || '비밀번호를 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.';
+    err.hidden = false;
+  });
+}
+function opCreateFromForm(){
+  var el = $('#opNewId'), err = $('#opErr'), btn = $('#opCreateBtn');
+  if (!el || !err) return;
+  err.hidden = true;
+  var id = String(el.value || '').trim();
+  if (!/^[A-Za-z0-9]{3,20}$/.test(id)) { err.textContent = '운영자 아이디는 영문·숫자 3~20자로 정해 주세요.'; err.hidden = false; return; }
+  var manual = $('#opManualPw');
+  var pw = '';
+  if (manual && manual.checked) {
+    var pwEl = $('#opNewPw');
+    pw = String(pwEl ? pwEl.value : '');
+    if (pw.length < 4) { err.textContent = '운영자 비밀번호는 4자 이상으로 정해 주세요.'; err.hidden = false; return; }
+  }
+  if (btn) { btn.disabled = true; btn.textContent = '발급하는 중…'; }
+  qadminFetch('/users', 'POST', pw ? { id: id, pw: pw } : { id: id }).then(function(r){
+    if (btn) { btn.disabled = false; btn.textContent = '운영자 아이디 발급'; }
+    if (r.status === 401) { handleAdminExpired(r.data && r.data.error); return; }
+    if (!r.ok) { err.textContent = (r.data && r.data.error) || '운영자를 발급하지 못했어요. 잠시 후 다시 시도해 주세요.'; err.hidden = false; return; }
+    var d = r.data || {};
+    state.adminIssued = { id: d.id || id, pw: d.tempPassword || pw, kind: d.tempPassword ? 'new' : 'set' };
+    state.adminUsers = null;
+    state.adminUsersErr = '';
+    renderAdmin();
+    window.scrollTo(0, 0);
+    showToast('운영자 ' + (d.id || id) + ' 계정을 발급했어요');
+  });
+}
+function opResetPw(id){
+  var row = $('.op-row[data-opid="' + id + '"]');
+  var btn = row ? row.querySelector('[data-opact="reset"]') : null;
+  if (btn) { btn.disabled = true; btn.textContent = '만드는 중…'; }
+  qadminFetch('/users/' + encodeURIComponent(id) + '/reset-password', 'POST').then(function(r){
+    if (r.status === 401) { handleAdminExpired(r.data && r.data.error); return; }
+    if (!r.ok) {
+      if (btn) { btn.disabled = false; btn.textContent = '비밀번호 초기화'; }
+      showToast((r.data && r.data.error) || '비밀번호를 초기화하지 못했어요');
+      return;
+    }
+    var d = r.data || {};
+    state.adminIssued = { id: d.id || id, pw: d.tempPassword, kind: 'reset' };
+    state.adminUsers = null;
+    state.adminUsersErr = '';
+    renderAdmin();
+    window.scrollTo(0, 0);
+    showToast('운영자 ' + (d.id || id) + '의 새 임시 비밀번호를 만들었어요');
+  });
+}
+function opSetActive(id, active){
+  var row = $('.op-row[data-opid="' + id + '"]');
+  var btn = row ? row.querySelector('[data-opact="toggle"]') : null;
+  if (btn) btn.disabled = true;
+  qadminFetch('/users/' + encodeURIComponent(id), 'PATCH', { active: active }).then(function(r){
+    if (r.status === 401) { handleAdminExpired(r.data && r.data.error); return; }
+    if (btn) btn.disabled = false;
+    if (!r.ok) { showToast((r.data && r.data.error) || '운영자 상태를 바꾸지 못했어요'); return; }
+    state.adminUsers = null;
+    state.adminUsersErr = '';
+    renderAdmin();
+    showToast(active ? '운영자 ' + id + ' 계정을 다시 사용할 수 있게 했어요' : '운영자 ' + id + ' 계정을 사용 중지했어요');
+  });
+}
+function opDelete(id){
+  var row = $('.op-row[data-opid="' + id + '"]');
+  var btn = row ? row.querySelector('[data-opact="del"]') : null;
+  if (btn) btn.disabled = true;
+  qadminFetch('/users/' + encodeURIComponent(id), 'DELETE').then(function(r){
+    if (r.status === 401) { handleAdminExpired(r.data && r.data.error); return; }
+    if (btn) btn.disabled = false;
+    if (!r.ok) { showToast((r.data && r.data.error) || '운영자를 삭제하지 못했어요'); return; }
+    state.adminUsers = null;
+    state.adminUsersErr = '';
+    renderAdmin();
+    showToast('운영자 ' + id + ' 계정을 삭제했어요');
+  });
+}
+function copyIssuedBox(){
+  var it = state.adminIssued;
+  if (!it || !it.pw) return;
+  var txt = '수공간 견적 스튜디오 운영자 계정' + '\n' + '아이디: ' + it.id + '\n' + '비밀번호: ' + it.pw;
+  copyTextToClipboard(txt, '운영자 아이디·비밀번호를 복사했어요 · 운영자에게 보내 주세요');
 }
 
 function actEditQuote(id){
@@ -4796,14 +5003,31 @@ function onListClick(e){
   }
   if (e.target.closest('#newQuoteBtn')) { startNewQuote(); return; }
   if (e.target.closest('#settingsBackBtn')) { state.step = 0; sess.set(SESS_STEP, '0'); renderAdmin(); window.scrollTo(0, 0); return; }
-  if (e.target.closest('#authSaveBtn')) { saveAuthFromForm(); return; }
-  if (e.target.closest('#contactSaveBtn')) { saveContactPhone(); return; }
-  if (e.target.closest('#authResetBtn')) {
-    var ok = writeAuth(ADMIN_DEFAULT.id, ADMIN_DEFAULT.pw);
-    if (ok) { renderAdmin(); showToast('초기 데모 계정(admin / 1234)으로 되돌려 두었어요'); }
-    else showToast('이 화면에서는 계정을 바꿀 수 없어요');
+  if (e.target.closest('#settingsLogoutBtn')) { logoutAdmin(); return; }
+  if (e.target.closest('#opCreateBtn')) { opCreateFromForm(); return; }
+  if (e.target.closest('#opReloadBtn')) { state.adminUsers = null; state.adminUsersErr = ''; loadAdminUsers(); renderAdmin(); return; }
+  if (e.target.closest('#issuedCopyBtn')) { copyIssuedBox(); return; }
+  var opa = e.target.closest('[data-opact]');
+  if (opa) {
+    var opid = opa.dataset.opid;
+    var opact = opa.dataset.opact;
+    if (opact === 'reset') { opResetPw(opid); return; }
+    if (opact === 'toggle') { opSetActive(opid, opa.dataset.next === '1'); return; }
+    if (opact === 'del') {
+      /* 두 번 눌러 확인 */
+      if (opa.dataset.confirm !== '1') {
+        opa.dataset.confirm = '1';
+        opa.classList.add('is-confirm');
+        opa.textContent = '정말 삭제?';
+        return;
+      }
+      opDelete(opid);
+      return;
+    }
     return;
   }
+  if (e.target.closest('#authSaveBtn')) { saveAuthFromForm(); return; }
+  if (e.target.closest('#contactSaveBtn')) { saveContactPhone(); return; }
 }
 
 /* ---------- STEP 1: 상담 분석 ---------- */
@@ -7831,29 +8055,90 @@ function closeLogin(){
   window.scrollTo(0, 0);
 }
 function attemptLogin(id, pw){
-  if (!verifyLogin(id, pw)) return false;
-  markAdminAuthed();
-  state.mode = 'admin';
-  state.step = 0;
-  sess.set(SESS_MODE, 'admin');
-  sess.set(SESS_STEP, '0');
-  showOnly('admin');
-  renderAdmin();
-  updateBanner();
-  window.scrollTo(0, 0);
-  return true;
+  var idVal = String(id == null ? '' : id).trim();
+  var pwVal = String(pw == null ? '' : pw);
+  if (!idVal || !pwVal) {
+    return Promise.resolve({ ok: false, code: 'empty', error: '아이디와 비밀번호를 모두 입력해 주세요.' });
+  }
+  sess.remove(SESS_ADMIN);
+  state.admin = { id: '', role: '', token: '' };
+  return qadminFetch('/login', 'POST', { id: idVal, pw: pwVal }).then(function(r){
+    if (r.ok && r.data && r.data.token) {
+      saveAdminSession(r.data.token, r.data.id, r.data.role);
+      state.mode = 'admin';
+      state.step = 0;
+      state.adminUsers = null;
+      state.adminUsersErr = '';
+      state.adminIssued = null;
+      sess.set(SESS_MODE, 'admin');
+      sess.set(SESS_STEP, '0');
+      showOnly('admin');
+      renderAdmin();
+      updateBanner();
+      window.scrollTo(0, 0);
+      return { ok: true };
+    }
+    return {
+      ok: false,
+      code: (r.data && r.data.code) || 'login_failed',
+      error: (r.data && r.data.error) || '아이디나 비밀번호가 맞지 않아요. 한 번 더 확인해 주세요.'
+    };
+  });
 }
 function logoutAdmin(){
+  var had = !!adminToken();
+  var finish = function(){
+    clearAdminAuthed();
+    sess.remove(SESS_MODE);
+    sess.remove(SESS_STEP);
+    state.mode = 'consumer';
+    showOnly('consumer');
+    sess.set(SESS_MODE, 'consumer');
+    renderConsumer();
+    updateBanner();
+    window.scrollTo(0, 0);
+    showToast('로그아웃했어요. 다음에 또 봬요');
+  };
+  if (!had) { finish(); return; }
+  qadminFetch('/logout', 'POST').then(finish);
+}
+/* 세션이 만료됐거나 계정이 중지됐을 때(401) — 로그인 화면으로 돌리고 이유를 보여 준다 */
+function handleAdminExpired(msg){
   clearAdminAuthed();
   sess.remove(SESS_MODE);
   sess.remove(SESS_STEP);
   state.mode = 'consumer';
-  showOnly('consumer');
-  sess.set(SESS_MODE, 'consumer');
-  renderConsumer();
+  openLogin();
+  var err = $('#loginErr');
+  if (err) { err.textContent = msg || '로그인이 만료됐어요. 다시 로그인해 주세요.'; err.hidden = false; }
   updateBanner();
   window.scrollTo(0, 0);
-  showToast('로그아웃했어요. 다음에 또 봬요');
+}
+/* 새로고침 뒤 세션 토큰으로 state.admin = {id, role, token} 을 복원한다 */
+function restoreAdminSession(initial){
+  var token = adminToken();
+  if (!token) { setMode('consumer', initial); return; }
+  qadminFetch('/me', 'GET').then(function(r){
+    if (r.ok && r.data && r.data.id) {
+      state.admin = { id: r.data.id, role: r.data.role, token: token };
+      setMode('admin', initial);
+      updateMotionCalm();
+      return;
+    }
+    clearAdminAuthed();
+    sess.remove(SESS_MODE);
+    sess.remove(SESS_STEP);
+    state.mode = 'consumer';
+    openLogin();
+    var err = $('#loginErr');
+    if (err) {
+      err.textContent = (r.status === 401 || r.status === 403)
+        ? ((r.data && r.data.error) || '로그인이 만료됐어요. 다시 로그인해 주세요.')
+        : ((r.data && r.data.error) || '서버에 연결하지 못했어요. 인터넷 연결을 확인한 뒤 다시 로그인해 주세요.');
+      err.hidden = false;
+    }
+    updateMotionCalm();
+  });
 }
 
 function activateStagger(container){
@@ -8022,7 +8307,8 @@ function bindStaticEvents(){
     var pressTimer = null;
     var openAdminGate = function(){
       if (state.shareMode) return;
-      if (isAdminAuthed()) { state.step = 0; setMode('admin'); }
+      if (isAdminAuthed() && state.admin && state.admin.id) { state.step = 0; setMode('admin'); }
+      else if (isAdminAuthed()) { restoreAdminSession(false); }
       else openLogin();
     };
     var cancelPress = function(){ if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; } };
@@ -8048,25 +8334,33 @@ function bindStaticEvents(){
   var settingsBtn = $('#settingsBtn');
   if (settingsBtn) settingsBtn.addEventListener('click', function(){
     state.step = 4;
+    state.adminUsers = null;
+    state.adminUsersErr = '';
     sess.set(SESS_STEP, '4');
     renderAdmin();
     window.scrollTo(0, 0);
   });
-  var logoutBtn = $('#logoutBtn');
-  if (logoutBtn) logoutBtn.addEventListener('click', logoutAdmin);
   var loginBack = $('#loginBack');
   if (loginBack) loginBack.addEventListener('click', closeLogin);
   var loginForm = $('#loginForm');
   if (loginForm) loginForm.addEventListener('submit', function(e){
     e.preventDefault();
-    var idEl = $('#loginId'), pwEl = $('#loginPw'), err = $('#loginErr');
-    var ok = attemptLogin(idEl ? idEl.value : '', pwEl ? pwEl.value : '');
-    if (!ok) {
-      if (err) { err.textContent = '아이디나 비밀번호가 맞지 않아요. 한 번 더 확인해 주세요.'; err.hidden = false; }
+    if (loginForm.dataset.busy === '1') return;
+    var idEl = $('#loginId'), pwEl = $('#loginPw'), err = $('#loginErr'), sub = $('#loginSubmitBtn');
+    if (err) err.hidden = true;
+    loginForm.dataset.busy = '1';
+    if (sub) { sub.disabled = true; sub.textContent = '로그인 중…'; }
+    attemptLogin(idEl ? idEl.value : '', pwEl ? pwEl.value : '').then(function(res){
+      loginForm.dataset.busy = '';
+      if (sub) { sub.disabled = false; sub.textContent = '로그인'; }
+      if (res.ok) return;
+      if (err) { err.textContent = res.error; err.hidden = false; }
       var card = document.querySelector('.login-card');
       if (card) { card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); }
-      if (pwEl) { pwEl.value = ''; try { pwEl.focus(); } catch (er) {} }
-    }
+      if (pwEl && (res.code === 'invalid_credentials' || res.code === 'empty')) {
+        pwEl.value = ''; try { pwEl.focus(); } catch (er) {}
+      }
+    });
   });
 
   // 배너 닫기
@@ -8105,7 +8399,15 @@ function bindStaticEvents(){
   var stepBody = $('#adminStepBody');
   if (stepBody) {
     stepBody.addEventListener('input', function(e){ if (state.step === 2) onStep2Input(e); });
-    stepBody.addEventListener('change', function(e){ if (state.step === 2) onStep2Change(e); });
+    stepBody.addEventListener('change', function(e){
+      if (state.step === 2) { onStep2Change(e); return; }
+      if (state.step === 4 && e.target && e.target.id === 'opManualPw') {
+        var wrap = $('#opPwWrap');
+        if (wrap) wrap.hidden = !e.target.checked;
+        var pwIn = $('#opNewPw');
+        if (pwIn && e.target.checked) { try { pwIn.focus(); } catch (er) {} }
+      }
+    });
     stepBody.addEventListener('keydown', function(e){
       if (e.key === 'Enter' && e.target && e.target.id === 'roomAddInput') { e.preventDefault(); addQuoteRoomFromInput(); }
     });
@@ -8259,6 +8561,7 @@ function init(){
   initReveal();
   var sid = shareIdFromUrl();
   if (sid) { enterShareView(sid); return; }
+  if (state.mode === 'admin' && isAdminAuthed()) { restoreAdminSession(true); updateMotionCalm(); return; }
   setMode(state.mode, true);
   updateMotionCalm();
 }

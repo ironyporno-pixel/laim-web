@@ -168,3 +168,30 @@ wrangler d1 execute laim-db --remote --command "SELECT COUNT(*) FROM users"
 
 - **제한**: 본문 약 600KB(초과 시 413 + 한국어 안내 — AI 공간 이미지를 많이 넣으면 넘을 수 있음), `<script>`·`javascript:` 문구 거부, 같은 IP 에서 한 시간에 새 링크 40개까지(429).
 - **운영**: 링크 갱신은 같은 주소를 유지하므로 이미 고객에게 보낸 링크도 최신 견적서를 보여 준다. 테스트로 만든 행은 `wrangler d1 execute laim-db --remote --command "DELETE FROM quote_share WHERE id='...'"` 로 지운다.
+
+---
+
+## 견적 스튜디오 관리자 계정 — 대표 · 운영자 (2026-12-24)
+
+견적 스튜디오(`/quote/`)의 관리자 로그인이 브라우저 localStorage 단일 계정에서 **서버(D1) 계정 2단계 권한**으로 바뀌었다. 운영자는 자기 폰·다른 기기에서 그대로 로그인할 수 있다.
+
+- **역할**: `owner`(대표 — 비밀번호 바꾸기 · 운영자 관리 · 상담 연락처 · 로그아웃) / `operator`(운영자 — 내 비밀번호 바꾸기 · 로그아웃만. 운영자 관리·상담 연락처는 화면에도 없고 API 도 403).
+- **테이블**: `migrations/0008_quote_admin.sql` (추가 전용) — `quote_admin`(user_id 소문자 정규화·PBKDF2-SHA256 해시·role·active), `quote_admin_session`(Bearer 토큰의 SHA-256 해시만, 만료 30일), `quote_admin_login_attempt`(같은 IP 1시간 10회 실패 제한).
+- **대표 부트스트랩**: `quote_admin` 에 owner 가 하나도 없을 때만 첫 로그인에 쓴 아이디·비밀번호로 owner 를 만든다(조건부 INSERT — 동시 요청에도 한 명). owner 가 생긴 뒤에는 새 owner 를 만드는 API 가 없다.
+- **운영자 발급**: 대표가 설정에서 운영자 아이디를 발급 → 비밀번호를 비우면 서버가 추측 불가능한 8자리 임시 비밀번호를 만들어 그 응답에서 한 번만 보여 준다. 운영자가 잊어버리면 대표가 '비밀번호 초기화'로 새 임시 비밀번호를 발급(기존 세션 모두 끊김). 사용 중지/다시 사용/삭제 가능 — 대표 계정은 중지·삭제·초기화 불가.
+
+| 메서드 · 경로 | 설명 |
+| --- | --- |
+| `POST /api/quote-admin/login` | `{ id, pw }` → `{ ok:true, token, id, role }`. 틀린 자격 401 `invalid_credentials`, 사용 중지 403 `account_disabled`, 같은 IP 1시간 10회 실패 시 429 `too_many_attempts`. owner 가 없으면 첫 로그인이 owner 부트스트랩. |
+| `POST /api/quote-admin/logout` | Bearer 세션 삭제 (`{ ok:true }`) |
+| `GET /api/quote-admin/me` | `{ ok:true, id, role }` — 새로고침 뒤 로그인 복원 |
+| `POST /api/quote-admin/change-password` | `{ oldPw, newPw }` 본인 비밀번호 변경 (지금 세션만 남기고 다른 기기 세션은 끊음) |
+| `GET /api/quote-admin/users` | (대표) 계정 목록 `{ ok:true, users:[{ id, role, active, createdAt }] }` |
+| `POST /api/quote-admin/users` | (대표) `{ id, pw? }` 운영자 발급 → 201 `{ ok:true, id, role:'operator', tempPassword? }`. id 영문·숫자 3~20자(대소문자 무시), 중복 409 `id_exists` |
+| `POST /api/quote-admin/users/:id/reset-password` | (대표) 새 임시 비밀번호 `{ ok:true, id, tempPassword }`, 그 운영자 세션 모두 끊김 |
+| `PATCH /api/quote-admin/users/:id` | (대표) `{ active: true\|false }` 사용 중지/다시 사용 |
+| `DELETE /api/quote-admin/users/:id` | (대표) 운영자 계정 삭제 |
+
+- 인증은 `Authorization: Bearer <token>` 헤더. 토큰 원문은 로그인 응답에서만 내려가고 D1 에는 SHA-256 해시만 저장한다.
+- 클라이언트는 토큰을 sessionStorage(`iqp_admin_session`)에만 두고, 새로고침하면 `GET /api/quote-admin/me` 로 `state.admin = {id, role, token}` 을 복원한다.
+- **운영**: 테스트로 만든 계정·세션 정리 — `wrangler d1 execute laim-db --remote --command "DELETE FROM quote_admin_session; DELETE FROM quote_admin; DELETE FROM quote_admin_login_attempt"` (owner 가 0명이 되면 다음 첫 로그인이 다시 대표 부트스트랩이 된다).
