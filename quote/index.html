@@ -769,22 +769,22 @@ input[type=date]{text-align:left;min-width:0}
 /* =====================================================================
    PRO 확장 4 — 구조화된 세부 공정 카드 (STEP 1 → STEP 2 → …)
    ===================================================================== */
-.steps-summary{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:0 2px 10px;font-size:calc(13.5px * var(--type-scale, 1));color:var(--ink-3);line-height:1.5}
-.steps-summary b{font-weight:500;color:var(--bronze-ink)}
-.steps-list{display:grid;gap:8px;margin-bottom:16px}
-.step-card{background:var(--bg-soft);border-radius:18px;padding:14px 15px 13px}
-.step-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.step-no{font-family:var(--num);font-size:calc(12.5px * var(--type-scale, 1));font-weight:500;letter-spacing:.06em;color:var(--bronze-ink);background:var(--bronze-tint);border-radius:999px;padding:4px 10px;line-height:1.3;font-variant-numeric:tabular-nums lining-nums;white-space:nowrap}
-.step-name{flex:1;min-width:120px;font-size:calc(16.5px * var(--type-scale, 1));font-weight:500;letter-spacing:-.015em;line-height:1.4}
-.step-days{font-size:calc(13px * var(--type-scale, 1));font-weight:500;color:var(--ink-2);background:var(--card);border-radius:999px;padding:4px 10px;white-space:nowrap;line-height:1.3}
-.step-desc{margin-top:7px;font-size:calc(14.5px * var(--type-scale, 1));font-weight:400;color:var(--ink-2);line-height:1.62}
-.step-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;flex-wrap:wrap}
-.step-money{display:flex;align-items:baseline;gap:6px}
-.step-amt{font-family:var(--num);font-size:calc(16px * var(--type-scale, 1));font-weight:500;letter-spacing:-.01em;font-variant-numeric:tabular-nums lining-nums}
-.step-share{font-size:calc(12.5px * var(--type-scale, 1));font-weight:500;color:var(--bronze-ink);background:var(--bronze-tint);border-radius:999px;padding:3px 9px;white-space:nowrap;line-height:1.3}
-.photo-btn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;background:var(--card);color:var(--bronze-ink);font-size:calc(14px * var(--type-scale, 1));font-weight:500;letter-spacing:.005em;transition:transform .25s var(--ease),background .3s var(--ease)}
-.photo-btn svg{flex:0 0 auto}
+.steps-summary{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:0 0 8px;font-size:calc(13px * var(--type-scale, 1));color:var(--ink-3);line-height:1.45}
+.steps-summary b{font-weight:600;color:var(--bronze-ink)}
+.steps-list{display:flex;flex-direction:column;margin-bottom:14px;border-top:1px solid rgba(20,19,17,.08)}
+.step-card{padding:11px 0;border-bottom:1px solid rgba(20,19,17,.08);background:transparent;border-radius:0}
+.step-head{display:grid;grid-template-columns:22px minmax(0,1fr) auto auto;align-items:baseline;gap:8px}
+.step-no{font-family:var(--num);font-size:calc(12px * var(--type-scale, 1));font-weight:500;letter-spacing:0;color:var(--ink-3);background:none;padding:0;line-height:1.3;font-variant-numeric:tabular-nums lining-nums;white-space:nowrap}
+.step-name{min-width:0;font-size:calc(15px * var(--type-scale, 1));font-weight:500;letter-spacing:-.015em;line-height:1.35;color:var(--ink)}
+.step-days{font-size:calc(12.5px * var(--type-scale, 1));font-weight:400;color:var(--ink-3);background:none;padding:0;white-space:nowrap;line-height:1.3;font-variant-numeric:tabular-nums lining-nums}
+.step-amt{font-family:var(--num);font-size:calc(15px * var(--type-scale, 1));font-weight:600;letter-spacing:-.01em;color:var(--ink);white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums lining-nums}
+.step-sub{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;padding-left:30px}
+.step-desc{flex:1;min-width:0;margin:0;font-size:calc(12.5px * var(--type-scale, 1));font-weight:400;color:var(--ink-3);line-height:1.45}
+.step-share{font-size:calc(12px * var(--type-scale, 1));font-weight:500;color:var(--bronze-ink);background:none;padding:0;white-space:nowrap}
+.photo-btn{display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:0 9px;border-radius:999px;background:var(--bg-soft);color:var(--bronze-ink);font-size:calc(12px * var(--type-scale, 1));font-weight:500;letter-spacing:0;white-space:nowrap;flex:0 0 auto;transition:transform .2s var(--ease),background .2s var(--ease)}
+.photo-btn svg{flex:0 0 auto;width:13px;height:13px}
 .photo-btn:active{transform:scale(.95)}
+html[data-theme="xmasnight"] .steps-list,html[data-theme="xmasnight"] .step-card{border-color:rgba(255,255,255,.1)}
 
 /* =====================================================================
    PRO 확장 5 — 함께 더 고민해 볼 부분 (체크리스트)
@@ -905,6 +905,10 @@ body[data-season="none"] .season-fx,body:not([data-season]) .season-fx{display:n
 .se-act[disabled]{opacity:.45;pointer-events:none}
 .se-act:active{transform:scale(.96)}
 .se-del{font-size:calc(13px * var(--type-scale, 1));color:var(--err);min-height:44px;padding:0 8px;white-space:nowrap}
+.move-btns{display:inline-flex;align-items:center;gap:2px;flex:0 0 auto}
+.move-btn{width:28px;height:28px;border-radius:8px;border:1px solid rgba(20,19,17,.12);background:var(--card);color:var(--ink-2);font-size:12px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.move-btn:disabled{opacity:.3;cursor:default}
+.ecard-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}
 .se-empty{font-size:calc(13.5px * var(--type-scale, 1));color:var(--ink-3);line-height:1.55;padding:4px 2px 2px}
 .se-add-btn{width:100%;min-height:48px;border-radius:16px;background:var(--card-2);color:var(--ink-2);font-size:calc(14.5px * var(--type-scale, 1));font-weight:500;margin-top:8px;transition:transform .25s var(--ease)}
 .se-add-btn:active{transform:scale(.98)}
@@ -1185,8 +1189,8 @@ html[data-theme="mono"],.theme-preview[data-theme="mono"]{
 #consumerView[data-theme="gallery"] .phead{padding-left:2px;padding-right:2px}
 #consumerView[data-theme="gallery"] .pacc-body{padding-left:2px;padding-right:2px}
 #consumerView[data-theme="gallery"] .pitems li{background:transparent;border-radius:0;padding:6px 0;border-bottom:1px solid #F1F1EF}
-#consumerView[data-theme="gallery"] .step-card{background:#F6F6F4;border-radius:0}
-#consumerView[data-theme="gallery"] .photo-btn{background:#FFFFFF;color:var(--ink);border-radius:0}
+#consumerView[data-theme="gallery"] .step-card{background:transparent;border-radius:0;border-color:#ECECE9}
+#consumerView[data-theme="gallery"] .photo-btn{background:#F6F6F4;color:var(--ink);border-radius:0}
 #consumerView[data-theme="gallery"] .imgbtn{background:transparent;border-radius:0;color:var(--ink);border:1px solid var(--ink)}
 #consumerView[data-theme="gallery"] .tl-item{padding:22px 2px;border-bottom:1px solid #ECECE9}
 #consumerView[data-theme="gallery"] .tl-week{color:var(--ink-3)}
@@ -1201,7 +1205,7 @@ html[data-theme="gallery"] .sheet-back{background:rgba(0,0,0,.5)}
 @media (prefers-color-scheme: dark){
 html[data-theme="gallery"] .sheet{background:#0A0A0A}
 #consumerView[data-theme="gallery"] .grade-box,#consumerView[data-theme="gallery"] .mood,#consumerView[data-theme="gallery"] .pcard,#consumerView[data-theme="gallery"] .opt-card,#consumerView[data-theme="gallery"] .cons-card,#consumerView[data-theme="gallery"] .tl-item,#consumerView[data-theme="gallery"] .cta-summary{border-color:#222222}
-#consumerView[data-theme="gallery"] .step-card{background:#141414}
+#consumerView[data-theme="gallery"] .step-card{background:transparent;border-color:#222222}
 }
 
 /* ---------- 3) 시멘트(Concrete) — 중성 회색 · 각진 4px · 모노 숫자 ---------- */
@@ -1302,7 +1306,7 @@ html[data-theme="linen"] .sheet{border-radius:22px 22px 0 0}
 #consumerView[data-theme="mono"] .phead{padding:20px 14px}
 #consumerView[data-theme="mono"] .pacc-body{padding:0 14px 18px}
 #consumerView[data-theme="mono"] .pitems li{border-radius:0;background:transparent;border-top:1px solid var(--line-soft);padding:8px 0}
-#consumerView[data-theme="mono"] .step-card{border-radius:0;border:1px solid var(--line);background:transparent;padding:12px}
+#consumerView[data-theme="mono"] .step-card{border-radius:0;border:0;border-bottom:1px solid var(--line-soft);background:transparent;padding:10px 0}
 #consumerView[data-theme="mono"] .tl-item{border-radius:0;padding:18px 14px}
 #consumerView[data-theme="mono"] .tl-week strong{color:var(--bronze-ink)}
 #consumerView[data-theme="mono"] .imgbtn,#consumerView[data-theme="mono"] .photo-btn{border-radius:0;border:1px solid var(--line);background:transparent;color:var(--ink)}
@@ -4103,12 +4107,18 @@ function renderProcesses(q){
           var stAmt = stepAmtForGrade(st, p, gLvl, q);
           var imgList = stepImages(st);
           var img = imgList[0] || '';
+          var noStr = (j + 1 < 10 ? '0' : '') + (j + 1);
           return '<div class="step-card">'
-            + '<div class="step-head"><span class="step-no">STEP ' + (j + 1) + '</span><span class="step-name">' + esc(st.name) + '</span><span class="step-days">' + esc(fmtDays(st.days)) + '</span></div>'
-            + (st.desc ? '<p class="step-desc">' + esc(st.desc) + '</p>' : '')
-            + '<div class="step-foot"><span class="step-money"><span class="step-amt">' + fmt(stAmt) + '만원</span><span class="step-share">' + share + '%</span></span>'
-            + (img ? '<button type="button" class="photo-btn" data-step-photo="' + i + ':' + j + '"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="15" height="12" rx="2.5"/><circle cx="7.2" cy="8.2" r="1.3"/><path d="M3.5 14l4-3.6 3 2.6 2.4-2 3.6 3"/></svg>' + (imgList.length > 1 ? '실사 사진 ' + imgList.length + '장' : '실사 이미지 보기') + '</button>' : '')
+            + '<div class="step-head">'
+            + '<span class="step-no">' + noStr + '</span>'
+            + '<span class="step-name">' + esc(st.name) + '</span>'
+            + '<span class="step-days">' + esc(fmtDays(st.days)) + '</span>'
+            + '<span class="step-amt">' + fmt(stAmt) + '만원</span>'
             + '</div>'
+            + ((st.desc || img) ? '<div class="step-sub">'
+              + (st.desc ? '<p class="step-desc">' + esc(st.desc) + '</p>' : '<span class="step-desc"></span>')
+              + (img ? '<button type="button" class="photo-btn" data-step-photo="' + i + ':' + j + '"><svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="15" height="12" rx="2.5"/><circle cx="7.2" cy="8.2" r="1.3"/><path d="M3.5 14l4-3.6 3 2.6 2.4-2 3.6 3"/></svg>' + (imgList.length > 1 ? '사진 ' + imgList.length + '장' : '사진') + '</button>' : '')
+              + '</div>' : '')
             + '</div>';
         }).join('') + '</div>'
     ) : '';
@@ -7754,27 +7764,10 @@ function procGroupSummary(q, gid){
   return { n: n, inc: inc, amt: amt };
 }
 function procGroupsHTML(q){
-  var collapsed = state._collapsed || (state._collapsed = {});
-  return PROC_GROUPS.map(function(g){
-    var rows = [];
-    (q.processes || []).forEach(function(p, i){
-      if (procGroupOf(p) === g.id) rows.push(editCardHTML(p, i));
-    });
-    if (!rows.length) return '';
-    var sm = procGroupSummary(q, g.id);
-    var closed = !!collapsed[g.id];
-    var allOn = sm.inc === sm.n;
-    return '<section class="pgroup" data-pgroup="' + g.id + '">'
-      + '<div class="pgroup-head">'
-      + '<label class="switch"><input type="checkbox" data-group-tog="' + g.id + '"' + (allOn ? ' checked' : '') + (sm.inc > 0 && !allOn ? ' data-half="1"' : '') + ' aria-label="' + esc(g.name) + ' 모두 포함"><span class="switch-track"><span class="switch-knob"></span></span></label>'
-      + '<button type="button" class="pgroup-title" data-group-toggle="' + g.id + '" aria-expanded="' + (closed ? 'false' : 'true') + '">'
-      + '<span class="pgroup-name">' + esc(g.name) + '</span>'
-      + '<span class="pgroup-sub" data-group-sub="' + g.id + '">' + groupSubText(sm) + '</span>'
-      + '<span class="pgroup-caret" aria-hidden="true">▾</span>'
-      + '</button></div>'
-      + '<div class="pgroup-body" data-pgroup-body="' + g.id + '"' + (closed ? ' hidden' : '') + '>'
-      + rows.join('')
-      + '</div></section>';
+  var list = q.processes || [];
+  if (!list.length) return '<p class="se-empty" style="margin:8px 0">아직 공정이 없어요. 아래 버튼으로 추가해 주세요.</p>';
+  return list.map(function(p, i){
+    return editCardHTML(p, i, list.length);
   }).join('');
 }
 function groupSubText(sm){
@@ -8134,11 +8127,12 @@ function updateAllGradeNotes(){
   (state.draft.processes || []).forEach(function(p, i){ updateGradeNotes(i); });
 }
 
-function editCardHTML(p, i){
+function editCardHTML(p, i, totalCount){
   var items = Array.isArray(p.items) ? p.items.join('\n') : String(p.items || '');
   var steps = Array.isArray(p.steps) ? p.steps : [];
   var hasSteps = steps.length > 0;
   var pAmt = procAmount(p);
+  var pTotal = Number(totalCount) || ((state.draft && state.draft.processes) ? state.draft.processes.length : 0);
   var stepsHtml = steps.map(function(st, j){
     var imgList = stepImages(st);
     var img = imgList[0] || '';
@@ -8149,6 +8143,7 @@ function editCardHTML(p, i){
       + '<div class="se-top">'
       + '<span class="se-no">STEP ' + (j + 1) + '</span>'
       + '<span class="se-share" data-step-share="' + i + ':' + j + '">' + share + '%</span>'
+      + '<span class="move-btns"><button type="button" class="move-btn" data-step-move="' + i + ':' + j + ':-1"' + (j === 0 ? ' disabled' : '') + ' aria-label="위로">↑</button><button type="button" class="move-btn" data-step-move="' + i + ':' + j + ':1"' + (j >= steps.length - 1 ? ' disabled' : '') + ' aria-label="아래로">↓</button></span>'
       + '<button type="button" class="se-del" data-step-del="' + i + ':' + j + '">삭제</button>'
       + '</div>'
       + '<div class="se-name-row">'
@@ -8190,7 +8185,10 @@ function editCardHTML(p, i){
     + (hasSteps
         ? '<div class="amt-wrap"><span class="auto-tag">단계 합계</span><strong class="pnum" data-proc-amt="' + i + '" style="font-size:calc(22px * var(--type-scale, 1))">' + fmt(pAmt) + '</strong><span>만원</span></div>'
         : '<div class="amt-wrap"><input class="inp amt-inp" type="number" inputmode="numeric" min="0" step="1" data-amt="' + i + '" value="' + (Number(p.amount) || 0) + '" aria-label="금액 만원"><span>만원</span></div>')
-    + (p.custom ? '<button type="button" class="del-btn" data-del="' + i + '">삭제</button>' : '')
+    + '</div>'
+    + '<div class="ecard-tools">'
+    + '<span class="move-btns"><button type="button" class="move-btn" data-proc-move="' + i + ':-1"' + (i === 0 ? ' disabled' : '') + ' aria-label="공정 위로">↑</button><button type="button" class="move-btn" data-proc-move="' + i + ':1"' + (i >= pTotal - 1 ? ' disabled' : '') + ' aria-label="공정 아래로">↓</button></span>'
+    + '<button type="button" class="del-btn" data-del="' + i + '">삭제</button>'
     + '</div>'
     + '<p class="design-hint" style="margin-top:2px" data-proc-grade-note="' + i + '">' + esc(gradeAmtNoteText(p, state.draft || {})) + '</p>'
     + '<label class="fld slim"><span>한 줄 소개</span><input class="inp" data-sum="' + i + '" value="' + esc(p.summary || '') + '"></label>'
@@ -8826,11 +8824,40 @@ function onStep2Click(e){
   var del = e.target.closest('[data-del]');
   if (del) {
     var i = +del.dataset.del;
-    if (state.draft.processes[i] && state.draft.processes[i].custom) {
+    if (state.draft.processes[i]) {
       state.draft.processes.splice(i, 1);
       saveDraft();
       renderAdmin();
       showToast('공정을 쏙 빼 두었어요');
+    }
+    return;
+  }
+  var pMove = e.target.closest('[data-proc-move]');
+  if (pMove) {
+    var pmParts = String(pMove.dataset.procMove || '').split(':');
+    var pFrom = +pmParts[0], pDir = +pmParts[1];
+    var pTo = pFrom + pDir;
+    var pArr = state.draft.processes || [];
+    if (pArr[pFrom] && pArr[pTo]) {
+      var pTmp = pArr[pFrom]; pArr[pFrom] = pArr[pTo]; pArr[pTo] = pTmp;
+      saveDraft();
+      renderAdmin();
+      showToast('공정 순서를 바꿨어요');
+    }
+    return;
+  }
+  var sMove = e.target.closest('[data-step-move]');
+  if (sMove) {
+    var smParts = String(sMove.dataset.stepMove || '').split(':');
+    var sPi = +smParts[0], sFrom = +smParts[1], sDir = +smParts[2];
+    var sProc = state.draft.processes[sPi];
+    var sArr = sProc && Array.isArray(sProc.steps) ? sProc.steps : [];
+    var sTo = sFrom + sDir;
+    if (sArr[sFrom] && sArr[sTo]) {
+      var sTmp = sArr[sFrom]; sArr[sFrom] = sArr[sTo]; sArr[sTo] = sTmp;
+      saveDraft();
+      renderAdmin();
+      showToast('단계 순서를 바꿨어요');
     }
     return;
   }
