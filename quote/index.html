@@ -5294,9 +5294,11 @@ function renderOptions(q){
   }
   if (sumEl) {
     var tot = optionTotal(q, enabled);
+    var gAmt = gradeTotal(q, state.grade);
+    var gNm = gradeName(q, state.grade);
     if (!opts.length) sumEl.innerHTML = '';
-    else if (enabled.length) sumEl.innerHTML = '지금 켠 추가공사 <b>' + enabled.length + '건 · +' + fmt(tot) + '만원</b>이 총액에 더해졌어요.';
-    else sumEl.innerHTML = '켠 추가공사가 없어요. 필요할 때 하나씩 켜 보세요.';
+    else if (enabled.length) sumEl.innerHTML = esc(gNm) + ' ' + fmt(gAmt) + '만원 + 추가공사 <b>' + fmt(tot) + '만원</b> — 총 견적은 <b>' + fmt(gAmt + tot) + '만원</b>이 됐어요.';
+    else sumEl.innerHTML = esc(gNm) + ' <b>' + fmt(gAmt) + '만원</b>이에요. 필요할 때 추가공사를 하나씩 켜 보세요.';
   }
   activateStagger(list);
 }
@@ -9439,6 +9441,7 @@ function onConsumerClick(e){
       var q = displayQuote(state.published);
       renderGradeSwitch(q);
       updateHeroTotal(q, true);
+      renderOptions(q);
       renderProcesses(q);
       selectRoom(state.room, { silent: true });
       showToast(gradeName(q, g) + ' 기준으로 바꿨어요');
