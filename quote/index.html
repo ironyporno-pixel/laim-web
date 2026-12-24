@@ -536,7 +536,17 @@ input[type=date]{text-align:left;min-width:0}
 .design-card{padding:22px 20px 20px}
 .design-lead{font-size:calc(15px * var(--type-scale, 1));font-weight:400;color:var(--ink-2);line-height:1.66;margin-top:8px}
 .design-block{margin-top:12px;background:var(--bg-soft);border-radius:20px;padding:16px}
-.design-card .design-head + .design-block{margin-top:0}
+/* 디자인 카드 접이식 섹션 — 제목 한 줄(＋)만 보이고 누르면 그 자리에서 펼쳐진다 */
+.design-sec{margin-top:10px;background:var(--bg-soft);border-radius:20px;padding:0 16px}
+.design-card .design-head + .design-sec{margin-top:0}
+.design-sec-head{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:54px;padding:0 2px;text-align:left;cursor:pointer;font-family:var(--sans);font-size:calc(16px * var(--type-scale, 1));font-weight:600;letter-spacing:-.01em;line-height:1.35;color:var(--ink)}
+.design-sec-name{flex:1 1 auto;min-width:0}
+.design-sec-mark{flex:0 0 auto;font-size:calc(20px * var(--type-scale, 1));font-weight:400;line-height:1;color:var(--bronze-ink)}
+.design-sec-body{padding:0 0 16px}
+.design-sec-body[hidden]{display:none}
+.design-sec-body .design-preview{margin-top:0}
+.design-sub{margin-top:14px;padding-top:12px;border-top:1px solid rgba(128,112,92,.14)}
+.period-lead{margin-top:8px;padding-left:3px;font-size:calc(13.5px * var(--type-scale, 1));font-weight:400;color:var(--ink-3);line-height:1.5}
 .room-add{display:flex;gap:8px;margin-top:12px}
 .room-add-input{flex:1 1 auto;min-width:0;height:48px;padding:0 16px;border-radius:14px;background:var(--bg-soft);border:1px solid transparent;font-size:calc(15px * var(--type-scale, 1));font-weight:400;color:var(--ink);letter-spacing:-.005em}
 .room-add-input:focus{outline:none;border-color:var(--ink-3);background:var(--bg)}
@@ -6055,21 +6065,30 @@ function designChipGroupHTML(kind, current){
   return '<div class="design-chips" data-design-group="' + kind + '">' + Object.keys(opts).map(function(k){
     var O = opts[k];
     var active = current === k;
-    return '<button type="button" class="dchip' + (active ? ' is-active' : '') + '" data-design-kind="' + kind + '" data-design-val="' + k + '" aria-pressed="' + (active ? 'true' : 'false') + '"><span>' + esc(O.label) + '</span>' + (O.desc ? '<small>' + esc(O.desc) + '</small>' : '') + '</button>';
+    return '<button type="button" class="dchip' + (active ? ' is-active' : '') + '" data-design-kind="' + kind + '" data-design-val="' + k + '" aria-pressed="' + (active ? 'true' : 'false') + '"><span>' + esc(O.label) + '</span></button>';
   }).join('') + '</div>';
 }
 function designFxGroupHTML(motions){
   var m = normalizeMotions(motions);
   var basic = motionsIsBasic(m);
-  var btns = '<button type="button" class="dchip fx-chip fx-chip-basic' + (basic ? ' is-active' : '') + '" data-fx-val="basic" aria-pressed="' + (basic ? 'true' : 'false') + '"><span>기본(지금 모습)</span><small>체크 모두 해제 · 원래 모습</small></button>';
+  var btns = '<button type="button" class="dchip fx-chip fx-chip-basic' + (basic ? ' is-active' : '') + '" data-fx-val="basic" aria-pressed="' + (basic ? 'true' : 'false') + '"><span>기본(지금 모습)</span></button>';
   MOTION_FX_ORDER.forEach(function(k){
     var O = MOTION_FX_LABELS[k];
     var on = !!m[k];
-    btns += '<button type="button" class="dchip fx-chip' + (on ? ' is-active' : '') + '" data-fx-val="' + k + '" aria-pressed="' + (on ? 'true' : 'false') + '"><span>' + esc(O.label) + '</span><small>' + esc(O.desc) + '</small></button>';
+    btns += '<button type="button" class="dchip fx-chip' + (on ? ' is-active' : '') + '" data-fx-val="' + k + '" aria-pressed="' + (on ? 'true' : 'false') + '"><span>' + esc(O.label) + '</span></button>';
   });
-  return '<div class="design-block" data-fx-block><p class="fld-label">모션 연출 체크 (여러 개 켜기)</p>'
-    + '<p class="design-hint">체크한 연출만 고객 화면에 적용돼요. 하나도 체크하지 않거나 <b>기본(지금 모습)</b>을 누르면 원래 모습으로 돌아가요. 미리 보기나 발행으로 고객 화면에서 하나씩 확인해 보세요.</p>'
+  return '<div class="design-sub" data-fx-block><p class="fld-label">모션 연출 (여러 개 켜기)</p>'
     + '<div class="fx-chips" data-fx-group>' + btns + '</div></div>';
+}
+/* 디자인 카드 안 접이식 섹션 — state._openSec[key] 로 펼침 상태 유지(기본 모두 접힘) */
+function designSecHTML(key, title, bodyHtml){
+  var openSec = state._openSec || (state._openSec = {});
+  var opened = !!openSec[key];
+  return '<section class="design-sec" data-design-sec="' + key + '" data-sec-open="' + (opened ? '1' : '0') + '">'
+    + '<button type="button" class="design-sec-head" data-acc-toggle="' + key + '" aria-expanded="' + (opened ? 'true' : 'false') + '" aria-controls="design-sec-' + key + '">'
+    + '<span class="design-sec-name">' + esc(title) + '</span>'
+    + '<span class="design-sec-mark" aria-hidden="true">' + (opened ? '－' : '＋') + '</span></button>'
+    + '<div class="design-sec-body" id="design-sec-' + key + '" data-acc-panel="' + key + '"' + (opened ? '' : ' hidden') + '>' + bodyHtml + '</div></section>';
 }
 function syncFxChipUI(){
   var d = normalizeDesign(state.draft && state.draft.design);
@@ -6091,10 +6110,10 @@ function designEditorHTML(q){
   var rg = state._roomGradeTab || 'common';
   if (rg !== 'common' && !BUDGET_LIB[rg]) rg = 'common';
   var gradeTabs = '<div class="design-chips" data-room-grade-group="1" style="margin-bottom:10px">'
-    + '<button type="button" class="dchip' + (rg === 'common' ? ' is-active' : '') + '" data-room-grade-tab="common" aria-pressed="' + (rg === 'common' ? 'true' : 'false') + '"><span>공통</span><small>모든 등급 기본 사진</small></button>'
+    + '<button type="button" class="dchip' + (rg === 'common' ? ' is-active' : '') + '" data-room-grade-tab="common" aria-pressed="' + (rg === 'common' ? 'true' : 'false') + '"><span>공통</span></button>'
     + BUDGET_ORDER.map(function(k){
         var on = rg === k;
-        return '<button type="button" class="dchip' + (on ? ' is-active' : '') + '" data-room-grade-tab="' + k + '" aria-pressed="' + (on ? 'true' : 'false') + '"><span>' + esc(BUDGET_LIB[k].name) + '</span><small>그 등급에만 쓰는 사진</small></button>';
+        return '<button type="button" class="dchip' + (on ? ' is-active' : '') + '" data-room-grade-tab="' + k + '" aria-pressed="' + (on ? 'true' : 'false') + '"><span>' + esc(BUDGET_LIB[k].name) + '</span></button>';
       }).join('')
     + '</div>';
   var rows = rooms.map(function(R){
@@ -6122,7 +6141,7 @@ function designEditorHTML(q){
       + (rg === 'common'
         ? '<div class="rm-before-row" data-before-row="' + id + '">'
           + '<div class="rm-thumb' + (bsrc ? '' : ' is-empty') + '" data-before-thumb-wrap="' + id + '">' + (bsrc ? '<img data-before-thumb="' + id + '" src="' + esc(bsrc) + '" alt="' + esc(R.name) + ' 시공 전 사진 미리 보기">' : '<span>없음</span>') + '</div>'
-          + '<div class="rm-info"><b>Before 시공 전</b><span class="rm-state" data-before-state="' + id + '">' + (bcustom ? '직접 올린 사진' : (bdef ? '기본 Before 실사' : '사진 없음 · 올리면 비교 슬라이더가 생겨요')) + '</span></div>'
+          + '<div class="rm-info"><b>Before 시공 전</b><span class="rm-state" data-before-state="' + id + '">' + (bcustom ? '직접 올린 사진' : (bdef ? '기본 Before 실사' : '사진 없음')) + '</span></div>'
           + '<div class="rm-actions">'
           + '<input type="file" id="beforeFile_' + id + '" class="sr-only rm-file" data-before-file="' + id + '" accept="image/*">'
           + '<label for="beforeFile_' + id + '" class="rm-btn">' + (bsrc ? 'Before 사진 바꾸기' : 'Before 사진 올리기') + '</label>'
@@ -6131,30 +6150,27 @@ function designEditorHTML(q){
         : '')
       + '</div>';
   }).join('');
-  return '<div class="acard design-card" id="designCard">'
-    + '<div class="design-head"><h3 class="sec-title-sm">디자인 · Before/After 사진 설정</h3>'
-    + '<p class="design-lead">이 견적서에만 쓰는 글꼴, 글자 크기, 여백, 모션과 공간별 실사 사진을 여기서 바로 다듬어 보세요. 공간마다 <b>After 완성 사진</b>과 <b>Before 시공 전 사진</b>을 바꿀 수 있고, Before 사진이 있는 공간은 고객 화면에서 좌우로 밀어 비교하는 슬라이더로 보여요. 발행하거나 임시저장하면 고객 화면에 그대로 적용돼요.</p></div>'
-    + '<div class="design-block"><p class="fld-label">공간별 Before / After 사진</p>'
-    + '<p class="design-hint">등급 칸에서 사진을 올리면 그 등급 고객에게만 그 사진이 보여요. 비워 두면 공통 사진을 사용해요. 올린 사진은 가로 최대 1000px JPEG로 자동으로 가지런히 정리돼요.</p>'
+  var roomBody = '<p class="design-hint">등급 사진은 비우면 공통 사진을 써요.</p>'
     + gradeTabs
     + '<div class="rm-list">' + rows + '</div>'
     + '<div class="room-add"><input type="text" id="roomAddInput" class="room-add-input" placeholder="예) 화장실, 드레스룸, 베란다" maxlength="16" autocomplete="off">'
     + '<button type="button" class="rm-btn room-add-btn" id="roomAddBtn">＋ 공간 추가</button></div>'
-    + '<p class="design-hint">공간은 계속 추가하거나 뺄 수 있어요. 새로 넣은 공간은 After 사진을 올리면 고객 화면에 바로 나타나요.</p>'
-    + aiCardHTML(q)
-    + '</div>'
-    + '<div class="design-block"><p class="fld-label">글꼴</p>' + designChipGroupHTML('font', d.font) + '</div>'
-    + '<div class="design-block"><p class="fld-label">글자 크기</p>' + designChipGroupHTML('scale', d.scale) + '</div>'
-    + '<div class="design-block"><p class="fld-label">여백 · 간격</p>' + designChipGroupHTML('spacing', d.spacing) + '</div>'
-    + '<div class="design-block"><p class="fld-label">모션 스타일</p>' + designChipGroupHTML('motion', d.motion) + '</div>'
-    + designFxGroupHTML(d.motions)
-    + '<div class="design-preview" id="designPreview" data-motion="' + d.motion + '" data-fx-reveal="' + (d.motions.editorialReveal ? '1' : '0') + '" data-fx-count="' + (d.motions.countUp ? '1' : '0') + '" data-fx-numbers="' + (d.motions.editorialNumbers ? '1' : '0') + '" data-fx-headline="' + (d.motions.photoHeadline ? '1' : '0') + '">'
-    + '<span class="dp-kicker">고객 화면 미리 보기</span>'
+    + aiCardHTML(q);
+  var previewBody = '<div class="design-preview" id="designPreview" data-motion="' + d.motion + '" data-fx-reveal="' + (d.motions.editorialReveal ? '1' : '0') + '" data-fx-count="' + (d.motions.countUp ? '1' : '0') + '" data-fx-numbers="' + (d.motions.editorialNumbers ? '1' : '0') + '" data-fx-headline="' + (d.motions.photoHeadline ? '1' : '0') + '">'
     + '<div class="dp-sample" id="designPreviewSample">'
     + '<p class="dp-title">완성된 집 미리 보기</p>'
-    + '<p class="dp-desc">글꼴, 크기, 여백과 모션을 바꾸면 고객 화면에 이렇게 적용돼요.</p>'
+    + '<p class="dp-desc">글꼴·크기·여백·모션이 이렇게 적용돼요.</p>'
     + '<p class="dp-total"><b id="designPreviewTotal">6,320</b><span>만원</span></p>'
-    + '</div></div>'
+    + '</div></div>';
+  return '<div class="acard design-card" id="designCard">'
+    + '<div class="design-head"><h3 class="sec-title-sm">디자인 · Before/After 사진 설정</h3>'
+    + '<p class="design-lead">이 견적서에만 적용돼요.</p></div>'
+    + designSecHTML('design_room', '공간별 Before / After 사진', roomBody)
+    + designSecHTML('design_font', '글꼴', designChipGroupHTML('font', d.font))
+    + designSecHTML('design_scale', '글자 크기', designChipGroupHTML('scale', d.scale))
+    + designSecHTML('design_spacing', '여백 · 간격', designChipGroupHTML('spacing', d.spacing))
+    + designSecHTML('design_motion', '모션 스타일', designChipGroupHTML('motion', d.motion) + designFxGroupHTML(d.motions))
+    + designSecHTML('design_preview', '고객 화면 미리 보기', previewBody)
     + '</div>';
 }
 var previewCountRaf = 0;
@@ -6233,7 +6249,7 @@ function updateRoomRow(id){
     bwrap.innerHTML = bsrc ? '<img data-before-thumb="' + id + '" src="' + esc(bsrc) + '" alt="' + esc(RR.name) + ' 시공 전 사진 미리 보기">' : '<span>없음</span>';
   }
   var bst = $('[data-before-state="' + id + '"]', row);
-  if (bst) bst.textContent = bimgs[id] ? '직접 올린 사진' : (bdef ? '기본 Before 실사' : '사진 없음 · 올리면 비교 슬라이더가 생겨요');
+  if (bst) bst.textContent = bimgs[id] ? '직접 올린 사진' : (bdef ? '기본 Before 실사' : '사진 없음');
   var breset = $('[data-before-reset="' + id + '"]', row);
   if (breset) breset.disabled = !bimgs[id];
   var bfile = $('#beforeFile_' + id);
@@ -6846,12 +6862,12 @@ function aiCardInnerHTML(q){
   var openBatch = !!(state._aiBatchOpen || busy || (aiGen.errors && aiGen.errors.length));
   var h = '';
   h += '<div class="ai-embed-head"><h4 class="ai-embed-title">AI 공간 이미지 · 수공간 무드</h4>';
-  h += '<p class="ai-embed-lead">공간마다 <b>AI로 만들기</b>를 누르면 그 공간 사진 1장만 <b>수공간(秀工間) 무드</b>로 만들어 넣어요. 직접 찍은 <b>실사 사진</b>이 있으면 <b>After 사진 올리기</b>로 바꾸면 돼요. 이미지는 실제 시공과 100% 같지 않은 AI 연출 이미지예요.</p></div>';
+  h += '<p class="ai-embed-lead">AI로 만든 이미지는 실제 시공과 같지 않은 연출 이미지예요.</p></div>';
   h += '<details class="ai-batch" id="aiBatch"' + (openBatch ? ' open' : '') + '>';
   h += '<summary class="ai-batch-sum" data-ai-batch-sum="1"><span>AI로 한 번에 만들기 · 세부 공정 이미지</span><small id="aiBatchCount">' + (busy ? ((aiGen.done || 0) + ' / ' + aiGen.total + ' 만드는 중…') : (plan.tasks.length ? plan.tasks.length + '장 대상' : '대상 없음')) + '</small></summary>';
   h += '<div class="ai-batch-body">';
-  h += '<p class="ai-embed-sub">상담 메모와 평면도에서 읽은 공간·요소를 한 번에 만들거나, 상담에 <b>히든 도어</b> 같은 세부 공정이 나오면 그 <b>세부 공정 이미지</b>까지 만들어 드려요.</p>';
-  h += '<label class="opt-edit-def" style="margin:2px 0 6px"><input type="checkbox" data-ai-three="1"' + (state._aiThree ? ' checked' : '') + (busy ? ' disabled' : '') + '> <b>실속·추천·고급 3세트 만들기</b> — 공간마다 등급별 사진 3장(시간이 3배 걸려요)</label>';
+  h += '<p class="ai-embed-sub">상담 메모와 평면도에서 읽은 대상이에요.</p>';
+  h += '<label class="opt-edit-def" style="margin:2px 0 6px"><input type="checkbox" data-ai-three="1"' + (state._aiThree ? ' checked' : '') + (busy ? ' disabled' : '') + '> <b>실속·추천·고급 3세트 만들기</b> (3배 걸려요)</label>';
   h += '<div class="ai-src">'
     + '<span class="meta-pill' + (src.hasMemo ? ' good' : '') + '">상담 메모 ' + (src.hasMemo ? '연결됨' : '없음 · 견적 내용으로 대체') + '</span>'
     + '<span class="meta-pill' + (src.hasPlan ? ' good' : '') + '">평면도 ' + (src.hasPlan ? esc(src.planName || '올림') : '없음') + '</span>'
@@ -6894,7 +6910,7 @@ function aiCardInnerHTML(q){
       + '<option value="">세부 공정 단계 고르기…</option>'
       + stepOpts.map(function(o){ return '<option value="' + esc(o.v) + '"' + (o.v === curSel ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join('')
       + '</select><button type="button" class="ai-select-btn" id="aiMakeStepBtn"' + (busy ? ' disabled' : '') + '>이 단계 이미지 만들기</button></div>';
-    h += '<p class="ai-note">상담 메모에 나오지 않은 세부 공정 사진이 필요하면, 여기서 고른 단계에 맞춰 AI 이미지를 만들어 그 단계 사진으로 넣어 드려요.</p>';
+    h += '<p class="ai-note">고른 단계에 맞춰 AI 이미지를 만들어 그 단계 사진으로 넣어요.</p>';
   }
   h += '</div></details>';
   return h;
@@ -7325,27 +7341,27 @@ function step2HTML(){
   }
   return '<div class="step-panel" data-step="2">'
     + '<h2 class="a-title">견적 다듬기</h2>'
-    + '<p class="a-lead">현장 정보와 공정별 금액을 편하게 다듬어 보세요. 각 공정 안의 <b>세부 공정 단계</b>는 AI가 상담 내용에 맞춰 먼저 세팅해 두었어요. 단계의 이름·설명·소요 일수·금액을 고치거나 단계를 더하고 뺄 수 있고, 단계마다 <b>실사 사진</b>도 직접 올려 바꿀 수 있어요. 포함한 공정의 총액은 실시간으로 다시 계산돼요.</p>'
+    + '<p class="a-lead">여기서 견적 정보를 수정할 수 있습니다.</p>'
     + note
     + '<div class="acard info-card"><div class="field-grid">'
-    + fieldHTML('현장명', 'site', q.site, 'text')
-    + fieldHTML('동/호수', 'unit', q.unit, 'text')
-    + fieldHTML('평형', 'size', q.size, 'text')
-    + fieldHTML('타입', 'type', q.type, 'text')
+    + fieldHTML('현장명', 'site', q.site, 'text', '예) 잠실 주공5단지 105동 1203호')
+    + fieldHTML('동/호수', 'unit', q.unit, 'text', '예) 105동 1203호')
+    + fieldHTML('평형', 'size', q.size, 'text', '예) 32평')
+    + fieldHTML('타입', 'type', q.type, 'text', '예) 아파트')
     + '<div class="span2">'
     + '<p class="fld-label" style="margin-bottom:8px">공사 기간</p>'
     + '<div class="design-chips" data-period-group="1">'
-    + '<button type="button" class="dchip' + (pm === 'fixed' ? ' is-active' : '') + '" data-period-mode="fixed" aria-pressed="' + (pm === 'fixed' ? 'true' : 'false') + '"><span>날짜로 정하기</span><small>시작일·종료일 입력</small></button>'
-    + '<button type="button" class="dchip' + (pm === 'tbd' ? ' is-active' : '') + '" data-period-mode="tbd" aria-pressed="' + (pm === 'tbd' ? 'true' : 'false') + '"><span>상의 후 결정</span><small>예상 주수만 입력</small></button>'
-    + '</div></div>'
+    + '<button type="button" class="dchip' + (pm === 'fixed' ? ' is-active' : '') + '" data-period-mode="fixed" aria-pressed="' + (pm === 'fixed' ? 'true' : 'false') + '"><span>날짜로 정하기</span></button>'
+    + '<button type="button" class="dchip' + (pm === 'tbd' ? ' is-active' : '') + '" data-period-mode="tbd" aria-pressed="' + (pm === 'tbd' ? 'true' : 'false') + '"><span>소요 기간으로 정하기</span></button>'
+    + '</div>'
+    + '<p class="period-lead" id="periodLead">' + (pm === 'tbd' ? '예상 주수만 적어요' : '시작일·종료일로 정해요') + '</p></div>'
     + '<div class="period-fixed-fields" id="periodFixedFields"' + (pm === 'fixed' ? '' : ' hidden') + '>'
     + fieldHTML('공사 시작일', 'start', q.start, 'date')
     + fieldHTML('공사 종료일', 'end', q.end, 'date')
     + '</div>'
     + '<label class="fld span2" id="periodTbdField"' + (pm === 'tbd' ? '' : ' hidden') + '><span>예상 소요 기간 (주)</span><input class="inp" type="text" inputmode="numeric" pattern="[0-9]*" data-bind="weeks" value="' + esc(weeksVal) + '" placeholder="예) 4"></label>'
     + '<label class="fld span2"><span>한 줄 컨셉</span><input class="inp" data-bind="concept" value="' + esc(q.concept) + '" placeholder="예) 웜 미니멀 우드"></label>'
-    + '</div><p class="period-preview" id="periodPreview">' + esc(periodText(q)) + '</p>'
-    + '<p class="sec-hint" style="margin-top:8px">날짜가 아직 안 정해졌으면 \'상의 후 결정\'을 고르고 예상 주수만 적어 두세요.</p></div>'
+    + '</div></div>'
     + pageEditorHTML(q)
     + designEditorHTML(q)
     + budgetEditorHTML(q)
@@ -7563,10 +7579,9 @@ function timelineEditorHTML(q){
   if (!state._schedMonth) state._schedMonth = schedBaseYm(q);
   var warn = schedWarnText(q);
   return '<div id="schedEditor" class="sched-editor">'
-    + '<p class="design-hint">고객 화면 ‘공사는 이렇게 진행돼요’를 주차 대신 실제 날짜(몇 월 며칠 ~ 며칠)로 보여 줄 수 있어요. 주차로 두면 지금처럼 1주차·2주차 안내로 보여요.</p>'
     + '<div class="design-chips" id="schedModeChips">'
-    + '<button type="button" class="dchip' + (!datesOn ? ' is-active' : '') + '" data-sched-mode="weeks" aria-pressed="' + (!datesOn ? 'true' : 'false') + '"><span>주차로 보여주기</span><small>지금처럼 1주차·2주차</small></button>'
-    + '<button type="button" class="dchip' + (datesOn ? ' is-active' : '') + '" data-sched-mode="dates" aria-pressed="' + (datesOn ? 'true' : 'false') + '"><span>달력 날짜로 보여주기</span><small>몇 월 며칠 ~ 며칠</small></button>'
+    + '<button type="button" class="dchip' + (!datesOn ? ' is-active' : '') + '" data-sched-mode="weeks" aria-pressed="' + (!datesOn ? 'true' : 'false') + '"><span>주차로 보여주기</span></button>'
+    + '<button type="button" class="dchip' + (datesOn ? ' is-active' : '') + '" data-sched-mode="dates" aria-pressed="' + (datesOn ? 'true' : 'false') + '"><span>달력 날짜로 보여주기</span></button>'
     + '</div>'
     + '<div id="schedDatesPanel"' + (datesOn ? '' : ' hidden') + '>'
     + '<div class="sched-tools"><p class="sched-tools-lead">공정 줄을 누르고 달력에서 시작일 → 종료일 순서로 눌러 주세요.</p><button type="button" class="sched-auto" data-sched-auto="1">기간 자동 배분</button></div>'
@@ -7605,7 +7620,7 @@ function pageEditorHTML(q){
         + '<div class="sec-edit-panel" data-sec-panel="' + key + '"' + (opened ? '' : ' hidden') + ' style="margin-top:6px">' + editorHtml + '</div>'
       : '';
     var body = txt('제목', key + '.title', s.title)
-      + txt('설명 (비우면 설명 줄이 빠져요, 줄바꿈은 공백으로 보여요)', key + '.desc', s.desc, true)
+      + txt('설명', key + '.desc', s.desc, true)
       + toggleHtml;
     var row = secRow('data-page-show', key, s.show, name, '섹션 보여주기');
     /* 섹션이 꺼져 있으면 접어 둔다 */
@@ -7615,14 +7630,14 @@ function pageEditorHTML(q){
   var heroOpen = bodyExpanded('hero');
   return '<div class="acard design-card" id="pageCard">'
     + '<div class="design-head"><h3 class="sec-title-sm">화면 문구 · 섹션 보이기 편집</h3>'
-    + '<p class="design-lead">섹션을 체크하면 고객 화면에 보이고, 아래에서 문구를 바꿀 수 있어요.</p></div>'
+    + '<p class="design-lead">체크하면 고객 화면에 보여요.</p></div>'
     + '<div class="page-edit-sec page-edit-first" data-sec-open="' + (heroOpen ? '1' : '0') + '">'
     + secRow('data-page-edit', 'hero', heroOpen, '맨 위 (대표 문구)', '문구 고치기')
     + '<div class="page-sec-body" data-page-body="hero"' + (heroOpen ? '' : ' hidden') + '>'
     + txt('총액 라벨', 'hero.label', h.label)
-    + txt('총액 라벨 옆 작은 배지 (비우면 빠져요)', 'hero.note', h.note)
-    + '<label class="opt-edit-def" style="margin-top:6px"><input type="checkbox" data-page-vat="1"' + (pg.vat === 'incl' ? ' checked' : '') + '> <b>부가세 포함</b> 견적으로 표시 (체크하면 총액에 부가세 10%를 더해요)</label>'
-    + txt('아래로 내려 안내 문구 (비우면 빠져요)', 'hero.cue', h.cue)
+    + txt('총액 라벨 배지', 'hero.note', h.note)
+    + '<label class="opt-edit-def" style="margin-top:6px"><input type="checkbox" data-page-vat="1"' + (pg.vat === 'incl' ? ' checked' : '') + '> <b>부가세 포함</b> 견적으로 표시</label>'
+    + txt('아래로 내려 안내 문구', 'hero.cue', h.cue)
     + txt('등급 비교 제목', 'hero.gradeLabel', h.gradeLabel)
     + txt('등급 비교 안내', 'hero.gradeHint', h.gradeHint)
     + '</div></div>'
@@ -7634,10 +7649,10 @@ function pageEditorHTML(q){
     + (function(){
         var row = secRow('data-page-show', 'cta', c.show, '상담 신청 칸', '섹션 보여주기');
         if (!c.show) openSec['body_cta'] = false;
-        var body = txt('맨 위 큰 문구 (줄바꿈은 Enter)', 'cta.lead', c.lead, true)
-          + txt('상담 버튼 글자 (비우면 기본 문구)', 'cta.btn', c.btn)
-          + txt('문자 문의 글자 (비우면 기본 문구)', 'cta.alt', c.alt)
-          + txt('맨 아래 작은 안내 (줄바꿈은 Enter, 비우면 빠져요)', 'cta.note', c.note, true);
+        var body = txt('맨 위 큰 문구', 'cta.lead', c.lead, true)
+          + txt('상담 버튼 글자', 'cta.btn', c.btn)
+          + txt('문자 문의 글자', 'cta.alt', c.alt)
+          + txt('맨 아래 작은 안내', 'cta.note', c.note, true);
         return pageSec('cta', 'cta', row, body);
       })()
     + '<div class="page-edit-sec page-edit-foot">'
@@ -7653,20 +7668,19 @@ function budgetEditorHTML(q){
     return '<div class="grade-row" data-grade-row="' + k + '">'
       + '<div class="grade-row-top"><span class="grade-row-name">' + esc(B.name) + ' <span class="grade-row-sub">' + esc(B.desc) + '</span></span>'
       + '<div class="grade-rate-wrap"><input class="inp grade-rate-inp" type="number" inputmode="numeric" min="40" max="250" step="1" data-grade-rate="' + k + '" value="' + b[k].rate + '" aria-label="' + esc(B.name) + ' 기준 비율"><span>% <small>(추천안 100)</small></span></div></div>'
-      + '<label class="fld slim"><span>자재·구성 차이 (한 줄에 하나)</span><textarea class="ta small grade-mat-inp" data-grade-mat="' + k + '">' + esc((b[k].materials || []).join('\n')) + '</textarea></label>'
+      + '<label class="fld slim"><span>자재·구성 차이</span><textarea class="ta small grade-mat-inp" data-grade-mat="' + k + '" placeholder="한 줄에 하나씩">' + esc((b[k].materials || []).join('\n')) + '</textarea></label>'
       + '</div>';
   }).join('');
   var singleChips = '<div class="design-chips" id="singleGradeChips" data-single-grade-group="1"' + (mode === 'single' ? '' : ' hidden') + '>'
     + BUDGET_ORDER.map(function(k){
         var on = k === sg;
-        return '<button type="button" class="dchip' + (on ? ' is-active' : '') + '" data-single-grade="' + k + '" aria-pressed="' + (on ? 'true' : 'false') + '"><span>' + esc(BUDGET_LIB[k].name) + '</span><small>' + esc(BUDGET_LIB[k].desc) + '</small></button>';
+        return '<button type="button" class="dchip' + (on ? ' is-active' : '') + '" data-single-grade="' + k + '" aria-pressed="' + (on ? 'true' : 'false') + '"><span>' + esc(BUDGET_LIB[k].name) + '</span></button>';
       }).join('')
     + '</div>';
   return '<div class="acard design-card" id="budgetCard">'
     + '<div class="design-head"><h3 class="sec-title-sm">예산 맞춤 3단계 (실속안 · 추천안 · 고급안)</h3>'
-    + '<p class="design-lead">고객이 한 번의 탭으로 등급별 총액과 자재 차이를 비교할 수 있어요. 기준 비율(%)은 추천안 총액(100%)에 대한 비율이에요. 예: 86% → 실속안, 116% → 고급안. 끄면 아래에서 고른 등급 하나로만 견적서를 보여 드려요.</p></div>'
-    + '<label class="opt-edit-def" style="margin:0 0 10px"><input type="checkbox" data-budget-compare="1"' + (mode === 'compare' ? ' checked' : '') + '> <b>예산 맞춤형</b> · 고객이 실속안·추천안·고급안 중 고르기</label>'
-    + '<p class="design-hint" id="budgetSingleHint"' + (mode === 'single' ? '' : ' hidden') + '>예산 맞춤형 끔 — 아래에서 고른 등급 하나로만 견적서를 보여 드려요.</p>'
+    + '<p class="design-lead">비율은 추천안 100 기준이에요.</p></div>'
+    + '<label class="opt-edit-def" style="margin:0 0 10px"><input type="checkbox" data-budget-compare="1"' + (mode === 'compare' ? ' checked' : '') + '> <b>예산 맞춤형</b> · 고객이 3등급 중 고르기</label>'
     + singleChips
     + '<div class="grade-edit" id="budgetGradeRows" style="margin-top:12px">' + rows + '</div></div>';
 }
@@ -7686,7 +7700,7 @@ function optionsEditorHTML(q){
       + '</div></div>';
   }).join('');
   return '<div id="optionsCard">'
-    + (rows || '<p class="design-hint">추가공사 항목이 없어요. 아래 버튼으로 추가해 보세요.</p>')
+    + (rows || '<p class="design-hint">추가공사 항목이 없어요.</p>')
     + '<button type="button" class="add-btn" id="addOptionBtn" data-opt-add="1">＋ 추가공사 항목 추가</button>'
     + '</div>';
 }
@@ -7702,12 +7716,12 @@ function considerationsEditorHTML(q){
       + '</div>';
   }).join('');
   return '<div id="consCard">'
-    + (rows || '<p class="design-hint">아직 고민 포인트가 없어요. 아래 버튼으로 추가해 보세요.</p>')
+    + (rows || '<p class="design-hint">아직 고민 포인트가 없어요.</p>')
     + '<button type="button" class="add-btn" id="addConsBtn" data-cons-add="1">＋ 고민 항목 추가</button>'
     + '</div>';
 }
-function fieldHTML(label, key, val, type){
-  return '<label class="fld"><span>' + label + '</span><input class="inp" type="' + type + '" data-bind="' + key + '" value="' + esc(val != null ? val : '') + '"></label>';
+function fieldHTML(label, key, val, type, ph){
+  return '<label class="fld"><span>' + label + '</span><input class="inp" type="' + type + '" data-bind="' + key + '" value="' + esc(val != null ? val : '') + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '></label>';
 }
 
 function gradeAmtNoteText(p, q){
@@ -7774,7 +7788,7 @@ function editCardHTML(p, i){
   }).join('');
   var stepsBlock = '<div class="ecard-steps" data-steps-box="' + i + '">'
     + '<div class="ecard-steps-head"><span class="ecard-steps-title">세부 공정 단계 · ' + steps.length + '단계</span><span class="ecard-steps-total" data-steps-total="' + i + '">합계 ' + fmt(pAmt) + '만원</span></div>'
-    + (steps.length ? stepsHtml : '<p class="se-empty">세부 단계가 없어요. AI 기본 단계로 채우거나 아래 [＋ 세부 단계 추가]로 직접 만들어 보세요.</p>')
+    + (steps.length ? stepsHtml : '<p class="se-empty">세부 단계가 없어요.</p>')
     + '<button type="button" class="se-add-btn" data-step-add="' + i + '">＋ 세부 단계 추가</button>'
     + (hasSteps ? '' : '<button type="button" class="se-add-btn" data-step-gen="' + i + '">AI 기본 세부 단계로 채우기</button>')
     + '</div>';
@@ -7808,8 +7822,8 @@ function updateAdminTotals(){
 }
 
 function updatePeriodPreview(){
-  var el = $('#periodPreview');
-  if (el) el.textContent = periodText(state.draft);
+  var el = $('#periodLead');
+  if (el) el.textContent = periodModeOf(state.draft) === 'tbd' ? '예상 주수만 적어요' : '시작일·종료일로 정해요';
 }
 function syncPeriodModeUI(){
   var q = state.draft;
@@ -8220,7 +8234,7 @@ function onStep2Click(e){
     }
     if (!saveDraft()) { showToast('저장 공간이 부족해 공사 기간 방식을 바꾸지 못했어요'); return; }
     syncPeriodModeUI();
-    showToast(pmMode === 'tbd' ? '공사 기간을 상의 후 결정으로 바꿨어요 · 예상 주수를 적어 주세요' : '공사 기간을 날짜로 정하는 방식으로 바꿨어요');
+    showToast(pmMode === 'tbd' ? '공사 기간을 소요 기간으로 정했어요 · 예상 주수를 적어 주세요' : '공사 기간을 날짜로 정하는 방식으로 바꿨어요');
     return;
   }
   var sgb = e.target.closest('[data-single-grade]');
@@ -9360,6 +9374,20 @@ function bindStaticEvents(){
       if (tp) { selectTheme(tp.dataset.themePick); return; }
       var sp = e.target.closest && e.target.closest('[data-page-season]');
       if (sp) { selectSeasonTheme(sp.dataset.pageSeason); return; }
+      var acb = e.target.closest && e.target.closest('[data-acc-toggle]');
+      if (acb) {
+        var ak = acb.dataset.accToggle;
+        var openSecA = state._openSec || (state._openSec = {});
+        openSecA[ak] = !openSecA[ak];
+        var accSec = acb.closest('[data-design-sec]');
+        var accPnl = accSec ? accSec.querySelector('[data-acc-panel]') : null;
+        if (accPnl) accPnl.hidden = !openSecA[ak];
+        if (accSec) accSec.setAttribute('data-sec-open', openSecA[ak] ? '1' : '0');
+        acb.setAttribute('aria-expanded', openSecA[ak] ? 'true' : 'false');
+        var accMk = acb.querySelector('.design-sec-mark');
+        if (accMk) accMk.textContent = openSecA[ak] ? '－' : '＋';
+        return;
+      }
       var stb = e.target.closest && e.target.closest('[data-sec-toggle]');
       if (stb) {
         var sk = stb.dataset.secToggle;
