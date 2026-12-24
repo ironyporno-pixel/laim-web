@@ -130,7 +130,8 @@ h1,h2,h3,h4,p,dl,dd{margin:0}
 .total-line{margin-top:6px;display:flex;align-items:baseline;gap:6px}
 .total-num{font-family:var(--num);font-size:calc(clamp(58px,17.5vw,84px) * var(--type-scale, 1));line-height:1;font-weight:500;letter-spacing:-.035em;font-variant-numeric:tabular-nums lining-nums;font-feature-settings:"lnum" 1,"tnum" 1}
 .total-unit{font-family:var(--sans);font-size:calc(24px * var(--type-scale, 1));font-weight:400;letter-spacing:.01em;color:var(--ink-2)}
-.total-sub{margin-top:12px;font-size:calc(15.5px * var(--type-scale, 1));font-weight:400;letter-spacing:.005em;color:var(--ink-3)}
+.total-sub{display:none !important}
+#gradeHint{display:none !important}
 .hero-cue{display:none !important}
 .hero-cue svg{flex:0 0 auto;animation:cueBob 2.6s var(--ease) 3}
 @keyframes cueBob{0%,100%{transform:translateY(0)}50%{transform:translateY(4px)}}
@@ -681,7 +682,7 @@ input[type=date]{text-align:left;min-width:0}
 /* =====================================================================
    PRO 확장 1 — 예산 맞춤 비교 스위치 (실속안 / 추천안 / 고급안)
    ===================================================================== */
-.total-breakdown{margin-top:10px;font-size:calc(14.5px * var(--type-scale, 1));font-weight:400;color:var(--ink-2);line-height:1.58;letter-spacing:.005em}
+.total-breakdown{display:none !important}
 .total-breakdown b{font-weight:500;color:var(--bronze-ink)}
 .grade-box{margin-top:18px;background:var(--bg-soft);border-radius:22px;padding:16px 14px 14px}
 .grade-label{font-size:calc(14px * var(--type-scale, 1));font-weight:500;color:var(--ink-2);letter-spacing:.01em;padding:0 4px;line-height:1.45}
@@ -1680,7 +1681,7 @@ html[data-share-pending] #consumerView{display:none !important}
       <p class="total-sub" id="heroTotalSub">추천안 · 9개 공정 · 5주 공사</p>
       <p class="total-breakdown" id="heroBreakdown"></p>
       <div class="grade-box" id="gradeBox">
-        <p class="grade-label" id="gradeLabel">예산 맞춤 비교 <span id="gradeHint">탭해서 등급별 총액과 자재 차이를 비교해 보세요</span></p>
+        <p class="grade-label" id="gradeLabel">예산 맞춤 비교</p>
         <div class="grade-switch" id="gradeSwitch" role="group" aria-label="예산 맞춤 등급 비교"></div>
         <ul class="grade-mats" id="gradeMats"></ul>
       </div>
@@ -2607,7 +2608,7 @@ function gradeRoomImageRaw(q, id, level){
 /* ---------- 화면 문구 · 섹션 편집 (관리자에서 전부 바꿈) ---------- */
 var PAGE_DEFAULT = {
   hero: { label:'총 견적 금액', note:'부가세 별도', cue:'',
-          showGrade:true, gradeLabel:'예산 맞춤 비교', gradeHint:'탭해서 등급별 총액과 자재 차이를 비교해 보세요' },
+          showGrade:true, gradeLabel:'예산 맞춤 비교', gradeHint:'' },
   gallery: { show:true, title:'완성된 집 미리 보기', desc:'' },
   options: { show:true, title:'실전 추가공사 골라 담기', desc:'현장에서 자주 묻는 추가공사 항목이에요. 스위치를 켜고 끄면 총 예상 금액이 바로 바뀌어요.' },
   processes: { show:true, title:'공정별 견적 살펴보기', desc:'궁금한 공정을 누르면 단계별 세부 시공 카드가 펼쳐져요. 단계마다 소요 일수·핵심 체크포인트·금액 비중을 볼 수 있고, [실사 이미지 보기]를 누르면 실제 사진도 크게 확인할 수 있어요.' },
@@ -2694,7 +2695,7 @@ function applyConsumerPage(q){
   var cueWrap = $('#heroCue'); if (cueWrap) cueWrap.hidden = true;
   var gb = $('#gradeBox'); if (gb) gb.hidden = budgetModeOf(q) !== 'compare';
   var gl = $('#gradeLabel');
-  if (gl) gl.innerHTML = esc(h.gradeLabel) + (h.gradeHint ? '<span>' + esc(h.gradeHint) + '</span>' : '');
+  if (gl) gl.innerHTML = esc(h.gradeLabel);
   var opts = normalizeOptions(q && q.options).filter(function(o){ return o.visible !== false; });
   var inc = ((q && q.processes) || []).filter(function(p){ return p.included; });
   var plan = [];
@@ -5318,7 +5319,7 @@ function updateHeroTotal(q, quick){
   var B = BUDGET_LIB[state.grade] || BUDGET_LIB.recommended;
   var incCount = q.processes.filter(function(p){ return p.included; }).length;
   var sub = $('#heroTotalSub');
-  if (sub) sub.textContent = B.name + ' · ' + incCount + '개 공정 · ' + calcWeeks(q) + '주 공사' + (enabled.length ? ' · 추가공사 ' + enabled.length + '건' : '');
+  if (sub) sub.textContent = '';
   var bd = $('#heroBreakdown');
   if (bd) {
     var bt = optAmt
