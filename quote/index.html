@@ -6,7 +6,22 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F4F1EA" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#171512" media="(prefers-color-scheme: dark)">
-<title>인테리어 견적 스튜디오 PRO</title>
+<title>견적서</title>
+<meta name="description" content="견적서 확인하기">
+<meta property="og:title" content="견적서">
+<meta property="og:description" content="견적서 확인하기">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="수공간">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:url" content="https://laim.co.kr/quote/">
+<meta property="og:image" content="https://laim.co.kr/img/sugonggan-og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="수공간 秀工間">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="견적서">
+<meta name="twitter:description" content="견적서 확인하기">
+<meta name="twitter:image" content="https://laim.co.kr/img/sugonggan-og.jpg">
 <script>try{if(new URL(window.location.href).searchParams.get('id'))document.documentElement.setAttribute('data-share-pending','1');}catch(e){}</script>
 <style>
 /* =====================================================================
@@ -8968,11 +8983,16 @@ function fallbackCopyText(text, okMsg, failMsg){
   } catch (e) {}
   showToast(done ? okMsg : (failMsg || '링크를 복사하지 못했어요. 링크 칸을 길게 눌러 직접 복사해 주세요'));
 }
+/* 공유 문구: '현장명 견적서' + '견적서 확인하기' 만 — 금액·평형·기간은 넣지 않는다 */
 function shareOrCopyLink(url){
   if (!url) { showToast('아직 고객 링크가 없어요 · 견적서를 발행해 주세요'); return; }
+  var rec = readPublishedRecord();
+  var q = (rec && rec.quote) || state.published || state.draft || null;
+  var site = (q && typeof q.site === 'string') ? q.site.trim() : '';
+  var title = site ? (site + ' 견적서') : '견적서';
   if (navigator.share) {
     try {
-      var p = navigator.share({ title: '수공간 인테리어 견적서', text: '수공간에서 보내 드리는 견적서예요. 아래 링크에서 확인하실 수 있어요.', url: url });
+      var p = navigator.share({ title: title, text: '견적서 확인하기', url: url });
       if (p && p.catch) p.catch(function(){});
       return;
     } catch (e) {}
@@ -9031,7 +9051,7 @@ function enterShareView(id){
       renderConsumer();
       updateBanner();
       window.scrollTo(0, 0);
-      try { document.title = (q.site ? q.site + ' ' : '') + '견적서 · 수공간'; } catch (e) {}
+      try { document.title = q.site ? q.site + ' 견적서' : '견적서'; } catch (e) {}
     })
     .catch(function(err){
       var msg = (err && err.message === 'network')

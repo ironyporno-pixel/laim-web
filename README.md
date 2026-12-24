@@ -168,7 +168,7 @@ wrangler d1 execute laim-db --remote --command "SELECT COUNT(*) FROM users"
 | --- | --- |
 | `POST /api/quote/publish` | `{ quote, theme?, contact? }` → 새 링크 `{ ok:true, id, url, editKey, updated:false, rev:1 }` (201). 같은 견적을 다시 발행할 때는 `{ quote, theme?, contact?, id, editKey }` 를 보내면 **같은 링크 주소를 최신 내용으로 덮어쓴다**(200, `updated:true`, `rev` 증가). `editKey` 는 발행 응답에서 한 번만 알려 주며 서버에는 SHA-256 해시만 저장한다 — 관리자 기기의 보관함(`iqp_quotes_index` 항목의 `shareId`·`shareKey`, 공개 견적 `iqp_published`)에만 보관된다. 키가 없으면 새 링크가 만들어진다. |
 | `GET /api/quote/share?id=<id>` | 고객 화면용 읽기 전용 견적서 `{ ok:true, id, quote, theme, contact, rev, createdAt, updatedAt }`. 없으면 404 `{ ok:false, code:'not_found', error }`. **id 목록·검색·공개 삭제 API 는 없다.** |
-| `GET /q/:id` | (`functions/q/[id].ts`) 공유 견적서의 OG 미리보기 HTML — `og:title`(현장명 중심)·`og:description`(총액·등급·기간·부가세 요약)·`og:image`(절대 URL)·`og:url` 등 + meta refresh/JS 로 `/quote/?id=<id>` 이동. 없는 id 는 404 안내 HTML. 크롤러와 브라우저 모두 같은 HTML 을 받는다. |
+| `GET /q/:id` | (`functions/q/[id].ts`) 공유 견적서의 OG 미리보기 HTML — `og:title`(`현장명 견적서`, 현장명이 없으면 `견적서`)·`og:description`(`견적서 확인하기`)·`og:image`(항상 고정 `https://laim.co.kr/img/sugonggan-og.jpg`, 1200×630 수공간 로고 배너)·`og:url` 등 + meta refresh/JS 로 `/quote/?id=<id>` 이동. 미리보기에는 금액·평형·기간·부가세·시공 사진을 싣지 않는다. `/quote/` 정적 HTML 의 기본 OG 메타도 같은 값. 없는 id 는 404 안내 HTML. 크롤러와 브라우저 모두 같은 HTML 을 받는다. |
 
 - **제한**: 본문 약 600KB(초과 시 413 + 한국어 안내 — AI 공간 이미지를 많이 넣으면 넘을 수 있음), `<script>`·`javascript:` 문구 거부, 같은 IP 에서 한 시간에 새 링크 40개까지(429).
 - **운영**: 링크 갱신은 같은 주소를 유지하므로 이미 고객에게 보낸 링크도 최신 견적서를 보여 준다. 테스트로 만든 행은 `wrangler d1 execute laim-db --remote --command "DELETE FROM quote_share WHERE id='...'"` 로 지운다.
