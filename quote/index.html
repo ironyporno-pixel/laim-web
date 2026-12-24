@@ -7,6 +7,7 @@
 <meta name="theme-color" content="#F4F1EA" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#171512" media="(prefers-color-scheme: dark)">
 <title>인테리어 견적 스튜디오 PRO</title>
+<script>try{if(new URL(window.location.href).searchParams.get('id'))document.documentElement.setAttribute('data-share-pending','1');}catch(e){}</script>
 <style>
 /* =====================================================================
    LOOK — "해 질 무렵 3000K 조명 아래의 미니어처 아파트 모형"
@@ -1419,6 +1420,30 @@ body.motion-calm .season-fx{opacity:.2}
 .design-preview[data-fx-numbers="1"] .dp-sample .dp-total b{font-size:calc(40px * var(--type-scale,1));font-weight:700;letter-spacing:-.04em}
 .design-preview[data-fx-numbers="1"] .dp-sample .dp-total span{font-size:calc(12px * var(--type-scale,1));letter-spacing:.04em}
 
+/* ---------- 고객 공유 링크: 발행 배너 · 로딩 · 오류 · 예시 안내 ---------- */
+html[data-share-pending] #consumerView{display:none !important}
+.publish-banner.share-banner{padding:14px 16px 16px}
+.share-banner .pb-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.share-banner .pb-head strong{font-size:calc(16.5px * var(--type-scale, 1))}
+.publish-banner.share-banner #bannerClose{position:static;width:40px;height:40px;margin:-6px -8px -6px 0;flex:0 0 auto}
+.share-banner .pb-desc{margin:4px 0 12px;font-size:calc(13.5px * var(--type-scale, 1));font-weight:400;line-height:1.6;opacity:.88}
+.share-banner .pb-link-row{display:flex;flex-wrap:wrap;gap:8px}
+.share-banner .pb-link{flex:1 1 100%;min-width:0;min-height:46px;border:0;border-radius:12px;background:rgba(255,255,255,.14);color:inherit;padding:10px 12px;font-size:calc(13.5px * var(--type-scale, 1));font-family:inherit;outline:none}
+.share-banner .pb-btn{position:static;width:auto;height:auto;min-height:48px;flex:1 1 120px;padding:0 14px;border-radius:999px;background:var(--bg);color:var(--ink);font-size:calc(14.5px * var(--type-scale, 1));font-weight:600;letter-spacing:-.01em;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.share-banner .pb-btn.primary{font-weight:700;box-shadow:inset 0 0 0 2px var(--bronze)}
+.share-banner .pb-btn:active{transform:scale(.97)}
+.demo-notice{margin:calc(12px + env(safe-area-inset-top)) 0 0;background:var(--bronze-tint);color:var(--bronze-ink);border-radius:16px;padding:11px 14px;font-size:calc(13.5px * var(--type-scale, 1));font-weight:400;line-height:1.55}
+.demo-notice strong{font-weight:600}
+#consumerView .demo-notice:not([hidden]) + .hero{padding-top:30px}
+.share-state{max-width:520px;margin:0 auto;padding:calc(96px + env(safe-area-inset-top)) 24px calc(48px + env(safe-area-inset-bottom));text-align:center}
+.share-state-brand{font-size:calc(14px * var(--type-scale, 1));letter-spacing:.2em;color:var(--bronze-ink);font-weight:500}
+.share-state-title{margin-top:14px;font-size:calc(28px * var(--type-scale, 1));font-weight:600;letter-spacing:-.02em}
+.share-state-desc{margin-top:12px;font-size:calc(16px * var(--type-scale, 1));font-weight:400;color:var(--ink-2);line-height:1.7}
+.share-state .cta-btn{margin-top:26px;display:inline-flex}
+.qcard-share{margin-top:8px;display:flex;gap:8px}
+.publish-err{margin-top:12px;font-size:calc(14px * var(--type-scale, 1));font-weight:500;line-height:1.55;color:#B3261E;background:rgba(179,38,30,.08);border-radius:14px;padding:11px 14px}
+.period-fixed-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;grid-column:1 / -1}
+
 </style>
 </head>
 <body data-mode="consumer">
@@ -1433,10 +1458,16 @@ body.motion-calm .season-fx{opacity:.2}
     <span>미리 보기 중 · 아직 발행 전이에요</span>
     <button type="button" id="previewBackBtn">편집으로</button>
   </div>
-  <div id="publishBanner" class="publish-banner" hidden role="status">
-    <strong>견적서를 발행했어요</strong> — 우측 상단 ⋯ 메뉴 → 공유에서 보기 전용 링크를 켜면 고객님께 바로 보내 드릴 수 있어요.
-    <button type="button" id="bannerClose" aria-label="안내 닫기">✕</button>
+  <div id="publishBanner" class="publish-banner share-banner" hidden role="status">
+    <div class="pb-head"><strong>고객에게 보낼 링크가 준비됐어요</strong><button type="button" id="bannerClose" aria-label="안내 닫기">✕</button></div>
+    <p class="pb-desc">이 링크를 고객님께 보내면 견적서를 바로 보실 수 있어요. 같은 견적서를 다시 발행하면 링크 주소는 그대로, 내용만 최신으로 바뀌어요.</p>
+    <div class="pb-link-row">
+      <input class="pb-link" id="publishLinkInput" type="text" readonly aria-label="고객 견적서 링크">
+      <button type="button" class="pb-btn" id="copyLinkBtn">링크 복사</button>
+      <button type="button" class="pb-btn primary" id="shareLinkBtn">공유</button>
+    </div>
   </div>
+  <div id="demoNotice" class="demo-notice" hidden role="note"><strong>예시 견적</strong> · 아직 발행한 견적서가 없어서 샘플 견적서를 보여 드리고 있어요.</div>
 
   <header class="hero">
     <p class="hero-concept reveal" id="heroConcept">웜 미니멀 우드</p>
@@ -1541,6 +1572,25 @@ body.motion-calm .season-fx{opacity:.2}
     <p class="foot-brand" id="footBrand">수공간</p>
   </footer>
 </main>
+
+<!-- ============================================================
+     공유 링크 로딩 · 오류 (고유 링크 ?id=로 들어왔을 때만)
+     ============================================================ -->
+<section id="shareLoadingView" hidden>
+  <div class="share-state" role="status" aria-live="polite">
+    <p class="share-state-brand">수공간</p>
+    <h1 class="share-state-title">견적서를 불러오고 있어요</h1>
+    <p class="share-state-desc">잠시만 기다려 주세요.</p>
+  </div>
+</section>
+<section id="shareErrorView" hidden>
+  <div class="share-state" role="alert">
+    <p class="share-state-brand">수공간</p>
+    <h1 class="share-state-title">견적서를 찾을 수 없어요</h1>
+    <p class="share-state-desc" id="shareErrDesc">링크 주소가 바뀌었거나 만료되었을 수 있어요. 받으신 링크를 다시 확인해 주세요.</p>
+    <a class="cta-btn" id="shareErrCall" href="tel:01094978540">전화로 문의하기</a>
+  </div>
+</section>
 
 <!-- ============================================================
      관리자 로그인 (아이디 · 비밀번호 게이트)
@@ -2666,6 +2716,8 @@ function defaultQuote(){
     concept: '웜 미니멀 우드',
     start: '2026-01-05',
     end: '2026-02-09',
+    periodMode: 'fixed',
+    weeks: 5,
     design: defaultDesign(),
     page: defaultPage(),
     roomImages: defaultRoomImages(),
@@ -2924,6 +2976,8 @@ function parseConsultation(raw){
       concept: concept,
       start: start,
       end: end,
+      periodMode: (start && end) ? 'fixed' : 'tbd',
+      weeks: 4,
       processes: processes,
       considerations: cons
     },
@@ -2970,8 +3024,14 @@ var THEMES = [
 function themeIndex(id){ for (var i = 0; i < THEMES.length; i++) { if (THEMES[i].id === id) return i; } return -1; }
 function themeById(id){ var i = themeIndex(id); return THEMES[i < 0 ? themeIndex(THEME_DEFAULT) : i]; }
 function normalizeTheme(id){ return themeIndex(id) >= 0 ? id : THEME_DEFAULT; }
-function readTheme(){ return normalizeTheme(store.get(THEME_KEY)); }
-function writeTheme(id){ return store.set(THEME_KEY, normalizeTheme(id)); }
+function readTheme(){
+  if (state && state.shareMode) return normalizeTheme(state.shareInfo && state.shareInfo.theme);
+  return normalizeTheme(store.get(THEME_KEY));
+}
+function writeTheme(id){
+  if (state && state.shareMode) return false;
+  return store.set(THEME_KEY, normalizeTheme(id));
+}
 function applyThemeToSurfaces(){
   var id = readTheme();
   var cv = $('#consumerView');
@@ -3000,6 +3060,19 @@ function themeTilesHTML(){
       + '</button>';
   }).join('');
 }
+function seasonCardHTML(q){
+  var pg = normalizePage(q && q.page);
+  return '<div class="acard sec-card" id="seasonCard">'
+    + '<h3 class="sec-title-sm">시즌 테마</h3>'
+    + '<p class="sec-lead">고객 견적서에 깔릴 계절 분위기를 고르세요. 누르면 바로 저장되고, 아래 발행하기를 누르면 이 테마까지 함께 고객 링크에 담겨요. 지금은 <b id="seasonCurrentName">' + esc(seasonInfo(pg.season).name) + '</b> 테마예요.</p>'
+    + '<div class="season-picks" data-season-group="1">'
+    + SEASONS.map(function(s){
+        return '<button type="button" class="season-pick' + (pg.season === s.id ? ' on' : '') + '" data-page-season="' + s.id + '" aria-pressed="' + (pg.season === s.id ? 'true' : 'false') + '">' + esc(s.name) + '</button>';
+      }).join('')
+    + '</div>'
+    + '<p class="design-lead" style="margin-top:8px">눈·꽃잎·반딧불·단풍은 천천히 아주 옅게 움직여요. 끄려면 ‘없음’을 고르세요.</p>'
+    + '</div>';
+}
 function themeCardHTML(){
   var cur = readTheme();
   return '<div class="acard sec-card" id="themeCard">'
@@ -3025,7 +3098,7 @@ function themeJosa(name){ var c = String(name || '').charCodeAt(String(name || '
 function selectTheme(id){
   var t = themeById(id);
   var ok = writeTheme(t.id);
-  if (!ok) { showToast('보기 전용 링크에서는 템플릿을 저장할 수 없어요'); return; }
+  if (!ok) { showToast('이 화면에서는 디자인 템플릿을 저장할 수 없어요'); return; }
   applyThemeToSurfaces();
   updateThemeCardUI();
   if (state.mode === 'consumer') applyConsumerSeason(displayQuote(state.preview ? state.draft : state.published));
@@ -3045,6 +3118,9 @@ function normalizeQuote(q){
   out.concept = String(out.concept || '').trim();
   out.start = String(out.start || '');
   out.end = String(out.end || '');
+  out.periodMode = (out.periodMode === 'fixed' || out.periodMode === 'tbd') ? out.periodMode : ((out.start && out.end) ? 'fixed' : 'tbd');
+  var wkOut = Math.round(Number(out.weeks));
+  out.weeks = (isFinite(wkOut) && wkOut >= 1) ? Math.min(99, wkOut) : 4;
   out.design = normalizeDesign(out.design);
   out.page = normalizePage(out.page);
   out.rooms = normalizeRooms(out.rooms);
@@ -3174,7 +3250,11 @@ function readQuoteIndex(){
             status: it.status === 'published' ? 'published' : 'draft',
             isPublic: !!it.isPublic,
             savedAt: it.savedAt || '',
-            publishedAt: it.publishedAt || ''
+            publishedAt: it.publishedAt || '',
+            shareId: String(it.shareId || ''),
+            shareKey: String(it.shareKey || ''),
+            shareUrl: String(it.shareUrl || ''),
+            sharedAt: it.sharedAt || ''
           };
         });
       }
@@ -3202,9 +3282,9 @@ function readPublishedRecord(){
   try {
     var obj = JSON.parse(raw);
     if (obj && obj.quote && isValidQuote(obj.quote)) {
-      return { quoteId: obj.quoteId || null, publishedAt: obj.publishedAt || null, quote: normalizeQuote(obj.quote) };
+      return { quoteId: obj.quoteId || null, publishedAt: obj.publishedAt || null, quote: normalizeQuote(obj.quote), shareId: obj.shareId || '', shareKey: obj.shareKey || '', shareUrl: obj.shareUrl || '' };
     }
-    if (isValidQuote(obj)) return { quoteId: null, publishedAt: null, quote: normalizeQuote(obj) };
+    if (isValidQuote(obj)) return { quoteId: null, publishedAt: null, quote: normalizeQuote(obj), shareId: '', shareKey: '', shareUrl: '' };
   } catch (e) {}
   return null;
 }
@@ -3259,7 +3339,11 @@ function saveQuoteToLibrary(qIn, opts){
     status: publish ? 'published' : (prev && prev.status === 'published' ? 'published' : 'draft'),
     isPublic: publish ? true : !!(prev && prev.isPublic),
     savedAt: now,
-    publishedAt: publish ? now : ((prev && prev.publishedAt) || null)
+    publishedAt: publish ? now : ((prev && prev.publishedAt) || null),
+    shareId: prev ? (prev.shareId || '') : '',
+    shareKey: prev ? (prev.shareKey || '') : '',
+    shareUrl: prev ? (prev.shareUrl || '') : '',
+    sharedAt: prev ? (prev.sharedAt || '') : ''
   };
   if (idx >= 0) items[idx] = entry; else items.unshift(entry);
   if (publish) items.forEach(function(it){ if (it.id !== id) it.isPublic = false; });
@@ -3267,7 +3351,12 @@ function saveQuoteToLibrary(qIn, opts){
   var okI = writeQuoteIndex(items);
   var okPub = true;
   if (publish || entry.isPublic) {
+    var prevShareRec = readPublishedRecord();
+    var keepShare = (prevShareRec && prevShareRec.quoteId === id && prevShareRec.shareId)
+      ? { shareId: prevShareRec.shareId, shareKey: prevShareRec.shareKey || '', shareUrl: prevShareRec.shareUrl || '' }
+      : (entry.shareId ? { shareId: entry.shareId, shareKey: entry.shareKey || '', shareUrl: entry.shareUrl || '' } : null);
     var payload = { published: true, publishedAt: entry.publishedAt || now, quoteId: id, quote: q };
+    if (keepShare) { payload.shareId = keepShare.shareId; payload.shareKey = keepShare.shareKey; payload.shareUrl = keepShare.shareUrl; }
     okPub = store.set(PUBLISHED_KEY, JSON.stringify(payload));
     if (okPub) store.set('iqp_published_at', payload.publishedAt);
   }
@@ -3290,13 +3379,14 @@ function setPublicQuote(id){
   var pubAt = e.publishedAt || now;
   var newItems = items.map(function(it){
     if (it.id === id) {
-      return { id: it.id, site: clean.site, unit: clean.unit, size: clean.size, type: clean.type, total: quoteTotal(clean), vat: vatIncluded(clean) ? 'incl' : 'excl', status: 'published', isPublic: true, savedAt: it.savedAt || now, publishedAt: pubAt };
+      return { id: it.id, site: clean.site, unit: clean.unit, size: clean.size, type: clean.type, total: quoteTotal(clean), vat: vatIncluded(clean) ? 'incl' : 'excl', status: 'published', isPublic: true, savedAt: it.savedAt || now, publishedAt: pubAt, shareId: it.shareId || '', shareKey: it.shareKey || '', shareUrl: it.shareUrl || '', sharedAt: it.sharedAt || '' };
     }
     if (it.isPublic) { var c = clone(it); c.isPublic = false; return c; }
     return it;
   });
   writeQuoteIndex(newItems);
   var payload = { published: true, publishedAt: pubAt, quoteId: id, quote: clean };
+  if (e.shareId) { payload.shareId = e.shareId; payload.shareKey = e.shareKey || ''; payload.shareUrl = e.shareUrl || ''; }
   store.set(PUBLISHED_KEY, JSON.stringify(payload));
   store.set('iqp_published_at', pubAt);
   return { items: newItems, quote: clean, quoteId: id, publishedAt: pubAt };
@@ -3341,13 +3431,21 @@ function fmtStamp(iso){
   return d.getFullYear() + '.' + pad2(d.getMonth() + 1) + '.' + pad2(d.getDate());
 }
 function calcWeeks(q){
-  if (q.start && q.end) {
+  var mode = q && q.periodMode;
+  if (mode !== 'tbd' && q.start && q.end) {
     var d = diffDays(q.start, q.end);
     if (d > 0) return Math.max(1, Math.round(d / 7));
   }
-  return q.weeks || 4;
+  var wk = Math.round(Number(q && q.weeks));
+  return (isFinite(wk) && wk >= 1) ? Math.min(99, wk) : 4;
+}
+function periodModeOf(q){
+  if (q && (q.periodMode === 'fixed' || q.periodMode === 'tbd')) return q.periodMode;
+  return (q && q.start && q.end) ? 'fixed' : 'tbd';
 }
 function periodText(q){
+  var mode = periodModeOf(q);
+  if (mode === 'tbd') return '공사 기간 상의 후 결정 · 예상 약 ' + calcWeeks(q) + '주';
   var s = fmtDate(q.start), e = fmtDate(q.end), w = calcWeeks(q);
   if (s && e) return s + ' — ' + e + ' (총 ' + w + '주)';
   return '총 ' + w + '주 공사';
@@ -3357,6 +3455,9 @@ function specLine(q){ return [q.size, q.type].filter(Boolean).join(' · '); }
 
 var state = {
   mode: 'consumer',
+  shareMode: false,
+  isDemo: false,
+  shareInfo: null,
   step: 0,
   published: defaultQuote(),
   publishedId: SEED_IDS.jamsil,
@@ -3378,9 +3479,11 @@ function bootState(){
   if (rec) {
     state.published = rec.quote;
     state.publishedId = rec.quoteId || SEED_IDS.jamsil;
+    state.isDemo = false;
   } else {
     state.published = seedJamsilQuote();
     state.publishedId = SEED_IDS.jamsil;
+    state.isDemo = true;
   }
   var dr = readDraft();
   state.draft = dr ? displayQuote(dr) : displayQuote(clone(state.published));
@@ -4350,6 +4453,7 @@ function step0HTML(){
       + '<div class="qcard-row"><p class="qcard-total"><strong>' + fmt(it.vat === 'incl' ? Math.round((Number(it.total) || 0) * 1.1) : it.total) + '</strong><span>만원</span><small>' + (it.vat === 'incl' ? '부가세 포함' : '부가세 별도') + '</small></p><p class="qcard-date">' + esc(dateLabel) + '</p></div>'
       + '<div class="qcard-actions">'
       + '<button type="button" class="qbtn main" data-qact="edit" data-qid="' + esc(it.id) + '">불러와서 고치기</button>'
+      + (it.shareId ? '<button type="button" class="qbtn" data-qact="copy-link" data-qid="' + esc(it.id) + '">고객 링크 복사</button>' : '')
       + (it.isPublic ? '<button type="button" class="qbtn" disabled>고객 화면에 공개 중</button>' : '<button type="button" class="qbtn" data-qact="public" data-qid="' + esc(it.id) + '">고객 화면에 공개하기</button>')
       + '<button type="button" class="qbtn danger" data-qact="del" data-qid="' + esc(it.id) + '">삭제</button>'
       + '</div>'
@@ -4376,7 +4480,7 @@ function step0HTML(){
     + '<button type="button" class="primary-btn" id="authSaveBtn">아이디·비밀번호 바꾸기</button>'
     + '<button type="button" class="ghost-btn" id="authResetBtn">초기 데모 계정(admin / 1234)으로 되돌리기</button>'
     + '</div>'
-    + '<p class="sec-hint">초기 데모 계정은 admin / 1234예요. 보기 전용 링크처럼 저장이 막힌 화면에서는 계정을 바꿀 수 없어요.</p>'
+    + '<p class="sec-hint">초기 데모 계정은 admin / 1234예요. 브라우저 저장이 막힌 화면(사생활 보호 모드 등)에서는 계정을 바꿀 수 없어요.</p>'
     + '</div>'
     + '<div class="acard sec-card">'
     + '<h3 class="sec-title-sm">상담 연락처</h3>'
@@ -4388,7 +4492,7 @@ function step0HTML(){
     + '<button type="button" class="primary-btn" id="contactSaveBtn">상담 번호 저장</button>'
     + '</div>'
     + '</div>'
-    + '<p class="foot-note">보기 전용 링크는 화면을 그대로 보여 주는 방식이라, 실제 서비스 수준의 보안(서버 인증·권한)은 서버 인증이 따로 필요해요.</p>'
+    + '<p class="foot-note">발행한 견적서는 서버에 저장되고, 추측할 수 없는 주소의 읽기 전용 링크로 고객에게 전해져요. 링크를 아는 사람은 누구나 볼 수 있으니 필요한 분에게만 보내 주세요.</p>'
     + '</div>';
 }
 
@@ -4400,6 +4504,7 @@ function saveContactPhone(){
   refreshCtaContact();
 }
 function contactPhoneDigits(){
+  if (state && state.shareMode && state.shareInfo && state.shareInfo.contact) return String(state.shareInfo.contact).replace(/[^0-9+]/g, '');
   return String(store.get(CONTACT_KEY) || CONTACT_DEFAULT).replace(/[^0-9+]/g, '');
 }
 function refreshCtaContact(){
@@ -4439,7 +4544,7 @@ function saveAuthFromForm(){
   if (pw.length < 4) { err.textContent = '비밀번호는 4자 이상으로 정해 주세요.'; err.hidden = false; return; }
   if (pw !== pw2) { err.textContent = '비밀번호가 서로 달라요. 다시 확인해 주세요.'; err.hidden = false; return; }
   var ok = writeAuth(id, pw);
-  if (!ok) { err.textContent = '이 화면(보기 전용 링크)에서는 계정을 저장할 수 없어요. 피클 앱에서 열어 변경해 주세요.'; err.hidden = false; return; }
+  if (!ok) { err.textContent = '이 화면에서는 계정을 저장할 수 없어요. 브라우저 저장이 허용된 화면에서 다시 시도해 주세요.'; err.hidden = false; return; }
   renderAdmin();
   window.scrollTo(0, 0);
   showToast('관리자 계정을 바꿨어요 · 새 아이디 ' + id);
@@ -4502,6 +4607,7 @@ function onListClick(e){
     if (a === 'del') { var c = act.closest('.qcard'); if (c) c.classList.add('confirming'); return; }
     if (a === 'edit') { actEditQuote(id); return; }
     if (a === 'public') { actSetPublic(id); return; }
+    if (a === 'copy-link') { copyTextToClipboard(shareUrlForEntry(id), '고객 링크를 복사했어요 · 문자나 카톡에 붙여 보내세요'); return; }
     return;
   }
   if (e.target.closest('#newQuoteBtn')) { startNewQuote(); return; }
@@ -4510,7 +4616,7 @@ function onListClick(e){
   if (e.target.closest('#authResetBtn')) {
     var ok = writeAuth(ADMIN_DEFAULT.id, ADMIN_DEFAULT.pw);
     if (ok) { renderAdmin(); showToast('초기 데모 계정(admin / 1234)으로 되돌려 두었어요'); }
-    else showToast('보기 전용 링크에서는 계정을 바꿀 수 없어요');
+    else showToast('이 화면에서는 계정을 바꿀 수 없어요');
     return;
   }
 }
@@ -5057,7 +5163,8 @@ function removeQuoteRoom(id){
 }
 function designSummary(q){
   var d = normalizeDesign(q && q.design);
-  return [DESIGN_OPTIONS.font[d.font].label, DESIGN_OPTIONS.scale[d.scale].label, DESIGN_OPTIONS.spacing[d.spacing].label, DESIGN_OPTIONS.motion[d.motion].label].join(' · ');
+  var seasonName = seasonInfo(normalizePage(q && q.page).season).name;
+  return [DESIGN_OPTIONS.font[d.font].label, DESIGN_OPTIONS.scale[d.scale].label, DESIGN_OPTIONS.spacing[d.spacing].label, DESIGN_OPTIONS.motion[d.motion].label, '시즌 · ' + seasonName].join(' · ');
 }
 function handleRoomImageFile(id, file, kind){
   var RR = roomById(state.draft, id);
@@ -5924,6 +6031,9 @@ function clearAllAiImages(){
 
 function step2HTML(){
   var q = state.draft;
+  var pm = periodModeOf(q);
+  var wkNow = Math.round(Number(q.weeks));
+  var weeksVal = (isFinite(wkNow) && wkNow >= 1) ? Math.min(99, wkNow) : 4;
   var note = '';
   if (state.analysis) {
     note = '<div class="analysis-chip">상담 정리 완료 · ' + state.analysis.count + '개 공정 · ' + fmt(state.analysis.total) + '만원'
@@ -5940,10 +6050,20 @@ function step2HTML(){
     + fieldHTML('동/호수', 'unit', q.unit, 'text')
     + fieldHTML('평형', 'size', q.size, 'text')
     + fieldHTML('타입', 'type', q.type, 'text')
+    + '<div class="span2">'
+    + '<p class="fld-label" style="margin-bottom:8px">공사 기간</p>'
+    + '<div class="design-chips" data-period-group="1">'
+    + '<button type="button" class="dchip' + (pm === 'fixed' ? ' is-active' : '') + '" data-period-mode="fixed" aria-pressed="' + (pm === 'fixed' ? 'true' : 'false') + '"><span>날짜로 정하기</span><small>시작일·종료일 입력</small></button>'
+    + '<button type="button" class="dchip' + (pm === 'tbd' ? ' is-active' : '') + '" data-period-mode="tbd" aria-pressed="' + (pm === 'tbd' ? 'true' : 'false') + '"><span>상의 후 결정</span><small>예상 주수만 입력</small></button>'
+    + '</div></div>'
+    + '<div class="period-fixed-fields" id="periodFixedFields"' + (pm === 'fixed' ? '' : ' hidden') + '>'
     + fieldHTML('공사 시작일', 'start', q.start, 'date')
     + fieldHTML('공사 종료일', 'end', q.end, 'date')
+    + '</div>'
+    + '<label class="fld span2" id="periodTbdField"' + (pm === 'tbd' ? '' : ' hidden') + '><span>예상 소요 기간 (주)</span><input class="inp" type="text" inputmode="numeric" pattern="[0-9]*" data-bind="weeks" value="' + esc(weeksVal) + '" placeholder="예) 4"></label>'
     + '<label class="fld span2"><span>한 줄 컨셉</span><input class="inp" data-bind="concept" value="' + esc(q.concept) + '" placeholder="예) 웜 미니멀 우드"></label>'
-    + '</div><p class="period-preview" id="periodPreview">' + esc(periodText(q)) + '</p></div>'
+    + '</div><p class="period-preview" id="periodPreview">' + esc(periodText(q)) + '</p>'
+    + '<p class="sec-hint" style="margin-top:8px">날짜가 아직 안 정해졌으면 \'상의 후 결정\'을 고르고 예상 주수만 적어 두세요.</p></div>'
     + pageEditorHTML(q)
     + designEditorHTML(q)
     + budgetEditorHTML(q)
@@ -6033,15 +6153,6 @@ function pageEditorHTML(q){
   return '<div class="acard design-card" id="pageCard">'
     + '<div class="design-head"><h3 class="sec-title-sm">화면 문구 · 섹션 보이기 편집</h3>'
     + '<p class="design-lead">고객 견적서에 보이는 문구를 여기서 전부 바꿀 수 있어요. 체크를 끄거나 내용을 비우면 그 섹션·줄은 고객 화면에서 통째로 빠지고, 빈 자리가 남지 않아요.</p></div>'
-    + '<div class="page-edit-sec" style="margin-top:12px;padding-top:12px;border-top:1px solid #E7E2D8">'
-    + '<p class="fld-label" style="margin-top:0">시즌 테마 — 고객 견적서 분위기</p>'
-    + '<div class="season-picks" data-season-group="1">'
-    + SEASONS.map(function(s){
-        return '<button type="button" class="season-pick' + (pg.season === s.id ? ' on' : '') + '" data-page-season="' + s.id + '" aria-pressed="' + (pg.season === s.id ? 'true' : 'false') + '">' + esc(s.name) + '</button>';
-      }).join('')
-    + '</div>'
-    + '<p class="design-lead" style="margin-top:8px">고르면 고객 화면에 그 계절 효과가 은은하게 깔려요. 눈·꽃잎·반딧불·단풍은 천천히 아주 옅게 움직여요.</p>'
-    + '</div>'
     + '<p class="fld-label" style="margin-top:14px">맨 위 (대표 문구)</p>'
     + txt('총액 라벨', 'hero.label', h.label)
     + txt('총액 라벨 옆 작은 배지 (비우면 빠져요)', 'hero.note', h.note)
@@ -6205,6 +6316,31 @@ function updatePeriodPreview(){
   var el = $('#periodPreview');
   if (el) el.textContent = periodText(state.draft);
 }
+function syncPeriodModeUI(){
+  var q = state.draft;
+  var mode = periodModeOf(q);
+  $$('[data-period-mode]').forEach(function(b){
+    var on = b.dataset.periodMode === mode;
+    b.classList.toggle('is-active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  var ff = $('#periodFixedFields'); if (ff) ff.hidden = mode !== 'fixed';
+  var tf = $('#periodTbdField'); if (tf) tf.hidden = mode !== 'tbd';
+  updatePeriodPreview();
+}
+function selectSeasonTheme(sid){
+  var info = seasonInfo(sid);
+  setPageField(state.draft, 'season', info.id);
+  if (!saveDraft()) { showToast('저장 공간이 부족해 시즌 테마를 바꾸지 못했어요'); return; }
+  $$('[data-page-season]').forEach(function(b){
+    var on = b.dataset.pageSeason === info.id;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  var nm = $('#seasonCurrentName'); if (nm) nm.textContent = info.name;
+  var ds = $('#step3DesignSummary'); if (ds) ds.textContent = '디자인 설정 · ' + designSummary(state.draft);
+  showToast(info.id === 'none' ? '시즌 테마를 껐어요' : info.name + ' 테마를 적용했어요 · 발행하면 고객 화면에 반영돼요');
+}
 
 function bindStep2(){
   var pvb = $('#previewDraftBtn');
@@ -6267,6 +6403,15 @@ function onStep2Input(e){
   var q = state.draft;
   var d = t.dataset || {};
   if (d.bind) {
+    if (d.bind === 'weeks') {
+      var wdigits = String(t.value || '').replace(/[^0-9]/g, '').slice(0, 2);
+      if (t.value !== wdigits) t.value = wdigits;
+      var wn = Number(wdigits);
+      q.weeks = (wdigits && wn >= 1) ? Math.min(99, wn) : 4;
+      updatePeriodPreview();
+      saveDraft();
+      return;
+    }
     q[d.bind] = t.value;
     if (d.bind === 'start' || d.bind === 'end') updatePeriodPreview();
     saveDraft();
@@ -6460,19 +6605,17 @@ function onStep2Click(e){
     clearAiStepImage(+ar[0], +ar[1], ar[2] || '');
     return;
   }
-  var spick = e.target.closest('[data-page-season]');
-  if (spick) {
-    var sid = spick.dataset.pageSeason;
-    setPageField(state.draft, 'season', sid);
-    if (!saveDraft()) { showToast('저장 공간이 부족해 시즌 테마를 바꾸지 못했어요'); return; }
-    var sgrp = $('[data-season-group]');
-    if (sgrp) $$('[data-page-season]', sgrp).forEach(function(b){
-      var on = b.dataset.pageSeason === sid;
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
-    var info = seasonInfo(sid);
-    showToast(info.id === 'none' ? '시즌 테마를 껐어요' : info.name + ' 테마를 적용했어요 · 고객 화면에서 확인해 보세요');
+  var pmb = e.target.closest('[data-period-mode]');
+  if (pmb) {
+    var pmMode = pmb.dataset.periodMode === 'tbd' ? 'tbd' : 'fixed';
+    state.draft.periodMode = pmMode;
+    if (pmMode === 'tbd') {
+      var curW = Math.round(Number(state.draft.weeks));
+      if (!(isFinite(curW) && curW >= 1)) state.draft.weeks = calcWeeks({ start: state.draft.start, end: state.draft.end, weeks: state.draft.weeks, periodMode: 'fixed' });
+    }
+    if (!saveDraft()) { showToast('저장 공간이 부족해 공사 기간 방식을 바꾸지 못했어요'); return; }
+    syncPeriodModeUI();
+    showToast(pmMode === 'tbd' ? '공사 기간을 상의 후 결정으로 바꿨어요 · 예상 주수를 적어 주세요' : '공사 기간을 날짜로 정하는 방식으로 바꿨어요');
     return;
   }
   var gbtn = e.target.closest('[data-group-toggle]');
@@ -6791,17 +6934,17 @@ function step3HTML(){
   var cons = Array.isArray(q.considerations) ? q.considerations : [];
   var stepCount = inc.reduce(function(s, p){ return s + ((p.steps || []).length); }, 0);
   var modeText = editing
-    ? '고치고 있는 견적서 <b>' + esc(siteLine({ site: editing.site, unit: editing.unit })) + '</b>에 저장돼요.' + (editing.isPublic ? ' 지금 공개 중인 견적이라 발행하거나 임시저장해도 고객 화면에 바로 반영돼요.' : '')
-    : '새 견적서로 보관함 맨 위에 차곡차곡 추가돼요.';
+    ? '고치고 있는 견적서 <b>' + esc(siteLine({ site: editing.site, unit: editing.unit })) + '</b>에 저장돼요.' + (editing.shareId ? ' 이미 고객에게 보낸 링크가 있는 견적이라, 발행하면 같은 링크 주소로 최신 내용이 반영돼요.' : (editing.isPublic ? ' 지금 공개 중인 견적이라 발행하거나 임시저장해도 고객 화면에 바로 반영돼요.' : ''))
+    : '새 견적서로 보관함 맨 위에 추가되고, 발행하면 고객에게 보낼 새 링크가 만들어져요.';
   return '<div class="step-panel" data-step="3">'
     + '<h2 class="a-title">최종 확인 &amp; 발행</h2>'
-    + '<p class="a-lead">아래 내용을 보관함에 저장하고, 발행하면 고객 화면에 가장 먼저 보이는 견적서가 돼요.</p>'
+    + '<p class="a-lead">아래 내용을 확인하고 마지막으로 디자인 스킨과 시즌 테마를 골라 주세요. 발행하기를 누르면 고객님께 보낼 링크가 만들어져요.</p>'
     + '<p class="hint-note">' + modeText + '</p>'
     + '<div class="acard confirm-card">'
     + '<p class="c-site">' + esc(siteLine(q)) + '</p>'
     + '<p class="c-meta">' + esc(specLine(q)) + (q.concept ? ' · ' + esc(q.concept) : '') + '</p>'
     + '<p class="c-period">' + esc(periodText(q)) + '</p>'
-    + '<p class="c-design">디자인 설정 · ' + esc(designSummary(q)) + '</p>'
+    + '<p class="c-design" id="step3DesignSummary">디자인 설정 · ' + esc(designSummary(q)) + '</p>'
     + '<p class="c-design">예산 등급 · ' + BUDGET_ORDER.map(function(k){ return esc(BUDGET_LIB[k].name) + ' ' + budgets[k].rate + '% (' + fmt(gradeTotal(q, k)) + '만원)'; }).join(' · ') + '</p>'
     + '<p class="c-design">세부 공정 단계 · ' + stepCount + '단계 · 추가공사 옵션 ' + opts.length + '개' + (defOn ? ' (기본 켜짐 ' + defOn + '개)' : '') + ' · 고민 포인트 ' + cons.length + '개</p>'
     + '<div class="c-total"><span>총 견적 금액 · 추천안 기준</span><strong>' + fmt(total) + '</strong><em>만원</em><small>부가세 별도</small></div>'
@@ -6812,10 +6955,12 @@ function step3HTML(){
     + '<p class="c-count">포함한 공정 ' + inc.length + '개' + (q.processes.length > inc.length ? ' · 제외 ' + (q.processes.length - inc.length) + '개' : '') + '</p>'
     + '</div>'
     + themeCardHTML()
+    + seasonCardHTML(q)
     + '<button type="button" class="primary-btn" id="publishBtn">견적서 발행하기</button>'
+    + '<p class="publish-err" id="publishErr" hidden role="alert"></p>'
     + '<button type="button" class="ghost-btn save-draft-btn" id="saveDraftBtn">임시저장 · 보관함에 넣어 두기</button>'
     + '<button type="button" class="ghost-btn" id="backTo2Btn">← 견적 다듬기로 돌아가기</button>'
-    + '<p class="pub-note">발행하기 = 보관함에 저장하고 고객 화면에 공개<br>임시저장 = 고객 화면은 그대로 두고 보관함에만 저장</p>'
+    + '<p class="pub-note">발행하기 = 보관함에 저장하고 고객에게 보낼 링크 만들기 (이미 만든 링크가 있으면 같은 주소로 최신 내용 반영)<br>임시저장 = 고객 링크는 그대로 두고 보관함에만 저장</p>'
     + '</div>';
 }
 function bindStep3(){
@@ -6832,6 +6977,7 @@ function bindStep3(){
   });
 }
 function publishQuote(){
+  if (state._publishing) return;
   q_clean();
   var res = saveQuoteToLibrary(state.draft, { id: state.editingId, publish: true });
   state.editingId = res.id;
@@ -6840,12 +6986,200 @@ function publishQuote(){
   state.publishedId = res.id;
   state.draft = clone(res.quote);
   sess.set(SESS_EDIT, res.id);
-  sess.set(SESS_STEP, '0');
-  state.step = 0;
-  sess.set(SESS_JUSTPUB, '1');
-  setMode('consumer');
+  /* 서버 발행에 성공해야 고객 화면으로 넘어간다. 실패하면 이 발행하기 화면에서 오류·재시도를 보여 준다. */
+  var entry = findQuoteEntry(res.id);
+  var btn = $('#publishBtn');
+  var errEl = $('#publishErr');
+  if (errEl) errEl.hidden = true;
+  if (btn) { btn.disabled = true; btn.textContent = '고객 링크를 만드는 중…'; }
+  var payload = { quote: res.quote, theme: readTheme(), contact: contactPhoneDigits() };
+  if (entry && entry.shareId && entry.shareKey) { payload.id = entry.shareId; payload.editKey = entry.shareKey; }
+  state._publishing = true;
+  apiPublishQuote(payload).then(function(out){
+    state._publishing = false;
+    if (btn) { btn.disabled = false; btn.textContent = '견적서 발행하기'; }
+    var url = out.url || publishShareUrl(out.id);
+    var key = out.editKey || (entry && entry.shareKey) || '';
+    saveShareInfo(res.id, out.id, key, url);
+    state.isDemo = false;
+    sess.set(SESS_STEP, '0');
+    state.step = 0;
+    sess.set(SESS_JUSTPUB, '1');
+    setMode('consumer');
+    window.scrollTo(0, 0);
+    showToast(out.updated ? '견적서를 최신 내용으로 다시 발행했어요 · 링크는 그대로예요' : '견적서 링크를 만들었어요 · 위에서 복사해 고객님께 보내세요');
+  }, function(err){
+    state._publishing = false;
+    if (btn) { btn.disabled = false; btn.textContent = '견적서 발행하기'; }
+    var msg = (err && err.message) ? err.message : '고객 링크를 만들지 못했어요.';
+    if (errEl) {
+      errEl.textContent = msg + ' 잠시 후 [견적서 발행하기]를 다시 눌러 주세요.';
+      errEl.hidden = false;
+      try { errEl.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
+    }
+    showToast('링크 발행에 실패했어요 · 잠시 후 다시 시도해 주세요');
+  });
+}
+
+/* ---------- 고객 공유 링크 (서버 발행) ---------- */
+function publishShareUrl(id){ return window.location.origin + '/q/' + id; }
+function currentPublishedShareUrl(){
+  var rec = readPublishedRecord();
+  if (rec && rec.shareUrl) return rec.shareUrl;
+  if (rec && rec.shareId) return publishShareUrl(rec.shareId);
+  var it = state.publishedId ? findQuoteEntry(state.publishedId) : null;
+  if (it && it.shareId) return it.shareUrl || publishShareUrl(it.shareId);
+  return '';
+}
+function shareUrlForEntry(id){
+  var list = readQuoteIndex();
+  for (var i = 0; i < list.length; i++) {
+    if (list[i].id === id && list[i].shareId) return list[i].shareUrl || publishShareUrl(list[i].shareId);
+  }
+  return '';
+}
+function apiPublishQuote(payload){
+  var body;
+  try { body = JSON.stringify(payload); } catch (e) { return Promise.reject(new Error('견적서 데이터를 저장할 수 없어요.')); }
+  var bytes = body.length;
+  try { if (typeof TextEncoder !== 'undefined') bytes = new TextEncoder().encode(body).length; } catch (e) {}
+  if (bytes > 600 * 1024) {
+    return Promise.reject(new Error('견적서 내용이 너무 커요(약 600KB 초과). 공간 사진을 줄이거나 빼고 다시 시도해 주세요.'));
+  }
+  return fetch('/api/quote/publish', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: body
+  }).then(function(r){
+    return r.json().catch(function(){ return null; }).then(function(j){ return { status: r.status, body: j }; });
+  }, function(){
+    throw new Error('인터넷 연결을 확인할 수 없어요. 연결된 상태에서 다시 시도해 주세요.');
+  }).then(function(res){
+    var j = res.body;
+    if (j && j.ok && j.id) return j;
+    if (j && j.code === 'share_not_found' && payload.id) {
+      var retry = clone(payload); delete retry.id; delete retry.editKey;
+      return apiPublishQuote(retry);
+    }
+    var msg = (j && j.error) ? j.error : ('서버가 응답하지 않아요(오류 ' + res.status + '). 잠시 후 다시 시도해 주세요.');
+    throw new Error(msg);
+  });
+}
+function saveShareInfo(entryId, shareId, shareKey, shareUrl){
+  var items = readQuoteIndex();
+  var nowIso = new Date().toISOString();
+  for (var i = 0; i < items.length; i++) {
+    if (items[i].id === entryId) {
+      items[i].shareId = shareId;
+      items[i].shareKey = shareKey || '';
+      items[i].shareUrl = shareUrl || publishShareUrl(shareId);
+      items[i].sharedAt = nowIso;
+    }
+  }
+  writeQuoteIndex(items);
+  state.quotes = items;
+  var rec = readPublishedRecord();
+  if (rec && rec.quoteId === entryId) {
+    var raw = store.get(PUBLISHED_KEY);
+    var obj = null;
+    try { obj = JSON.parse(raw || 'null'); } catch (e) {}
+    if (obj && obj.quote) {
+      obj.shareId = shareId; obj.shareKey = shareKey || ''; obj.shareUrl = shareUrl || publishShareUrl(shareId);
+      store.set(PUBLISHED_KEY, JSON.stringify(obj));
+    }
+  }
+}
+function copyTextToClipboard(text, okMsg, failMsg){
+  if (!text) { showToast('복사할 링크가 없어요'); return; }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function(){ showToast(okMsg); }, function(){ fallbackCopyText(text, okMsg, failMsg); });
+    return;
+  }
+  fallbackCopyText(text, okMsg, failMsg);
+}
+function fallbackCopyText(text, okMsg, failMsg){
+  var done = false;
+  try {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.focus(); ta.select();
+    try { ta.setSelectionRange(0, text.length); } catch (e) {}
+    done = document.execCommand('copy');
+    document.body.removeChild(ta);
+  } catch (e) {}
+  showToast(done ? okMsg : (failMsg || '링크를 복사하지 못했어요. 링크 칸을 길게 눌러 직접 복사해 주세요'));
+}
+function shareOrCopyLink(url){
+  if (!url) { showToast('아직 고객 링크가 없어요 · 견적서를 발행해 주세요'); return; }
+  if (navigator.share) {
+    try {
+      var p = navigator.share({ title: '수공간 인테리어 견적서', text: '수공간에서 보내 드리는 견적서예요. 아래 링크에서 확인하실 수 있어요.', url: url });
+      if (p && p.catch) p.catch(function(){});
+      return;
+    } catch (e) {}
+  }
+  copyTextToClipboard(url, '고객 링크를 복사했어요 · 문자나 카톡에 붙여 보내세요');
+}
+
+/* ---------- 공유 링크(?id=)로 들어온 고객 화면 ---------- */
+function shareIdFromUrl(){
+  try { return String(new URL(window.location.href).searchParams.get('id') || '').trim().toLowerCase(); } catch (e) { return ''; }
+}
+function showShareError(msg){
+  try { document.documentElement.removeAttribute('data-share-pending'); } catch (e) {}
+  var d = $('#shareErrDesc'); if (d && msg) d.textContent = msg;
+  var tel = $('#shareErrCall'); if (tel) tel.href = 'tel:' + String(CONTACT_DEFAULT).replace(/[^0-9+]/g, '');
+  showOnly('shareError');
   window.scrollTo(0, 0);
-  if (!res.ok) showToast('미리보기 환경이라 저장 없이 견적서를 열었어요');
+}
+function enterShareView(id){
+  state.shareMode = true;
+  state.mode = 'consumer';
+  state.preview = false;
+  state.step = 0;
+  showOnly('shareLoading');
+  fetch('/api/quote/share?id=' + encodeURIComponent(id), { headers: { 'Accept': 'application/json' } })
+    .then(function(r){
+      return r.json().catch(function(){ return null; }).then(function(j){ return { status: r.status, body: j }; });
+    }, function(){
+      throw new Error('network');
+    })
+    .then(function(res){
+      var j = res && res.body;
+      if (!j || j.ok !== true || !j.quote) {
+        var msg = (res.status === 404 || (j && j.code === 'not_found'))
+          ? '링크 주소가 바뀌었거나 만료되었을 수 있어요. 받으신 링크를 다시 확인해 주시거나, 수공간으로 문의해 주세요.'
+          : ((j && j.error) || '잠시 후 다시 열어 주세요. 문제가 계속되면 수공간으로 문의해 주세요.');
+        showShareError(msg);
+        return;
+      }
+      var q = normalizeQuote(j.quote);
+      if (!isValidQuote(q)) { showShareError('견적서 내용을 읽지 못했어요. 수공간으로 문의해 주세요.'); return; }
+      state.shareInfo = {
+        id: String(j.id || id),
+        theme: normalizeTheme(j.theme),
+        contact: String(j.contact || ''),
+        rev: Number(j.rev) || 1,
+        updatedAt: Number(j.updatedAt) || 0
+      };
+      state.published = displayQuote(q);
+      state.publishedId = 'share_' + state.shareInfo.id;
+      state.draft = clone(state.published);
+      state.grade = 'recommended';
+      state.isDemo = false;
+      document.documentElement.removeAttribute('data-share-pending');
+      showOnly('consumer');
+      renderConsumer();
+      updateBanner();
+      window.scrollTo(0, 0);
+      try { document.title = (q.site ? q.site + ' ' : '') + '견적서 · 수공간'; } catch (e) {}
+    })
+    .catch(function(err){
+      var msg = (err && err.message === 'network')
+        ? '인터넷 연결을 확인한 뒤 다시 열어 주세요.'
+        : '잠시 후 다시 열어 주세요. 문제가 계속되면 수공간으로 문의해 주세요.';
+      showShareError(msg);
+    });
 }
 function saveDraftQuote(){
   q_clean();
@@ -6869,23 +7203,40 @@ function saveDraftQuote(){
    ============================================================ */
 function updatePreviewBar(){
   var pb = $('#previewBar');
-  if (pb) pb.hidden = !(state.preview && state.mode === 'consumer');
+  if (pb) pb.hidden = !(state.preview && state.mode === 'consumer' && !state.shareMode);
+}
+function updateDemoNotice(){
+  var el = $('#demoNotice');
+  if (!el) return;
+  el.hidden = !(state.mode === 'consumer' && !state.shareMode && !state.preview && state.isDemo === true);
 }
 function updateBanner(){
   var b = $('#publishBanner');
-  if (!b) return;
-  var show = (state.mode === 'consumer') && (sess.get(SESS_JUSTPUB) === '1');
-  b.hidden = !show;
+  var showBase = (state.mode === 'consumer') && !state.shareMode && (sess.get(SESS_JUSTPUB) === '1');
+  var url = showBase ? currentPublishedShareUrl() : '';
+  if (b) {
+    var show = showBase && !!url;
+    b.hidden = !show;
+    if (show) {
+      var inp = $('#publishLinkInput'); if (inp) inp.value = url;
+      var sb = $('#shareLinkBtn'); if (sb) sb.hidden = !navigator.share;
+    }
+  }
+  updateDemoNotice();
 }
 
 function showOnly(viewName){
   var cv = $('#consumerView'), lv = $('#loginView'), av = $('#adminView');
+  var ldv = $('#shareLoadingView'), evv = $('#shareErrorView');
   if (cv) cv.hidden = viewName !== 'consumer';
   if (lv) lv.hidden = viewName !== 'login';
   if (av) av.hidden = viewName !== 'admin';
+  if (ldv) ldv.hidden = viewName !== 'shareLoading';
+  if (evv) evv.hidden = viewName !== 'shareError';
   document.body.dataset.mode = viewName === 'admin' ? 'admin' : 'consumer';
   /* 템플릿은 고객 화면에서만 적용한다 (관리자·로그인 화면은 기본 톤 유지) */
   if (viewName === 'consumer') {
+    try { document.documentElement.removeAttribute('data-share-pending'); } catch (e) {}
     var tid = readTheme();
     if (cv && cv.dataset) cv.dataset.theme = tid;
     document.documentElement.dataset.theme = tid;
@@ -7120,6 +7471,7 @@ function bindStaticEvents(){
   if (brand){
     var pressTimer = null;
     var openAdminGate = function(){
+      if (state.shareMode) return;
       if (isAdminAuthed()) { state.step = 0; setMode('admin'); }
       else openLogin();
     };
@@ -7171,6 +7523,14 @@ function bindStaticEvents(){
     sess.remove(SESS_JUSTPUB);
     updateBanner();
   });
+  var clb = $('#copyLinkBtn');
+  if (clb) clb.addEventListener('click', function(){
+    copyTextToClipboard(currentPublishedShareUrl(), '고객 링크를 복사했어요 · 문자나 카톡에 붙여 보내세요');
+  });
+  var slb = $('#shareLinkBtn');
+  if (slb) slb.addEventListener('click', function(){
+    shareOrCopyLink(currentPublishedShareUrl());
+  });
 
   // STEP 2 입력·클릭 위임 (렌더링마다 중복 등록되지 않게 한 번만)
   var stepBody = $('#adminStepBody');
@@ -7183,6 +7543,8 @@ function bindStaticEvents(){
     stepBody.addEventListener('click', function(e){
       var tp = e.target.closest && e.target.closest('[data-theme-pick]');
       if (tp) { selectTheme(tp.dataset.themePick); return; }
+      var sp = e.target.closest && e.target.closest('[data-page-season]');
+      if (sp) { selectSeasonTheme(sp.dataset.pageSeason); return; }
       if (state.step === 0) { onListClick(e); return; }
       if (state.step === 2) { onStep2Click(e); return; }
     });
@@ -7277,6 +7639,7 @@ function bindStaticEvents(){
 
   // 다른 기기에서 저장 값이 바뀐 경우
   window.addEventListener('storage', function(e){
+    if (state.shareMode) return;
     var k = e.key;
     if (k === null || k === PUBLISHED_KEY) {
       var rec = readPublishedRecord();
@@ -7306,6 +7669,8 @@ function init(){
   bindStaticEvents();
   preloadRoomImages();
   initReveal();
+  var sid = shareIdFromUrl();
+  if (sid) { enterShareView(sid); return; }
   setMode(state.mode, true);
   updateMotionCalm();
 }

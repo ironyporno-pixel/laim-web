@@ -59,7 +59,8 @@ function clientIp(request: Request): string {
 
 function shareUrl(request: Request, id: string): string {
   const origin = new URL(request.url).origin;
-  return origin + '/quote/?id=' + id;
+  /* 짧은 OG 미리보기 경로 — 열면 /quote/?id=<id> 로 넘어간다 */
+  return origin + '/q/' + id;
 }
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
