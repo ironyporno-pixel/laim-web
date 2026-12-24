@@ -5310,7 +5310,7 @@ function renderOptions(q){
     var gNm = gradeName(q, state.grade);
     if (!opts.length) sumEl.innerHTML = '';
     else if (enabled.length) sumEl.innerHTML = fmt(gAmt) + '만원 + 추가공사 <b>' + fmt(tot) + '만원</b><span class="option-sum-total">총 견적은 <b>' + fmt(gAmt + tot) + '만원</b>이 됐어요.</span>';
-    else sumEl.innerHTML = '총 견적은 <b>' + fmt(gAmt) + '만원</b>이에요. 필요할 때 추가공사를 하나씩 켜 보세요.';
+    else sumEl.innerHTML = '총 견적은 <b>' + fmt(gAmt) + '만원</b>이에요.<span class="option-sum-total">필요할 때 추가공사를 하나씩 켜 보세요.</span>';
   }
   activateStagger(list);
 }
