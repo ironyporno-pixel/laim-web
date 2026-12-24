@@ -1535,6 +1535,26 @@ html[data-share-pending] #consumerView{display:none !important}
 .phrase-use span{font-size:calc(13.5px * var(--type-scale, 1));font-weight:400;line-height:1.5;white-space:pre-wrap;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .phrase-del{flex:0 0 auto;width:40px;border-radius:14px;background:var(--bg-soft);color:var(--ink-3);font-size:14px;font-family:inherit}
 
+/* ---------- 체험 모드(?demo=1) 안내 배너 ---------- */
+.demo-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 16px;padding:14px 16px;border-radius:22px;background:var(--bronze-tint);color:var(--bronze-ink);box-shadow:var(--shadow)}
+.demo-bar-main{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:5px}
+.demo-badge{display:inline-flex;align-self:flex-start;align-items:center;background:var(--bronze-ink);color:var(--card);border-radius:999px;padding:3px 10px;font-size:calc(12px * var(--type-scale, 1));font-weight:600;letter-spacing:.02em;line-height:1.5;white-space:nowrap}
+.demo-bar-text{margin:0;font-size:calc(13.5px * var(--type-scale, 1));line-height:1.55;font-weight:400;color:var(--ink-2);word-break:keep-all}
+.demo-bar-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.demo-bar-cta{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:calc(13.5px * var(--type-scale, 1));font-weight:600;letter-spacing:.005em;text-decoration:none;white-space:nowrap;transition:transform .25s var(--ease)}
+.demo-bar-cta:active{transform:scale(.96)}
+.demo-bar-exit{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 10px;border-radius:999px;font-size:calc(13px * var(--type-scale, 1));font-weight:500;color:var(--bronze-ink);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.demo-pub-bar{margin:calc(12px + env(safe-area-inset-top)) 0 0;padding:14px 16px 16px;border-radius:20px;background:var(--bronze-tint);color:var(--bronze-ink);box-shadow:var(--shadow);font-size:calc(14px * var(--type-scale, 1));line-height:1.55}
+.demo-pub-head{display:flex;align-items:center;gap:8px;margin-bottom:5px}
+.demo-pub-head strong{font-size:calc(15.5px * var(--type-scale, 1));font-weight:600;color:var(--ink)}
+.demo-pub-text{margin:0 0 10px;font-size:calc(13.5px * var(--type-scale, 1));color:var(--ink-2);word-break:keep-all}
+.demo-pub-actions{display:flex;flex-wrap:wrap;gap:8px}
+.demo-pub-actions button,.demo-pub-actions a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:999px;font-family:inherit;font-size:calc(13.5px * var(--type-scale, 1));font-weight:600;letter-spacing:.005em;text-decoration:none;white-space:nowrap;transition:transform .25s var(--ease)}
+.demo-pub-actions button{background:var(--card);color:var(--ink)}
+.demo-pub-actions a{background:var(--ink);color:var(--bg)}
+.demo-pub-actions button:active,.demo-pub-actions a:active{transform:scale(.96)}
+.demo-pub-bar:not([hidden]) + .hero{padding-top:30px}
+
 </style>
 </head>
 <body data-mode="consumer">
@@ -1559,6 +1579,14 @@ html[data-share-pending] #consumerView{display:none !important}
     </div>
   </div>
   <div id="demoNotice" class="demo-notice" hidden role="note"><strong>예시 견적</strong> · 아직 발행한 견적서가 없어서 샘플 견적서를 보여 드리고 있어요.</div>
+  <div id="demoPublishBar" class="demo-pub-bar" hidden role="status">
+    <div class="demo-pub-head"><span class="demo-badge">체험 모드</span><strong>발행 미리 보기</strong></div>
+    <p class="demo-pub-text">실제 링크 발행은 사업자등록 인증 뒤 7일 무료 체험에서 쓸 수 있어요.</p>
+    <div class="demo-pub-actions">
+      <button type="button" id="demoPublishEditBtn">편집으로</button>
+      <a href="https://laim.co.kr/quote-intro/#contact">일주일 무료 체험 신청</a>
+    </div>
+  </div>
 
   <header class="hero">
     <p class="hero-concept reveal" id="heroConcept">웜 미니멀 우드</p>
@@ -1714,6 +1742,16 @@ html[data-share-pending] #consumerView{display:none !important}
     <button type="button" id="settingsBtn">설정</button>
   </div>
   <div class="admin-wrap">
+    <div class="demo-bar" id="demoBar" hidden role="status">
+      <div class="demo-bar-main">
+        <span class="demo-badge">체험 모드</span>
+        <p class="demo-bar-text">로그인 없이 샘플 견적을 자유롭게 고쳐 보고 미리 보기까지 체험해 보세요. 실제 저장·발행은 되지 않아요.</p>
+      </div>
+      <div class="demo-bar-actions">
+        <a class="demo-bar-cta" href="https://laim.co.kr/quote-intro/#contact">일주일 무료 체험 신청</a>
+        <a class="demo-bar-exit" href="https://laim.co.kr/quote-intro/">소개로 돌아가기</a>
+      </div>
+    </div>
     <nav class="steps" id="stepsNav" aria-label="견적 제작 단계"></nav>
     <div class="edit-context" id="editContext" hidden></div>
     <div id="adminStepBody"></div>
@@ -2859,6 +2897,53 @@ var sess = {
   remove: function(k){ try{ sessionStorage.removeItem(k); }catch(e){} }
 };
 
+/* ---------- 체험 모드(?demo=1) 저장소 격리 ----------
+   ?demo=1 로 들어오면 localStorage·sessionStorage 대신 메모리 저장소를 쓴다.
+   이 브라우저의 진짜 관리자 로그인(iqp_admin_session)·보관함(iqp_quotes_index)·드래프트(iqp_draft)·
+   테마(iqp_theme)·상담번호(iqp_contact_phone)·상담 메모(iqp_step1)·문구함(iqp_phrase_bank)을
+   절대 읽거나 덮어쓰지 않는다. (?id= 공유 링크가 함께 있으면 기존 공유 화면이 우선) */
+function demoParamOn(){
+  try {
+    var u = new URL(window.location.href);
+    if (String(u.searchParams.get('id') || '').trim()) return false;
+    return u.searchParams.get('demo') === '1';
+  } catch (e) {
+    var s = String(window.location.search || '');
+    return /[?&]demo=1(?:&|$)/.test(s) && !/[?&]id=/.test(s);
+  }
+}
+var DEMO_PARAM = demoParamOn();
+if (DEMO_PARAM) {
+  var _demoMem = {};
+  var _demoSess = {};
+  store = {
+    get: function(k){ try{ return Object.prototype.hasOwnProperty.call(_demoMem, k) ? _demoMem[k] : null; }catch(e){ return null; } },
+    set: function(k, v){ try{ _demoMem[k] = String(v); return true; }catch(e){ return false; } },
+    remove: function(k){ try{ delete _demoMem[k]; }catch(e){} }
+  };
+  sess = {
+    get: function(k){ try{ return Object.prototype.hasOwnProperty.call(_demoSess, k) ? _demoSess[k] : null; }catch(e){ return null; } },
+    set: function(k, v){ try{ _demoSess[k] = String(v); return true; }catch(e){ return false; } },
+    remove: function(k){ try{ delete _demoSess[k]; }catch(e){} }
+  };
+  /* 안전망: 체험 모드에서는 서버 API(/api/*)로 나가는 요청 자체를 막는다 (실제 호출 0건) */
+  if (typeof window.fetch === 'function') {
+    var _demoRealFetch = window.fetch.bind(window);
+    window.fetch = function(input, init){
+      var url = '';
+      try { url = (typeof input === 'string') ? input : ((input && input.url) || String(input || '')); } catch (e) {}
+      if (url.indexOf('/api/') >= 0) {
+        var body = JSON.stringify({ ok: false, code: 'demo_mode', error: '체험 모드에서는 서버 기능이 꺼져 있어요.' });
+        if (typeof Response === 'function') {
+          return Promise.resolve(new Response(body, { status: 403, headers: { 'Content-Type': 'application/json' } }));
+        }
+        return Promise.reject(new Error('체험 모드에서는 서버 기능이 꺼져 있어요.'));
+      }
+      return _demoRealFetch(input, init);
+    };
+  }
+}
+
 /* ============================================================
    4. PARSER:START — 상담 텍스트 → 견적 초안 (순수 함수)
    ============================================================ */
@@ -3381,6 +3466,9 @@ function isOwner(){ return !!(state.admin && state.admin.role === 'owner'); }
 function adminRoleLabel(role){ return role === 'owner' ? '대표' : '운영자'; }
 /* 서버 호출 도우미 — 네트워크 오류·비JSON 응답도 같은 모양({ status, ok, data })으로 돌려준다 */
 function qadminFetch(path, method, body){
+  if (state && state.demoMode) {
+    return Promise.resolve({ status: 0, ok: false, data: { ok: false, code: 'demo_mode', error: '체험 모드에서는 서버 계정 기능을 쓸 수 없어요.' } });
+  }
   var opts = { method: method || 'GET', headers: { 'Accept': 'application/json' }, cache: 'no-store' };
   var token = adminToken();
   if (body !== undefined && body !== null) {
@@ -3700,6 +3788,8 @@ function specLine(q){ return [q.size, q.type].filter(Boolean).join(' · '); }
 var state = {
   mode: 'consumer',
   shareMode: false,
+  demoMode: false,
+  demoPublishPreview: false,
   isDemo: false,
   shareInfo: null,
   step: 0,
@@ -3727,6 +3817,23 @@ var state = {
   _q: null
 };
 function bootState(){
+  if (DEMO_PARAM) {
+    /* 체험 모드(?demo=1): 로그인 없이 샘플 견적(잠실)이 채워진 관리자 스튜디오 STEP 2 로 바로 들어간다.
+       저장소는 위에서 메모리로 바뀌어 있어 진짜 보관함·세션·테마를 건드리지 않는다. */
+    state.demoMode = true;
+    state.mode = 'admin';
+    state.preview = false;
+    state.demoPublishPreview = false;
+    state.isDemo = false;
+    state.published = seedJamsilQuote();
+    state.publishedId = SEED_IDS.jamsil;
+    state.draft = displayQuote(clone(state.published));
+    state.quotes = readQuoteIndex(); /* 메모리 저장소가 비어 있어 샘플 보관함(잠실·반포)이 들어온다 */
+    state.editingId = SEED_IDS.jamsil;
+    state.step = 2;
+    state.room = 'living';
+    return;
+  }
   var rec = readPublishedRecord();
   if (rec) {
     state.published = rec.quote;
@@ -5487,6 +5594,8 @@ function actPreviewQuote(id){
   state._schedSel = null;
   saveDraft();
   sess.set(SESS_EDIT, id);
+  state.demoPublishPreview = false;
+  if (state.demoMode) state.published = displayQuote(clone(q));
   state.preview = true;
   state.mode = 'consumer';
   sess.set(SESS_MODE, 'consumer');
@@ -5608,8 +5717,8 @@ function step1HTML(){
     + '</div>';
 }
 
-function step1StoreRead(){ try{ return JSON.parse(localStorage.getItem('iqp_step1') || '{}') || {}; }catch(e){ return {}; } }
-function step1StoreWrite(o){ try{ localStorage.setItem('iqp_step1', JSON.stringify(o || {})); return true; }catch(e){ return false; } }
+function step1StoreRead(){ try{ return JSON.parse(store.get('iqp_step1') || '{}') || {}; }catch(e){ return {}; } }
+function step1StoreWrite(o){ try{ return store.set('iqp_step1', JSON.stringify(o || {})); }catch(e){ return false; } }
 function syncStep1TextStore(){
   var ta = $('#consultText');
   if (!ta) return;
@@ -5694,6 +5803,7 @@ function memoJoin(cur, add){
   return cur + '\n' + add;
 }
 function handlePlanFile(file){
+  if (state.demoMode) { showToast('체험 모드에서는 도면 AI 읽기가 꺼져 있어요 · 무료 체험에서 직접 써 보세요'); return; }
   var prog = $('#planProg'), prev = $('#planPrev'), thumb = $('#planThumb'), meta = $('#planMeta');
   var errEl = $('#analyzeErr'); if (errEl) errEl.hidden = true;
   if (!file.type || file.type.indexOf('image/') !== 0) { showToast('이미지 파일만 올릴 수 있어요'); return; }
@@ -5749,6 +5859,7 @@ function setMicState(rec, sec){
   lab.textContent = rec ? ('녹음 중 ' + (sec || 0) + '초 · 눌러서 끝내기') : '말로 입력';
 }
 function toggleMemoRec(){
+  if (state.demoMode) { showToast('체험 모드에서는 음성 받아쓰기가 꺼져 있어요 · 무료 체험에서 직접 써 보세요'); return; }
   var btn = $('#memoMicBtn'), lab = $('#memoMicLabel');
   if (memoRecState.rec && memoRecState.rec.state && memoRecState.rec.state !== 'inactive') {
     try { memoRecState.rec.stop(); } catch (e) {}
@@ -5784,6 +5895,7 @@ function toggleMemoRec(){
   });
 }
 function transcribeMemoBlob(blob){
+  if (state.demoMode) { showToast('체험 모드에서는 음성 받아쓰기가 꺼져 있어요 · 무료 체험에서 직접 써 보세요'); return; }
   var note = $('#sampleNote');
   if (note) { note.hidden = false; note.textContent = '말씀하신 내용을 글로 받아 적고 있어요…'; }
   fetch('/api/quote/transcribe', {
@@ -5827,6 +5939,7 @@ function analyzeConsultText(txt){
 
 var _audioUrl = '', _audioEl = null;
 function handleAudioFile(file){
+  if (state.demoMode) { showToast('체험 모드에서는 음성 파일 받아쓰기가 꺼져 있어요 · 무료 체험에서 직접 써 보세요'); return; }
   var meta = $('#audioMeta'), prog = $('#audioProg');
   if (!meta || !prog) return;
   meta.hidden = false;
@@ -6762,6 +6875,7 @@ function updateAiProgressUI(){
 }
 
 function requestAiImage(prompt){
+  if (state.demoMode) return Promise.reject(new Error('체험 모드에서는 AI 이미지 생성이 꺼져 있어요.'));
   return new Promise(function(resolve, reject){
     var ctrl = null, timer = null, finished = false;
     var opts = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: clipPrompt(prompt).slice(0, 900) }) };
@@ -6941,6 +7055,7 @@ function finishAiGeneration(){
   else if (failN) showToast('AI 이미지를 만들지 못했어요 · 이전 사진은 그대로 두었어요');
 }
 function startAiImageGeneration(){
+  if (state.demoMode) { showToast('체험 모드에서는 AI 이미지 생성이 꺼져 있어요 · 무료 체험에서 직접 써 보세요'); return; }
   if (aiGen.busy) { showToast('지금 AI 이미지를 만들고 있어요. 조금만 기다려 주세요'); return; }
   if (typeof fetch !== 'function') { showToast('이 환경에서는 AI 이미지를 만들 수 없어요'); return; }
   var q = state.draft || {};
@@ -6959,6 +7074,7 @@ function startAiImageGeneration(){
   window.__aiGenPromise = runAiTasks(plan.tasks).then(finishAiGeneration);
 }
 function makeAiStepImageFromSelection(){
+  if (state.demoMode) { showToast('체험 모드에서는 AI 이미지 생성이 꺼져 있어요 · 무료 체험에서 직접 써 보세요'); return; }
   if (aiGen.busy) { showToast('지금 AI 이미지를 만들고 있어요. 조금만 기다려 주세요'); return; }
   if (typeof fetch !== 'function') { showToast('이 환경에서는 AI 이미지를 만들 수 없어요'); return; }
   var sel = $('#aiStepPick');
@@ -7616,6 +7732,7 @@ function bindStep2(){
   bindSchedDrag();
   var pvb = $('#previewDraftBtn');
   if (pvb) pvb.onclick = function(){
+    if (state.demoMode) { demoEnterPreview(false); return; }
     q_clean();
     state.preview = true;
     state.mode = 'consumer';
@@ -8309,12 +8426,14 @@ function step3HTML(){
   var defOn = opts.filter(function(o){ return o.defaultOn; }).length;
   var cons = Array.isArray(q.considerations) ? q.considerations : [];
   var stepCount = inc.reduce(function(s, p){ return s + ((p.steps || []).length); }, 0);
-  var modeText = editing
-    ? '고치고 있는 견적서 <b>' + esc(siteLine({ site: editing.site, unit: editing.unit })) + '</b>에 저장돼요.' + (editing.shareId ? ' 이미 고객에게 보낸 링크가 있는 견적이라, 발행하면 같은 링크 주소로 최신 내용이 반영돼요.' : (editing.isPublic ? ' 지금 공개 중인 견적이라 발행하거나 임시저장해도 고객 화면에 바로 반영돼요.' : ''))
-    : '새 견적서로 보관함 맨 위에 추가되고, 발행하면 고객에게 보낼 새 링크가 만들어져요.';
+  var modeText = state.demoMode
+    ? '체험 모드예요. 여기서는 실제 저장·발행 대신 <b>고객 화면 발행 미리 보기</b>까지 체험할 수 있어요. 실제 고객 링크 발행은 사업자등록 인증 뒤 7일 무료 체험에서 쓸 수 있어요.'
+    : (editing
+      ? '고치고 있는 견적서 <b>' + esc(siteLine({ site: editing.site, unit: editing.unit })) + '</b>에 저장돼요.' + (editing.shareId ? ' 이미 고객에게 보낸 링크가 있는 견적이라, 발행하면 같은 링크 주소로 최신 내용이 반영돼요.' : (editing.isPublic ? ' 지금 공개 중인 견적이라 발행하거나 임시저장해도 고객 화면에 바로 반영돼요.' : ''))
+      : '새 견적서로 보관함 맨 위에 추가되고, 발행하면 고객에게 보낼 새 링크가 만들어져요.');
   return '<div class="step-panel" data-step="3">'
     + '<h2 class="a-title">최종 확인 &amp; 발행</h2>'
-    + '<p class="a-lead">아래 내용을 확인하고 마지막으로 디자인 스킨과 시즌 테마를 골라 주세요. 발행하기를 누르면 고객님께 보낼 링크가 만들어져요.</p>'
+    + '<p class="a-lead">' + (state.demoMode ? '아래 내용을 확인하고 마지막으로 디자인 스킨과 시즌 테마를 골라 주세요. 체험 모드에서는 발행하기를 누르면 고객 화면 발행 미리 보기로 넘어가요.' : '아래 내용을 확인하고 마지막으로 디자인 스킨과 시즌 테마를 골라 주세요. 발행하기를 누르면 고객님께 보낼 링크가 만들어져요.') + '</p>'
     + '<p class="hint-note">' + modeText + '</p>'
     + '<div class="acard confirm-card">'
     + '<p class="c-site">' + esc(siteLine(q)) + '</p>'
@@ -8336,7 +8455,9 @@ function step3HTML(){
     + '<p class="publish-err" id="publishErr" hidden role="alert"></p>'
     + '<button type="button" class="ghost-btn save-draft-btn" id="saveDraftBtn">임시저장 · 보관함에 넣어 두기</button>'
     + '<button type="button" class="ghost-btn" id="backTo2Btn">← 견적 다듬기로 돌아가기</button>'
-    + '<p class="pub-note">발행하기 = 보관함에 저장하고 고객에게 보낼 링크 만들기 (이미 만든 링크가 있으면 같은 주소로 최신 내용 반영)<br>임시저장 = 고객 링크는 그대로 두고 보관함에만 저장</p>'
+    + (state.demoMode
+      ? '<p class="pub-note">체험 모드 · 실제 저장과 고객 링크 발행은 되지 않아요.<br>발행하기를 누르면 고객 화면 발행 미리 보기로 넘어가요. 실제 발행은 사업자등록 인증 뒤 7일 무료 체험에서 쓸 수 있어요.</p>'
+      : '<p class="pub-note">발행하기 = 보관함에 저장하고 고객에게 보낼 링크 만들기 (이미 만든 링크가 있으면 같은 주소로 최신 내용 반영)<br>임시저장 = 고객 링크는 그대로 두고 보관함에만 저장</p>')
     + '</div>';
 }
 function bindStep3(){
@@ -8355,6 +8476,7 @@ function bindStep3(){
 function publishQuote(){
   if (state._publishing) return;
   q_clean();
+  if (state.demoMode) { demoEnterPreview(true); return; } /* 체험 모드: 실제 발행 대신 발행 미리 보기 */
   var res = saveQuoteToLibrary(state.draft, { id: state.editingId, publish: true });
   state.editingId = res.id;
   state.quotes = res.items;
@@ -8415,6 +8537,7 @@ function shareUrlForEntry(id){
   return '';
 }
 function apiPublishQuote(payload){
+  if (state.demoMode) return Promise.reject(new Error('체험 모드에서는 실제로 발행할 수 없어요.'));
   var body;
   try { body = JSON.stringify(payload); } catch (e) { return Promise.reject(new Error('견적서 데이터를 저장할 수 없어요.')); }
   var bytes = body.length;
@@ -8569,7 +8692,8 @@ function saveDraftQuote(){
   state.step = 0;
   renderAdmin();
   window.scrollTo(0, 0);
-  if (!res.ok) showToast('미리보기 환경이라 저장 없이 진행했어요');
+  if (state.demoMode) showToast('체험 모드 · 이 화면에서만 유지돼요 (실제 저장은 무료 체험에서)');
+  else if (!res.ok) showToast('미리보기 환경이라 저장 없이 진행했어요');
   else if (res.entry.status === 'published') showToast('임시 저장 · 보관함에 최신 내용을 담아 두었어요');
   else showToast('임시 저장 · 보관함에 작업 중으로 넣어 두었어요');
 }
@@ -8589,15 +8713,19 @@ function quickSaveDraft(){
     ctxEl.hidden = false;
     ctxEl.innerHTML = '<span class="edit-chip-label">편집 중</span><span class="edit-chip-site">' + esc(siteLine({ site: res.entry.site, unit: res.entry.unit })) + '</span><button type="button" class="edit-chip-new" data-act="newquote">＋ 새 견적</button>';
   }
-  showToast(res.entry.status === 'published' ? '임시 저장 · 보관함에 최신 내용을 담아 두었어요' : '임시 저장 · 보관함에 작업 중으로 넣어 두었어요');
+  if (state.demoMode) showToast('체험 모드 · 이 화면에서만 유지돼요 (실제 저장은 무료 체험에서)');
+  else showToast(res.entry.status === 'published' ? '임시 저장 · 보관함에 최신 내용을 담아 두었어요' : '임시 저장 · 보관함에 작업 중으로 넣어 두었어요');
 }
 
 /* ============================================================
    9. 모드 전환 · 로그인 게이트 · 이벤트
    ============================================================ */
 function updatePreviewBar(){
+  var show = !!(state.preview && state.mode === 'consumer' && !state.shareMode);
   var pb = $('#previewBar');
-  if (pb) pb.hidden = !(state.preview && state.mode === 'consumer' && !state.shareMode);
+  if (pb) pb.hidden = !(show && !state.demoPublishPreview);
+  var dpb = $('#demoPublishBar');
+  if (dpb) dpb.hidden = !(show && state.demoMode && state.demoPublishPreview);
 }
 function updateDemoNotice(){
   var el = $('#demoNotice');
@@ -8641,7 +8769,7 @@ function showOnly(viewName){
 }
 
 function setMode(mode, initial){
-  if (mode === 'admin' && !isAdminAuthed()) { openLogin(); return; }
+  if (mode === 'admin' && !isAdminAuthed() && !state.demoMode) { openLogin(); return; }
   if (mode !== 'admin') state.preview = false;
   state.mode = (mode === 'admin') ? 'admin' : 'consumer';
   sess.set(SESS_MODE, state.mode);
@@ -8658,6 +8786,39 @@ function setMode(mode, initial){
   updateBanner();
   if (!initial) window.scrollTo(0, 0);
   updateMotionCalm();
+}
+
+/* ---------- 체험 모드(?demo=1) 진입 · 미리 보기 ---------- */
+function enterDemoStudio(){
+  state.demoMode = true;
+  state.preview = false;
+  state.demoPublishPreview = false;
+  state.mode = 'admin';
+  sess.set(SESS_MODE, 'admin');
+  sess.set(SESS_STEP, String(state.step));
+  showOnly('admin');
+  var bar = $('#demoBar');
+  if (bar) bar.hidden = false;
+  renderAdmin();
+  updateBanner();
+  updateMotionCalm();
+  window.scrollTo(0, 0);
+  try { document.title = '체험 모드 · 인테리어 견적 스튜디오'; } catch (e) {}
+}
+/* 체험 모드 미리 보기 — 서버·실제 저장 없이 지금 편집 중인 내용을 고객 화면으로 보여 준다.
+   publishPreview=true 이면 STEP 3 '견적서 발행하기'를 누른 것이라 '발행 미리 보기' 배너를 띄운다. */
+function demoEnterPreview(publishPreview){
+  q_clean();
+  state.demoPublishPreview = !!publishPreview;
+  state.preview = true;
+  /* 체험 모드에서는 미리 보기가 곧 최신 견적 — 고객 화면에서 등급·옵션을 눌러도 이 내용을 기준으로 바뀐다 */
+  state.published = displayQuote(clone(state.draft));
+  state.mode = 'consumer';
+  showOnly('consumer');
+  renderConsumer();
+  updatePreviewBar();
+  window.scrollTo(0, 0);
+  if (publishPreview) showToast('체험 모드 발행 미리 보기 · 실제 링크는 무료 체험에서 만들 수 있어요');
 }
 
 function openLogin(){
@@ -8934,6 +9095,7 @@ function bindStaticEvents(){
     var pressTimer = null;
     var openAdminGate = function(){
       if (state.shareMode) return;
+      if (state.demoMode) { showToast('체험 모드예요 · 일주일 무료 체험은 위쪽 [일주일 무료 체험 신청]에서 할 수 있어요'); return; }
       if (isAdminAuthed() && state.admin && state.admin.id) { state.step = 0; setMode('admin'); }
       else if (isAdminAuthed()) { restoreAdminSession(false); }
       else openLogin();
@@ -8951,6 +9113,18 @@ function bindStaticEvents(){
   var pback = $('#previewBackBtn');
   if (pback) pback.addEventListener('click', function(){
     state.preview = false;
+    state.demoPublishPreview = false;
+    updatePreviewBar();
+    state.mode = 'admin';
+    sess.set(SESS_MODE, 'admin');
+    showOnly('admin');
+    renderAdmin();
+    window.scrollTo(0, 0);
+  });
+  var dpEdit = $('#demoPublishEditBtn');
+  if (dpEdit) dpEdit.addEventListener('click', function(){
+    state.preview = false;
+    state.demoPublishPreview = false;
     updatePreviewBar();
     state.mode = 'admin';
     sess.set(SESS_MODE, 'admin');
@@ -8960,6 +9134,7 @@ function bindStaticEvents(){
   });
   var settingsBtn = $('#settingsBtn');
   if (settingsBtn) settingsBtn.addEventListener('click', function(){
+    if (state.demoMode) { showToast('체험 모드에서는 계정·연락처 설정을 바꿀 수 없어요'); return; }
     state.step = 4;
     state.adminUsers = null;
     state.adminUsersErr = '';
@@ -9188,6 +9363,7 @@ function init(){
   initReveal();
   var sid = shareIdFromUrl();
   if (sid) { enterShareView(sid); return; }
+  if (state.demoMode) { enterDemoStudio(); return; }
   if (state.mode === 'admin' && isAdminAuthed()) { restoreAdminSession(true); updateMotionCalm(); return; }
   setMode(state.mode, true);
   updateMotionCalm();
