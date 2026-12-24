@@ -542,6 +542,17 @@ input[type=date]{text-align:left;min-width:0}
 .room-add-input:focus{outline:none;border-color:var(--ink-3);background:var(--bg)}
 .room-add-btn{flex:0 0 auto;height:48px;padding:0 16px}
 .design-hint{font-size:calc(13.5px * var(--type-scale, 1));font-weight:400;color:var(--ink-3);line-height:1.58;margin:0 0 12px}
+.page-edit-sec{margin-top:4px;padding-top:4px;border-top:1px solid rgba(128,112,92,.14)}
+.page-edit-first{margin-top:10px;padding-top:0;border-top:0}
+.page-edit-foot{margin-top:8px;padding-top:8px}
+.page-sec-row{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 2px;cursor:pointer;font-size:calc(14.5px * var(--type-scale, 1));font-weight:500;color:var(--ink);letter-spacing:-.005em;line-height:1.35}
+.page-sec-row input{width:22px;height:22px;flex:0 0 auto;accent-color:var(--bronze)}
+.page-sec-row b{flex:0 1 auto;min-width:0;font-weight:600}
+.page-sec-flag{margin-left:auto;flex:0 0 auto;font-size:calc(12px * var(--type-scale, 1));font-weight:400;color:var(--ink-3);white-space:nowrap}
+.page-edit-sec[data-sec-open="0"] .page-sec-flag::after{content:' ＋';color:var(--bronze-ink)}
+.page-edit-sec[data-sec-open="1"] .page-sec-flag::after{content:' －';color:var(--bronze-ink)}
+.page-sec-body{padding:0 2px 4px}
+.page-sec-body[hidden]{display:none}
 .design-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
 .dchip{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:48px;padding:8px 15px;border-radius:16px;background:var(--card);color:var(--ink-2);font-size:calc(15px * var(--type-scale, 1));font-weight:500;letter-spacing:-.005em;text-align:left;transition:background .3s var(--ease),color .3s var(--ease),transform .25s var(--ease),box-shadow .3s var(--ease)}
 .dchip small{font-size:calc(12.5px * var(--type-scale, 1));font-weight:400;color:var(--ink-3);margin-top:1px}
@@ -558,6 +569,7 @@ input[type=date]{text-align:left;min-width:0}
 .rm-actions{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:8px}
 .rm-btn{flex:1 1 calc(50% - 4px);min-width:0;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 12px;border-radius:999px;background:var(--bronze-tint);color:var(--bronze-ink);font-size:calc(13.5px * var(--type-scale, 1));font-weight:500;letter-spacing:.005em;cursor:pointer;transition:transform .25s var(--ease),background .3s var(--ease),opacity .3s var(--ease);text-align:center;white-space:nowrap}
 .rm-btn.ghost{background:var(--card-2);color:var(--ink-2)}
+.rm-btn.ai{background:var(--card);color:var(--bronze-ink);box-shadow:inset 0 0 0 1px rgba(122,95,65,.42)}
 .rm-btn[disabled]{opacity:.45;pointer-events:none}
 .rm-btn:active{transform:scale(.96)}
 .design-preview{margin-top:14px;background:var(--card-2);border-radius:20px;padding:18px 18px 16px;box-shadow:var(--shadow)}
@@ -1365,6 +1377,26 @@ html[data-theme="mono"] .sheet-close{border:1px solid var(--line)}
 .ai-select-btn:active{transform:scale(.96)}
 .ai-card .ghost-btn{margin-top:10px}
 .ai-note{font-size:calc(13px * var(--type-scale, 1));font-weight:400;color:var(--ink-3);line-height:1.58;margin-top:10px}
+/* AI 카드 — '공간별 Before / After 사진' 블록 안으로 들어간 형태 */
+.ai-embed{margin-top:12px;background:var(--card);border-radius:18px;padding:14px 14px 12px;box-shadow:inset 0 0 0 1px rgba(128,112,92,.12)}
+.ai-embed-title{font-family:var(--sans);font-size:calc(17px * var(--type-scale, 1));font-weight:600;letter-spacing:-.015em;color:var(--ink);line-height:1.35}
+.ai-embed-lead{font-size:calc(13.5px * var(--type-scale, 1));font-weight:400;color:var(--ink-2);line-height:1.6;margin-top:5px}
+.ai-embed-lead b{font-weight:600;color:var(--ink)}
+.ai-embed-sub{font-size:calc(13px * var(--type-scale, 1));font-weight:400;color:var(--ink-2);line-height:1.58;margin:0 0 2px}
+.ai-embed-sub b{font-weight:600;color:var(--ink)}
+.ai-batch{margin-top:10px;border-top:1px solid rgba(128,112,92,.16);padding-top:2px}
+.ai-batch-sum{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;padding:4px 2px;list-style:none;cursor:pointer;font-size:calc(14px * var(--type-scale, 1));font-weight:600;color:var(--bronze-ink);letter-spacing:-.005em;line-height:1.35}
+.ai-batch-sum::-webkit-details-marker{display:none}
+.ai-batch-sum small{font-weight:500;font-size:calc(12.5px * var(--type-scale, 1));color:var(--ink-3);white-space:nowrap;flex:0 0 auto}
+.ai-batch-sum::after{content:'＋';flex:0 0 auto;font-size:calc(14px * var(--type-scale, 1));font-weight:500;color:var(--bronze-ink)}
+.ai-batch[open] .ai-batch-sum::after{content:'－'}
+.ai-batch-body{padding-top:2px}
+.ai-embed .ai-src{margin-top:8px}
+.ai-embed .ai-targets{background:var(--bg-soft)}
+.ai-embed .ai-item{background:var(--bg-soft)}
+.ai-embed .ai-item-btn{background:var(--card)}
+.ai-embed .ghost-btn{background:var(--bg-soft)}
+@media (hover:hover) and (pointer:fine){.ai-batch-sum:hover{color:var(--ink)}}
 
 /* =====================================================================
    소비자 모션 연출 — 관리자에서 체크한 연출만 적용 (data-fx-*)
@@ -6082,7 +6114,8 @@ function designEditorHTML(q){
       + '<div class="rm-info"><b>' + esc(R.name) + ' · After' + (rg !== 'common' ? ' · ' + esc(BUDGET_LIB[rg].name) : '') + '</b><span class="rm-state" data-room-state="' + id + '">' + stateText + '</span></div>'
       + '<div class="rm-actions">'
       + '<input type="file" id="roomFile_' + id + '" class="sr-only rm-file" data-room-file="' + id + '"' + gradeAttr + ' accept="image/*">'
-      + '<label for="roomFile_' + id + '" class="rm-btn">' + (custom ? 'After 사진 바꾸기' : 'After 사진 올리기') + '</label>'
+      + '<label for="roomFile_' + id + '" class="rm-btn" data-room-upload-lbl="' + id + '">' + (custom ? 'After 사진 바꾸기' : 'After 사진 올리기') + '</label>'
+      + '<button type="button" class="rm-btn ai" data-room-ai="' + id + '"' + gradeAttr + ' aria-label="' + esc(R.name) + (rg !== 'common' ? ' ' + esc(BUDGET_LIB[rg].name) : '') + ' 공간을 AI로 만들기">AI로 만들기</button>'
       + '<button type="button" class="rm-btn ghost" data-room-reset="' + id + '"' + gradeAttr + (custom ? '' : ' disabled') + '>' + (rg !== 'common' ? '등급 사진 비우기' : '기본 실사 복원') + '</button>'
       + '<button type="button" class="rm-btn ghost" data-room-del="' + id + '"' + (rooms.length <= 1 ? ' disabled' : '') + '>공간 빼기</button>'
       + '</div>'
@@ -6107,7 +6140,9 @@ function designEditorHTML(q){
     + '<div class="rm-list">' + rows + '</div>'
     + '<div class="room-add"><input type="text" id="roomAddInput" class="room-add-input" placeholder="예) 화장실, 드레스룸, 베란다" maxlength="16" autocomplete="off">'
     + '<button type="button" class="rm-btn room-add-btn" id="roomAddBtn">＋ 공간 추가</button></div>'
-    + '<p class="design-hint">공간은 계속 추가하거나 뺄 수 있어요. 새로 넣은 공간은 After 사진을 올리면 고객 화면에 바로 나타나요.</p></div>'
+    + '<p class="design-hint">공간은 계속 추가하거나 뺄 수 있어요. 새로 넣은 공간은 After 사진을 올리면 고객 화면에 바로 나타나요.</p>'
+    + aiCardHTML(q)
+    + '</div>'
     + '<div class="design-block"><p class="fld-label">글꼴</p>' + designChipGroupHTML('font', d.font) + '</div>'
     + '<div class="design-block"><p class="fld-label">글자 크기</p>' + designChipGroupHTML('scale', d.scale) + '</div>'
     + '<div class="design-block"><p class="fld-label">여백 · 간격</p>' + designChipGroupHTML('spacing', d.spacing) + '</div>'
@@ -6188,6 +6223,8 @@ function updateRoomRow(id){
     : (isAiRoomImage(q, id) ? 'AI 생성 이미지' : (imgs[id] ? '직접 올린 사진' : (after ? '기본 AI 실사' : '사진을 올려 주세요')));
   var btn = $('[data-room-reset="' + id + '"]', row);
   if (btn) btn.disabled = !customNow;
+  var upLbl = $('[data-room-upload-lbl="' + id + '"]', row);
+  if (upLbl) upLbl.textContent = customNow ? 'After 사진 바꾸기' : 'After 사진 올리기';
   var bdef = DEFAULT_BEFORE_IMAGES[id] || '';
   var bsrc = bimgs[id] || bdef;
   var bwrap = $('[data-before-thumb-wrap="' + id + '"]', row);
@@ -6421,7 +6458,8 @@ var AI_IMG_QUALITY = 0.68;
 var AI_IMG_MAXCHARS = 80000;
 var AI_TIMEOUT_MS = 120000;
 
-var aiGen = { busy:false, done:0, total:0, label:'', errors:[], okCount:0, stop:false };
+var aiGen = { busy:false, done:0, total:0, label:'', errors:[], okCount:0, stop:false, roomKey:'', roomId:'', singleRoom:'' };
+function roomAiKey(id, grade){ return String(id || '') + '|' + (grade || 'common'); }
 
 var KO_EN_KEYS = [
   [/히든\s*도어|히든도어/, 'handleless flush hidden door'],
@@ -6804,10 +6842,16 @@ function aiCardInnerHTML(q){
   var src = getAiSource(q);
   var plan = aiGenPlan(q, src.memo, !!state._aiThree);
   var busy = !!aiGen.busy;
+  var items = aiGeneratedItems(q);
+  var openBatch = !!(state._aiBatchOpen || busy || (aiGen.errors && aiGen.errors.length));
   var h = '';
-  h += '<div class="design-head"><h3 class="sec-title-sm">AI 공간 이미지 · 수공간 무드</h3>';
-  h += '<p class="design-lead">상담 메모와 평면도에서 읽은 공간·요소를 바탕으로 <b>수공간(秀工間) 무드</b>의 공간별 <b>무드 연출(After) 이미지</b>와, 상담에 <b>히든 도어</b> 같은 세부 공정이 나오면 그 <b>세부 공정 이미지</b>까지 만들어 드려요. 이미지는 실제 시공과 100% 같지 않은 AI 연출 이미지예요.</p></div>';
-  h += '<label class="opt-edit-def" style="margin:2px 0 10px"><input type="checkbox" data-ai-three="1"' + (state._aiThree ? ' checked' : '') + (busy ? ' disabled' : '') + '> <b>실속·추천·고급 3세트 만들기</b> — 공간마다 등급별 사진 3장(시간이 3배 걸려요)</label>';
+  h += '<div class="ai-embed-head"><h4 class="ai-embed-title">AI 공간 이미지 · 수공간 무드</h4>';
+  h += '<p class="ai-embed-lead">공간마다 <b>AI로 만들기</b>를 누르면 그 공간 사진 1장만 <b>수공간(秀工間) 무드</b>로 만들어 넣어요. 직접 찍은 <b>실사 사진</b>이 있으면 <b>After 사진 올리기</b>로 바꾸면 돼요. 이미지는 실제 시공과 100% 같지 않은 AI 연출 이미지예요.</p></div>';
+  h += '<details class="ai-batch" id="aiBatch"' + (openBatch ? ' open' : '') + '>';
+  h += '<summary class="ai-batch-sum" data-ai-batch-sum="1"><span>AI로 한 번에 만들기 · 세부 공정 이미지</span><small id="aiBatchCount">' + (busy ? ((aiGen.done || 0) + ' / ' + aiGen.total + ' 만드는 중…') : (plan.tasks.length ? plan.tasks.length + '장 대상' : '대상 없음')) + '</small></summary>';
+  h += '<div class="ai-batch-body">';
+  h += '<p class="ai-embed-sub">상담 메모와 평면도에서 읽은 공간·요소를 한 번에 만들거나, 상담에 <b>히든 도어</b> 같은 세부 공정이 나오면 그 <b>세부 공정 이미지</b>까지 만들어 드려요.</p>';
+  h += '<label class="opt-edit-def" style="margin:2px 0 6px"><input type="checkbox" data-ai-three="1"' + (state._aiThree ? ' checked' : '') + (busy ? ' disabled' : '') + '> <b>실속·추천·고급 3세트 만들기</b> — 공간마다 등급별 사진 3장(시간이 3배 걸려요)</label>';
   h += '<div class="ai-src">'
     + '<span class="meta-pill' + (src.hasMemo ? ' good' : '') + '">상담 메모 ' + (src.hasMemo ? '연결됨' : '없음 · 견적 내용으로 대체') + '</span>'
     + '<span class="meta-pill' + (src.hasPlan ? ' good' : '') + '">평면도 ' + (src.hasPlan ? esc(src.planName || '올림') : '없음') + '</span>'
@@ -6825,7 +6869,6 @@ function aiCardInnerHTML(q){
   if (aiGen.errors && aiGen.errors.length) {
     h += '<div class="ai-errs" id="aiErrs"><b>만들지 못한 이미지 · 이전 사진은 그대로 두었어요</b><ul>' + aiGen.errors.map(function(e){ return '<li>' + esc(e) + '</li>'; }).join('') + '</ul></div>';
   }
-  var items = aiGeneratedItems(q);
   if (items.length) {
     h += '<div class="ai-list" id="aiList">' + items.map(function(it){
       var btn = it.type === 'room'
@@ -6853,15 +6896,31 @@ function aiCardInnerHTML(q){
       + '</select><button type="button" class="ai-select-btn" id="aiMakeStepBtn"' + (busy ? ' disabled' : '') + '>이 단계 이미지 만들기</button></div>';
     h += '<p class="ai-note">상담 메모에 나오지 않은 세부 공정 사진이 필요하면, 여기서 고른 단계에 맞춰 AI 이미지를 만들어 그 단계 사진으로 넣어 드려요.</p>';
   }
+  h += '</div></details>';
   return h;
 }
 function aiCardHTML(q){
-  return '<div class="acard design-card ai-card" id="aiImageCard">' + aiCardInnerHTML(q) + '</div>';
+  return '<div class="ai-card ai-embed" id="aiImageCard">' + aiCardInnerHTML(q) + '</div>';
 }
 function updateAiCardUI(){
   var card = $('#aiImageCard');
   if (!card) return;
   card.innerHTML = aiCardInnerHTML(state.draft || {});
+  syncRoomAiButtons();
+}
+function syncRoomAiButtons(){
+  var busy = !!aiGen.busy;
+  $$('[data-room-ai]').forEach(function(b){
+    var id = b.dataset.roomAi;
+    var grade = b.dataset.roomGrade || '';
+    var mine = busy && aiGen.roomKey === roomAiKey(id, grade);
+    b.disabled = busy;
+    b.textContent = mine ? 'AI 만드는 중…' : 'AI로 만들기';
+  });
+  if (busy && aiGen.roomId) {
+    var st = $('[data-room-state="' + aiGen.roomId + '"]');
+    if (st) st.textContent = 'AI 이미지를 만들고 있어요…';
+  }
 }
 function updateAiProgressUI(){
   var prog = $('#aiProg');
@@ -6966,7 +7025,7 @@ function applyAiImage(task, dataUrl){
     }
     q.roomImages = normalizeRoomImages(q.roomImages);
     var prev = q.roomImages[task.id] || '';
-    if (prev && !isAiRoomImage(q, task.id)) return Promise.reject(new Error('직접 올린 사진이 있어 건너뛰었어요.'));
+    if (prev && !isAiRoomImage(q, task.id) && !task.force) return Promise.reject(new Error('직접 올린 사진이 있어 건너뛰었어요.'));
     var meta = ensureAiMeta(q);
     var prevMeta = meta.rooms[task.id] ? clone(meta.rooms[task.id]) : null;
     var at = new Date().toISOString();
@@ -7048,10 +7107,17 @@ function runAiTasks(tasks){
 function finishAiGeneration(){
   aiGen.busy = false;
   aiGen.label = '';
+  var doneRoom = aiGen.roomId;
+  var singleName = aiGen.singleRoom;
+  aiGen.roomKey = '';
+  aiGen.roomId = '';
+  aiGen.singleRoom = '';
+  if (doneRoom) updateRoomRow(doneRoom);
   updateAiCardUI();
+  syncRoomAiButtons();
   var okN = aiGen.okCount, failN = aiGen.errors.length;
   if (okN && failN) showToast('AI 이미지 ' + okN + '장을 만들었어요 · ' + failN + '장은 실패해 이전 사진을 유지했어요');
-  else if (okN) showToast('AI 이미지 ' + okN + '장을 만들었어요 · 아래 미리 보기에서 확인해 보세요');
+  else if (okN) showToast(singleName ? singleName + ' AI 이미지를 넣었어요 · 실사 사진을 올리면 바로 바꿀 수 있어요' : 'AI 이미지 ' + okN + '장을 만들었어요 · 아래 미리 보기에서 확인해 보세요');
   else if (failN) showToast('AI 이미지를 만들지 못했어요 · 이전 사진은 그대로 두었어요');
 }
 function startAiImageGeneration(){
@@ -7062,6 +7128,7 @@ function startAiImageGeneration(){
   var src = getAiSource(q);
   var plan = aiGenPlan(q, src.memo, !!state._aiThree);
   aiGen.errors = []; aiGen.okCount = 0; aiGen.stop = false; aiGen.done = 0; aiGen.total = plan.tasks.length;
+  aiGen.roomKey = ''; aiGen.roomId = ''; aiGen.singleRoom = '';
   if (!plan.tasks.length) {
     aiGen.errors.push('만들 대상이 없어요' + (plan.skipped.length ? ' — ' + plan.skipped.join(', ') : ' — 상담 메모에 공간·요소를 적어 주세요.'));
     updateAiCardUI();
@@ -7071,7 +7138,31 @@ function startAiImageGeneration(){
   aiGen.busy = true;
   aiGen.label = '준비 중…';
   updateAiCardUI();
+  syncRoomAiButtons();
   window.__aiGenPromise = runAiTasks(plan.tasks).then(finishAiGeneration);
+}
+function startRoomAiGeneration(id, grade){
+  if (state.demoMode) { showToast('체험 모드에서는 AI 이미지 생성이 꺼져 있어요 · 무료 체험에서 직접 써 보세요'); return; }
+  if (aiGen.busy) { showToast('지금 AI 이미지를 만들고 있어요. 조금만 기다려 주세요'); return; }
+  if (typeof fetch !== 'function') { showToast('이 환경에서는 AI 이미지를 만들 수 없어요'); return; }
+  var q = state.draft || {};
+  var R = roomById(q, id);
+  if (!R) { showToast('공간을 찾지 못했어요'); return; }
+  var gLv = (grade && grade !== 'common' && BUDGET_LIB[grade]) ? grade : '';
+  var src = getAiSource(q);
+  var basePrompt = buildRoomPrompt(R, q, src.memo);
+  var prompt = gLv ? buildGradeRoomPrompt(basePrompt, gLv) : basePrompt;
+  var gName = gLv ? ' · ' + BUDGET_LIB[gLv].name : '';
+  var task = { type:'room', id:id, grade: gLv || undefined, label: R.name + gName + ' 무드 연출', prompt: prompt, force: true };
+  aiGen.errors = []; aiGen.okCount = 0; aiGen.stop = false; aiGen.done = 0; aiGen.total = 1;
+  aiGen.busy = true;
+  aiGen.roomKey = roomAiKey(id, gLv);
+  aiGen.roomId = id;
+  aiGen.singleRoom = R.name + gName;
+  aiGen.label = '1 / 1 · ' + task.label + ' 이미지 만드는 중… 잠시 걸릴 수 있어요';
+  updateAiCardUI();
+  syncRoomAiButtons();
+  window.__aiGenPromise = runAiTasks([task]).then(finishAiGeneration);
 }
 function makeAiStepImageFromSelection(){
   if (state.demoMode) { showToast('체험 모드에서는 AI 이미지 생성이 꺼져 있어요 · 무료 체험에서 직접 써 보세요'); return; }
@@ -7094,8 +7185,10 @@ function makeAiStepImageFromSelection(){
   var prompt = elem ? buildElementPrompt(elem, st) : buildStepPromptGeneric(p, st, src.memo);
   var task = { type:'step', i:pair[0], j:pair[1], stepId: st.id, procKey: p.key, label: p.name + ' › ' + st.name, elem: elem ? elem.id : '', prompt: prompt };
   aiGen.errors = []; aiGen.okCount = 0; aiGen.stop = false; aiGen.done = 0; aiGen.total = 1; aiGen.busy = true;
+  aiGen.roomKey = ''; aiGen.roomId = ''; aiGen.singleRoom = '';
   aiGen.label = '1 / 1 · ' + task.label + ' 이미지 만드는 중… 잠시 걸릴 수 있어요';
   updateAiCardUI();
+  syncRoomAiButtons();
   window.__aiGenPromise = runAiTasks([task]).then(finishAiGeneration);
 }
 function clearAiRoomImage(id, grade){
@@ -7234,7 +7327,6 @@ function step2HTML(){
     + '<h2 class="a-title">견적 다듬기</h2>'
     + '<p class="a-lead">현장 정보와 공정별 금액을 편하게 다듬어 보세요. 각 공정 안의 <b>세부 공정 단계</b>는 AI가 상담 내용에 맞춰 먼저 세팅해 두었어요. 단계의 이름·설명·소요 일수·금액을 고치거나 단계를 더하고 뺄 수 있고, 단계마다 <b>실사 사진</b>도 직접 올려 바꿀 수 있어요. 포함한 공정의 총액은 실시간으로 다시 계산돼요.</p>'
     + note
-    + aiCardHTML(q)
     + '<div class="acard info-card"><div class="field-grid">'
     + fieldHTML('현장명', 'site', q.site, 'text')
     + fieldHTML('동/호수', 'unit', q.unit, 'text')
@@ -7487,6 +7579,7 @@ function timelineEditorHTML(q){
 function pageEditorHTML(q){
   var pg = normalizePage(q && q.page);
   var h = pg.hero, c = pg.cta;
+  var openSec = state._openSec || (state._openSec = {});
   function txt(label, path, val, area){
     var pLabel = phraseFieldLabel(path, label);
     var tools = '<span class="phrase-tools"><button type="button" class="phrase-btn" data-phrase-pick="' + path + '" data-phrase-label="' + esc(pLabel) + '">불러오기</button><button type="button" class="phrase-btn" data-phrase-save="' + path + '" data-phrase-label="' + esc(pLabel) + '">저장</button></span>';
@@ -7494,44 +7587,60 @@ function pageEditorHTML(q){
     if (area) return '<div class="fld slim phrase-field" style="margin-top:8px">' + head + '<textarea class="ta small" rows="2" data-page-text="' + path + '">' + esc(val) + '</textarea></div>';
     return '<div class="fld slim phrase-field" style="margin-top:8px">' + head + '<input class="inp" data-page-text="' + path + '" value="' + esc(val) + '"></div>';
   }
+  function secRow(attrName, attrVal, checked, name, flag){
+    return '<label class="page-sec-row"><input type="checkbox" ' + attrName + '="' + attrVal + '"' + (checked ? ' checked' : '') + '> <b>' + esc(name) + '</b><span class="page-sec-flag">' + esc(flag) + '</span></label>';
+  }
+  function bodyExpanded(key){ return !!openSec['body_' + key]; }
+  function pageSec(key, expandKey, rowHtml, bodyHtml){
+    var ex = bodyExpanded(expandKey);
+    return '<div class="page-edit-sec" data-sec-open="' + (ex ? '1' : '0') + '">'
+      + rowHtml
+      + '<div class="page-sec-body" data-page-body="' + key + '"' + (ex ? '' : ' hidden') + '>' + bodyHtml + '</div></div>';
+  }
   function secBlock(key, name, editorHtml, editLabel){
     var s = pg[key];
-    var openSec = state._openSec || (state._openSec = {});
     var opened = !!openSec[key];
     var toggleHtml = editorHtml
-      ? '<div style="margin-top:10px"><button type="button" class="add-btn" data-sec-toggle="' + key + '" data-label-open="' + esc(editLabel) + '" data-label-close="' + esc(editLabel) + ' 접기" aria-expanded="' + (opened ? 'true' : 'false') + '">' + esc(opened ? editLabel + ' 접기' : editLabel) + '</button></div>'
-        + '<div class="sec-edit-panel" data-sec-panel="' + key + '"' + (opened ? '' : ' hidden') + ' style="margin-top:10px">' + editorHtml + '</div>'
+      ? '<div style="margin-top:6px"><button type="button" class="add-btn" data-sec-toggle="' + key + '" data-label-open="' + esc(editLabel) + '" data-label-close="' + esc(editLabel) + ' 접기" aria-expanded="' + (opened ? 'true' : 'false') + '">' + esc(opened ? editLabel + ' 접기' : editLabel) + '</button></div>'
+        + '<div class="sec-edit-panel" data-sec-panel="' + key + '"' + (opened ? '' : ' hidden') + ' style="margin-top:6px">' + editorHtml + '</div>'
       : '';
-    return '<div class="page-edit-sec" style="margin-top:14px;padding-top:12px;border-top:1px solid #E7E2D8">'
-      + '<label class="opt-edit-def"><input type="checkbox" data-page-show="' + key + '"' + (s.show ? ' checked' : '') + '> <b>' + name + '</b> 섹션 보여주기</label>'
-      + txt('제목', key + '.title', s.title)
+    var body = txt('제목', key + '.title', s.title)
       + txt('설명 (비우면 설명 줄이 빠져요, 줄바꿈은 공백으로 보여요)', key + '.desc', s.desc, true)
-      + toggleHtml
-      + '</div>';
+      + toggleHtml;
+    var row = secRow('data-page-show', key, s.show, name, '섹션 보여주기');
+    /* 섹션이 꺼져 있으면 접어 둔다 */
+    if (!s.show) { openSec['body_' + key] = false; }
+    return pageSec(key, key, row, body);
   }
+  var heroOpen = bodyExpanded('hero');
   return '<div class="acard design-card" id="pageCard">'
     + '<div class="design-head"><h3 class="sec-title-sm">화면 문구 · 섹션 보이기 편집</h3>'
-    + '<p class="design-lead">고객 견적서에 보이는 문구를 여기서 전부 바꿀 수 있어요. 체크를 끄거나 내용을 비우면 그 섹션·줄은 고객 화면에서 통째로 빠지고, 빈 자리가 남지 않아요.</p></div>'
-    + '<p class="fld-label" style="margin-top:14px">맨 위 (대표 문구)</p>'
+    + '<p class="design-lead">섹션을 체크하면 고객 화면에 보이고, 아래에서 문구를 바꿀 수 있어요.</p></div>'
+    + '<div class="page-edit-sec page-edit-first" data-sec-open="' + (heroOpen ? '1' : '0') + '">'
+    + secRow('data-page-edit', 'hero', heroOpen, '맨 위 (대표 문구)', '문구 고치기')
+    + '<div class="page-sec-body" data-page-body="hero"' + (heroOpen ? '' : ' hidden') + '>'
     + txt('총액 라벨', 'hero.label', h.label)
     + txt('총액 라벨 옆 작은 배지 (비우면 빠져요)', 'hero.note', h.note)
-    + '<label class="opt-edit-def" style="margin-top:10px"><input type="checkbox" data-page-vat="1"' + (pg.vat === 'incl' ? ' checked' : '') + '> <b>부가세 포함</b> 견적으로 표시 (체크하면 총액에 부가세 10%를 더해요)</label>'
+    + '<label class="opt-edit-def" style="margin-top:6px"><input type="checkbox" data-page-vat="1"' + (pg.vat === 'incl' ? ' checked' : '') + '> <b>부가세 포함</b> 견적으로 표시 (체크하면 총액에 부가세 10%를 더해요)</label>'
     + txt('아래로 내려 안내 문구 (비우면 빠져요)', 'hero.cue', h.cue)
     + txt('등급 비교 제목', 'hero.gradeLabel', h.gradeLabel)
     + txt('등급 비교 안내', 'hero.gradeHint', h.gradeHint)
+    + '</div></div>'
     + secBlock('gallery', '공간별 실사 미리 보기')
     + secBlock('options', '추가공사 고르기', optionsEditorHTML(q), '추가공사 다듬기')
     + secBlock('processes', '공정별 견적', '<div id="procGroupsWrap">' + procGroupsHTML(q) + '<button type="button" class="add-btn" id="addProcBtn">＋ 새 공정 추가</button></div>', '공정 · 단계 다듬기')
     + secBlock('cons', '함께 고민할 부분', considerationsEditorHTML(q), '고민 항목 다듬기')
     + secBlock('timeline', '공사 타임라인', timelineEditorHTML(q), '날짜 달력으로 일정 짜기')
-    + '<div class="page-edit-sec" style="margin-top:14px;padding-top:12px;border-top:1px solid #E7E2D8">'
-    + '<label class="opt-edit-def"><input type="checkbox" data-page-show="cta"' + (c.show ? ' checked' : '') + '> <b>상담 신청 칸</b> 섹션 보여주기</label>'
-    + txt('맨 위 큰 문구 (줄바꿈은 Enter)', 'cta.lead', c.lead, true)
-    + txt('상담 버튼 글자 (비우면 기본 문구)', 'cta.btn', c.btn)
-    + txt('문자 문의 글자 (비우면 기본 문구)', 'cta.alt', c.alt)
-    + txt('맨 아래 작은 안내 (줄바꿈은 Enter, 비우면 빠져요)', 'cta.note', c.note, true)
-    + '</div>'
-    + '<div class="page-edit-sec" style="margin-top:14px;padding-top:12px;border-top:1px solid #E7E2D8">'
+    + (function(){
+        var row = secRow('data-page-show', 'cta', c.show, '상담 신청 칸', '섹션 보여주기');
+        if (!c.show) openSec['body_cta'] = false;
+        var body = txt('맨 위 큰 문구 (줄바꿈은 Enter)', 'cta.lead', c.lead, true)
+          + txt('상담 버튼 글자 (비우면 기본 문구)', 'cta.btn', c.btn)
+          + txt('문자 문의 글자 (비우면 기본 문구)', 'cta.alt', c.alt)
+          + txt('맨 아래 작은 안내 (줄바꿈은 Enter, 비우면 빠져요)', 'cta.note', c.note, true);
+        return pageSec('cta', 'cta', row, body);
+      })()
+    + '<div class="page-edit-sec page-edit-foot">'
     + txt('맨 아래 브랜드 이름', 'footBrand', pg.footBrand)
     + '</div></div>';
 }
@@ -7843,9 +7952,34 @@ function onStep2Input(e){
     return;
   }
   if (d.pageShow !== undefined) {
-    setPageField(q, d.pageShow + '.show', !!t.checked);
+    var pageKey = String(d.pageShow || '');
+    var po0 = state._openSec || (state._openSec = {});
+    var poBody = document.querySelector('[data-page-body="' + pageKey + '"]');
+    var poSec = poBody ? poBody.closest('.page-edit-sec') : null;
+    /* 접힌 상태에서 체크박스를 누르면 먼저 아래 입력칸을 펼쳐요 (섹션이 보이는 상태는 그대로) */
+    if (!t.checked && !po0['body_' + pageKey]) {
+      t.checked = true;
+      po0['body_' + pageKey] = true;
+      if (poBody) poBody.hidden = false;
+      if (poSec) poSec.setAttribute('data-sec-open', '1');
+      return;
+    }
+    setPageField(q, pageKey + '.show', !!t.checked);
     saveDraft();
     applyConsumerPage(q);
+    po0['body_' + pageKey] = !!t.checked;
+    if (poBody) poBody.hidden = !t.checked;
+    if (poSec) poSec.setAttribute('data-sec-open', t.checked ? '1' : '0');
+    return;
+  }
+  if (d.pageEdit !== undefined) {
+    var editKey = String(d.pageEdit || '');
+    var pageOpen = state._openSec || (state._openSec = {});
+    pageOpen['body_' + editKey] = !!t.checked;
+    var editBody = document.querySelector('[data-page-body="' + editKey + '"]');
+    if (editBody) editBody.hidden = !t.checked;
+    var editSec = editBody ? editBody.closest('.page-edit-sec') : null;
+    if (editSec) editSec.setAttribute('data-sec-open', t.checked ? '1' : '0');
     return;
   }
   if (d.pageGrade !== undefined) {
@@ -8056,6 +8190,14 @@ function onStep2Click(e){
   }
   var aiGenBtn = e.target.closest('#aiGenBtn');
   if (aiGenBtn) { startAiImageGeneration(); return; }
+  var aiBatchSum = e.target.closest('[data-ai-batch-sum]');
+  if (aiBatchSum) {
+    var aiBatchDet = aiBatchSum.parentNode;
+    setTimeout(function(){ state._aiBatchOpen = !!(aiBatchDet && aiBatchDet.open); }, 0);
+    return;
+  }
+  var roomAiBtn = e.target.closest('[data-room-ai]');
+  if (roomAiBtn) { startRoomAiGeneration(roomAiBtn.dataset.roomAi, roomAiBtn.dataset.roomGrade || ''); return; }
   var aiStepBtn = e.target.closest('#aiMakeStepBtn');
   if (aiStepBtn) { makeAiStepImageFromSelection(); return; }
   var aiClearAll = e.target.closest('#aiClearAllBtn');
