@@ -3543,6 +3543,9 @@ function drawSantaScene(ctx, w, h, dt){
     ctx.fillStyle = 'rgba(255,252,240,' + Math.min(1, sa + 0.15) + ')';
     ctx.arc(st.x, st.y, st.r * 0.55, 0, 6.2832); ctx.fill();
   }
+  drawSantaSleigh(ctx, w, h, dt);
+}
+function drawSantaSleigh(ctx, w, h, dt){
   if (!santaImgA || !santaImgA.complete || !santaImgA.naturalWidth) { loadSantaImages(); return; }
   /* 산타 썰매 — 아래에서 위로 솟아 오르며 오른쪽/왼쪽을 번갈아 가로지른다 */
   seasonAnim.sleighT = (seasonAnim.sleighT || 0) + dt;
@@ -3607,6 +3610,7 @@ function drawXmasNight(ctx, w, h, dt){
     ctx.fillStyle = 'rgba(255,248,232,' + Math.min(1, a + 0.08) + ')';
     ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 0.46, 0, 6.2832); ctx.fill();
   }
+  drawSantaSleigh(ctx, w, h, dt);
 }
 function seasonStep(now){
   var cv = $('#seasonFx');
@@ -3708,7 +3712,7 @@ function startSeasonFx(fx){
   seasonAnim.t = 0;
   seasonAnim.sleighT = 0;
   seasonAnim.stars = null;
-  if (fx === 'santa') loadSantaImages();
+  if (fx === 'santa' || fx === 'xmasnight') loadSantaImages();
   if (fx === 'xmasnight') { seasonAnim.bokeh = null; }
   seasonAnim.raf = requestAnimationFrame(seasonStep);
 }
