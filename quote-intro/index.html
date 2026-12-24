@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F4F1EA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171512" media="(prefers-color-scheme: dark)">
+<title>수공간 견적 스튜디오 — 통화 한 번으로, 견적서까지</title>
+<meta name="description" content="인테리어 업체를 위한 자동 견적 도구. 상담 통화를 녹음해 올리면 AI가 상담을 정리하고, 공정별 금액과 수공간 무드의 공간 이미지까지 갖춘 견적서를 링크 하나로 보내 드립니다.">
+<script>document.documentElement.classList.add('js');</script>
+<style>
+/* =====================================================================
+   수공간 견적 스튜디오 — 소개 랜딩 (단일 HTML, 외부 의존 없음)
+   /quote/ (projects/laim-web/quote/index.html)와 같은 무대·토큰을 쓴다:
+   라임스톤 바탕(#F4F1EA) · 웜 화이트 카드(#FCFBF8) · 에스프레소 잉크(#1C1A17) · 웜 브론즈(#9C7E5C)
+   선(border) 없이 여백·타이포 대비·면의 톤 차이와 간접 조명 같은 부드러운 그라디언트로만 나눈다.
+   모바일 우선 · 큰 글씨 · 높은 가독성.
+   ===================================================================== */
+:root{
+  --bg:#F4F1EA;
+  --bg-soft:#ECE7DC;
+  --card:#FCFBF8;
+  --card-2:#FFFFFF;
+  --ink:#1C1A17;
+  --ink-2:#514B42;
+  --ink-3:#6F6759;
+  --bronze:#9C7E5C;
+  --bronze-ink:#74593C;
+  --bronze-soft:#CDB99B;
+  --bronze-tint:#EFE6D7;
+  --stage-a:#FAF7F1;
+  --stage-b:#E9E1D2;
+  --glow:rgba(255,246,228,.8);
+  --scene-before:#BDB6A9;
+  --scene-before-2:#9E978B;
+  --scene-after:#EFE7D8;
+  --scene-after-2:#D6CAB4;
+  --shadow:0 14px 40px rgba(32,28,22,.05);
+  --shadow-lift:0 22px 60px rgba(32,28,22,.09);
+  --radius:30px;
+  --ease:cubic-bezier(.22,1,.36,1);
+  --num:"Pretendard",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Helvetica Neue",Helvetica,Arial,sans-serif;
+  --sans:"Pretendard",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Helvetica Neue",Helvetica,Arial,sans-serif;
+  --roman:"Helvetica Neue",Helvetica,"Pretendard",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+:root{
+  --bg:#171512;
+  --bg-soft:#22201B;
+  --card:#211E19;
+  --card-2:#27231D;
+  --ink:#F1EBE1;
+  --ink-2:#CFC5B5;
+  --ink-3:#A69C8B;
+  --bronze:#C6A67E;
+  --bronze-ink:#DDBF95;
+  --bronze-soft:#7C664B;
+  --bronze-tint:#2E2820;
+  --stage-a:#2B2620;
+  --stage-b:#1B1814;
+  --glow:rgba(255,226,178,.10);
+  --scene-before:#4C4841;
+  --scene-before-2:#3A3630;
+  --scene-after:#8B7E69;
+  --scene-after-2:#615646;
+  --shadow:0 14px 40px rgba(0,0,0,.28);
+  --shadow-lift:0 22px 60px rgba(0,0,0,.42);
+}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%;background:var(--bg);scroll-behavior:smooth}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-weight:400;font-size:17px;line-height:1.68;letter-spacing:-.012em;overflow-x:hidden;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1,h2,h3,h4,p,dl,dd,figure{margin:0}
+ul,ol{margin:0;padding:0}
+a{color:inherit}
+b,strong{font-weight:600}
+[hidden]{display:none !important}
+.num{font-family:var(--num);font-weight:500;font-variant-numeric:tabular-nums lining-nums;font-feature-settings:"lnum" 1,"tnum" 1}
+h1,h2,h3,p,li,dt,dd{word-break:keep-all;overflow-wrap:break-word}
+h1,h2{text-wrap:balance}
+a:focus-visible,summary:focus-visible{outline:2px solid var(--bronze);outline-offset:3px}
+
+/* ---------- reveal motion ---------- */
+.js .reveal{opacity:0;transform:translateY(26px);transition:opacity .95s var(--ease) var(--d,0s),transform .95s var(--ease) var(--d,0s)}
+.js .reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  .js .reveal{opacity:1 !important;transform:none !important;transition:none !important}
+  .wave i{animation:none !important}
+  *{transition:none !important}
+}
+
+/* ---------- layout ---------- */
+.wrap{width:100%;max-width:620px;margin:0 auto;padding:0 20px}
+
+/* ---------- top ---------- */
+.top{padding-top:calc(16px + env(safe-area-inset-top))}
+.top-inner{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.top-brand{font-size:16px;font-weight:600;letter-spacing:-.02em;color:var(--ink)}
+.top-brand span{font-weight:500;color:var(--ink-3);margin-left:2px}
+.top-cta{min-height:44px;display:inline-flex;align-items:center;padding:0 18px;border-radius:999px;background:var(--card);box-shadow:var(--shadow);font-size:14.5px;font-weight:600;letter-spacing:.005em;color:var(--ink);text-decoration:none;transition:transform .25s var(--ease)}
+.top-cta:active{transform:scale(.96)}
+
+/* ---------- hero ---------- */
+.hero{padding:calc(44px + env(safe-area-inset-top)) 0 0;background:radial-gradient(110% 62% at 88% -4%, var(--bronze-tint) 0%, transparent 62%)}
+.top + .hero{padding-top:38px}
+.eyebrow{font-size:13.5px;font-weight:600;color:var(--bronze-ink);letter-spacing:.12em;line-height:1.55;margin-bottom:14px}
+.eyebrow b{display:block;font-weight:600}
+.eyebrow span{display:block;margin-top:3px;font-weight:500;letter-spacing:.02em;color:var(--ink-3);font-size:13.5px}
+.hero h1{font-size:clamp(34px,9.8vw,46px);font-weight:600;line-height:1.22;letter-spacing:-.035em}
+.hero-sub{margin-top:16px;font-size:17px;color:var(--ink-2);line-height:1.7}
+.hero-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:0 26px;border-radius:999px;font-size:17px;font-weight:600;letter-spacing:.005em;text-decoration:none;transition:transform .25s var(--ease),box-shadow .35s var(--ease)}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--ink);color:var(--bg);box-shadow:var(--shadow-lift)}
+.btn-ghost{background:var(--card);color:var(--ink);box-shadow:var(--shadow);font-weight:500}
+.btn-block{display:flex;width:100%}
+@media (hover:hover){.btn-primary:hover{transform:translateY(-2px);box-shadow:var(--shadow-lift)}.btn-ghost:hover{transform:translateY(-2px)}}
+.hero-facts{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}
+.hero-facts li{font-size:13.5px;font-weight:500;color:var(--ink-2);background:var(--card);border-radius:999px;padding:8px 14px;box-shadow:var(--shadow);letter-spacing:-.005em}
+.hero-facts .num{font-weight:600;color:var(--ink);margin:0 1px}
+
+/* hero mock: 통화 → 견적서 (간접 조명 아래 무대) */
+.hero-visual{margin-top:34px}
+.hv-stage{border-radius:34px;padding:18px 16px 22px;background:radial-gradient(120% 70% at 50% -12%, var(--glow), transparent 62%),linear-gradient(180deg,var(--stage-a),var(--stage-b));box-shadow:var(--shadow-lift)}
+.hv-card{background:var(--card);border-radius:24px;padding:18px 20px;box-shadow:var(--shadow),0 2px 6px rgba(32,28,22,.03)}
+.hv-call{display:flex;align-items:center;gap:12px}
+.hv-rec{width:12px;height:12px;border-radius:50%;background:var(--bronze);box-shadow:0 0 0 5px var(--bronze-tint);flex:0 0 auto}
+.hv-call-main{display:flex;flex-direction:column;gap:1px;min-width:0}
+.hv-k{font-size:13px;font-weight:500;color:var(--ink-3);letter-spacing:.02em}
+.hv-t{font-size:17px;font-weight:500}
+.hv-call .wave{margin-left:auto}
+.hv-link{width:2px;height:22px;background:var(--bronze-soft);margin:0 auto;border-radius:2px}
+.hv-quote{margin-left:8%;width:92%;box-shadow:var(--shadow-lift)}
+.hv-q-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.hv-pill{font-size:12.5px;font-weight:600;color:var(--bronze-ink);background:var(--bronze-tint);border-radius:999px;padding:5px 12px;letter-spacing:.01em}
+.hv-total{margin-top:8px;display:flex;align-items:baseline;gap:4px}
+.hv-total .num{font-size:42px;font-weight:600;letter-spacing:-.035em;line-height:1}
+.hv-total small{font-size:17px;color:var(--ink-2);font-weight:500}
+.hv-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.hv-chips span{font-size:12.5px;font-weight:500;padding:5px 10px;border-radius:999px;background:var(--bg-soft);color:var(--ink-2)}
+.hv-thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}
+.hv-thumbs i{display:block;height:44px;border-radius:12px;background:linear-gradient(135deg,var(--scene-after),var(--scene-after-2))}
+.hv-thumbs i:nth-child(2){background:linear-gradient(135deg,var(--scene-after-2),var(--scene-before))}
+.hv-thumbs i:nth-child(3){background:linear-gradient(135deg,var(--scene-before),var(--scene-before-2))}
+
+/* ---------- section heads ---------- */
+.section{padding-top:76px}
+.sec-head{margin:0 2px 26px}
+.sec-eyebrow{font-size:13.5px;font-weight:600;color:var(--bronze-ink);letter-spacing:.14em;line-height:1.5;margin-bottom:10px}
+.sec-title{font-size:clamp(26px,7.4vw,34px);font-weight:600;line-height:1.32;letter-spacing:-.03em}
+.sec-desc{margin-top:12px;font-size:16.5px;color:var(--ink-2);line-height:1.7}
+.sec-note{margin-top:8px;font-size:13.5px;color:var(--ink-3);line-height:1.6}
+
+/* ---------- shared mock bits ---------- */
+.wave{display:inline-flex;align-items:center;gap:3px;height:22px;color:var(--bronze)}
+.wave i{display:block;width:3px;height:100%;border-radius:99px;background:currentColor;transform-origin:center;animation:wave 1.15s var(--ease) infinite alternate;animation-delay:calc(var(--i,0) * -.11s);opacity:.85}
+.wave i:nth-child(3n){height:62%}
+.wave i:nth-child(4n){height:42%}
+@keyframes wave{from{transform:scaleY(.28)}to{transform:scaleY(1)}}
+.mk{background:var(--bg);border-radius:20px;padding:18px 18px 16px}
+.mk-head{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--ink-3);font-weight:500;min-width:0}
+.mk-rec{width:9px;height:9px;border-radius:50%;background:var(--bronze);flex:0 0 auto}
+.mk-head .wave{margin-left:auto}
+.mk-line{margin-top:10px;font-size:15px;line-height:1.6;color:var(--ink);background:var(--card);border-radius:14px;padding:11px 14px}
+.mk-note{margin-top:12px;font-size:13px;color:var(--bronze-ink);font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.mk-tick{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--bronze-tint);color:var(--bronze-ink);font-size:11px;font-weight:700;line-height:1}
+.mk-tags{display:flex;flex-wrap:wrap;gap:6px}
+.mk-tags span{font-size:13px;font-weight:500;padding:6px 11px;border-radius:999px;background:var(--bronze-tint);color:var(--bronze-ink)}
+.mk-rows{list-style:none;display:grid;gap:6px;margin-top:12px}
+.mk-rows li{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card);border-radius:12px;padding:9px 13px;font-size:14.5px}
+.mk-rows b{font-weight:500;color:var(--ink-2)}
+.mk-rows span{font-weight:500;color:var(--ink);white-space:nowrap}
+.mk-point{margin-top:12px;font-size:13.5px;color:var(--ink-3);line-height:1.55}
+.mk-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.mk-chips span{font-size:13px;font-weight:500;padding:6px 11px;border-radius:999px;background:var(--card);color:var(--ink-2)}
+.mk-chips span.on{background:var(--ink);color:var(--bg)}
+.mk-grades{display:flex;gap:2px;margin-top:10px;background:var(--card);border-radius:999px;padding:4px}
+.mk-grades span{flex:1;text-align:center;font-size:13px;font-weight:500;padding:7px 0;border-radius:999px;color:var(--ink-3)}
+.mk-grades span.on{background:var(--bronze-tint);color:var(--bronze-ink);font-weight:600}
+.mk-url{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:999px;padding:9px 10px 9px 14px;font-size:13.5px;color:var(--ink-2)}
+.mk-dot{width:8px;height:8px;border-radius:50%;background:var(--bronze);flex:0 0 auto}
+.mk-url .url{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mk-url .copy{margin-left:auto;font-size:12.5px;font-weight:600;color:var(--bronze-ink);background:var(--bronze-tint);border-radius:999px;padding:6px 11px;white-space:nowrap}
+.mk-pv{margin-top:10px;background:var(--card);border-radius:16px;padding:14px 15px 13px}
+.pv-top{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--ink-3);font-weight:500}
+.pv-dot{width:8px;height:8px;border-radius:50%;background:var(--bronze)}
+.mk-pv b{display:block;margin-top:7px;font-size:16.5px;font-weight:600;letter-spacing:-.02em}
+.mk-pv ul{list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.mk-pv li{font-size:12.5px;font-weight:500;padding:5px 10px;border-radius:999px;background:var(--bg-soft);color:var(--ink-2)}
+.mk-skins{display:flex;align-items:center;gap:7px;margin-top:12px;padding:0 2px}
+.mk-skins-label{font-size:12.5px;font-weight:500;color:var(--ink-3);margin-right:2px}
+.skin{width:20px;height:20px;border-radius:50%;background:var(--bg-soft);flex:0 0 auto}
+.skin.s1{background:var(--ink)}
+.skin.s2{background:var(--bronze)}
+.skin.s3{background:linear-gradient(135deg,var(--bronze-tint),var(--bronze-soft))}
+.skin.s4{background:linear-gradient(180deg,#24344F,#0F1726)}
+.skin.s5{background:var(--card-2);box-shadow:inset 0 0 0 1.5px var(--bronze-soft)}
+.skin.s6{background:repeating-linear-gradient(45deg,var(--bg-soft),var(--bg-soft) 3px,var(--card) 3px,var(--card) 6px)}
+.skin.on{outline:2px solid var(--bronze-ink);outline-offset:2px}
+
+/* Before / After 무드 씬 */
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.ba-pane{position:relative;height:132px;border-radius:16px;overflow:hidden;display:flex;align-items:flex-end;padding:10px}
+.ba-pane span{position:relative;z-index:2;font-size:11.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#FFFDF8;background:rgba(28,26,23,.52);padding:4px 9px;border-radius:999px;line-height:1.3}
+.ba-before{background:linear-gradient(180deg,var(--scene-before),var(--scene-before-2))}
+.ba-before::before{content:"";position:absolute;left:16%;top:16%;width:36%;height:46%;border-radius:4px;background:rgba(255,255,255,.22)}
+.ba-after{background:radial-gradient(120% 85% at 50% 0%, rgba(255,242,218,.55), transparent 62%),linear-gradient(180deg,var(--scene-after),var(--scene-after-2))}
+.ba-after::before{content:"";position:absolute;left:50%;bottom:0;width:56%;height:74%;transform:translateX(-50%);border-radius:999px 999px 0 0;background:linear-gradient(180deg,rgba(255,249,238,.96),rgba(228,215,191,.9));box-shadow:inset 0 10px 20px rgba(255,240,212,.9),inset 0 -12px 20px rgba(124,102,75,.16)}
+.ba-after::after{content:"";position:absolute;left:50%;bottom:0;width:72%;height:24%;transform:translateX(-50%);background:radial-gradient(60% 100% at 50% 100%, rgba(90,74,52,.26), transparent 72%)}
+
+/* ---------- problem → solution ---------- */
+.ps-card{background:var(--card);border-radius:var(--radius);padding:18px 14px;box-shadow:var(--shadow-lift)}
+.ps-cols{display:none}
+.ps-list{list-style:none;display:grid;gap:14px}
+.ps-item{display:grid;gap:8px}
+.ps-pain,.ps-fix{border-radius:16px;padding:14px 16px;font-size:15.5px;line-height:1.62}
+.ps-pain{background:var(--bg-soft);color:var(--ink-3)}
+.ps-fix{background:var(--bg);color:var(--ink);font-weight:500}
+.ps-tag{display:inline-block;font-size:11.5px;font-weight:600;letter-spacing:.08em;margin-right:7px;padding:3px 8px;border-radius:999px;vertical-align:2px;line-height:1.4}
+.ps-pain .ps-tag{background:var(--card);color:var(--ink-3)}
+.ps-fix .ps-tag{background:var(--bronze-tint);color:var(--bronze-ink)}
+
+/* ---------- steps ---------- */
+.steps{list-style:none;display:grid;gap:16px}
+.step{background:var(--card);border-radius:var(--radius);padding:24px 20px 20px;box-shadow:var(--shadow);display:grid;gap:18px}
+.step-no{display:inline-block;font-size:12.5px;font-weight:600;letter-spacing:.14em;color:var(--bronze-ink);margin-bottom:8px}
+.step-no b{font-family:var(--num);font-weight:600;font-size:13.5px;letter-spacing:.06em;margin-left:3px}
+.step h3{font-size:21px;font-weight:600;line-height:1.36;letter-spacing:-.02em}
+.step p{margin-top:10px;font-size:15.5px;color:var(--ink-2);line-height:1.68}
+
+/* ---------- load band (불러오기 · 자동 세팅) ---------- */
+.load-band{margin-top:16px;background:var(--card);border-radius:var(--radius);padding:26px 20px 20px;box-shadow:var(--shadow-lift);display:grid;gap:18px}
+.load-band .sec-eyebrow{margin-bottom:8px}
+.lb-title{font-size:22px;font-weight:600;line-height:1.36;letter-spacing:-.02em}
+.lb-desc{margin-top:10px;font-size:15.5px;color:var(--ink-2);line-height:1.68}
+.lb-cap{font-size:13px;font-weight:600;color:var(--bronze-ink);letter-spacing:.06em;margin-bottom:10px}
+
+/* ---------- features ---------- */
+.fcards{display:grid;gap:14px}
+.fcard{background:var(--card);border-radius:26px;padding:24px 22px 22px;box-shadow:var(--shadow)}
+.f-label{display:block;font-size:12.5px;font-weight:600;color:var(--bronze-ink);letter-spacing:.08em;margin-bottom:8px}
+.fcard h3{font-size:19.5px;font-weight:600;line-height:1.38;letter-spacing:-.02em}
+.fcard p{margin-top:8px;font-size:15.5px;color:var(--ink-2);line-height:1.66}
+
+/* ---------- pricing ---------- */
+.narrow{max-width:620px;margin:0 auto}
+.price-card{margin-top:2px;background:var(--card);border-radius:var(--radius);padding:26px 22px 24px;box-shadow:var(--shadow-lift)}
+.price-slot{display:flex;flex-direction:column;gap:3px;background:var(--bronze-tint);border-radius:18px;padding:16px 18px}
+.price-slot span{font-size:13px;font-weight:600;color:var(--bronze-ink);letter-spacing:.05em}
+.price-slot strong{font-size:19px;font-weight:600;letter-spacing:-.02em;color:var(--ink);line-height:1.45}
+.price-list{list-style:none;display:grid;gap:9px;margin-top:18px}
+.price-list li{position:relative;padding-left:18px;font-size:15.5px;color:var(--ink-2);line-height:1.6}
+.price-list li::before{content:"";position:absolute;left:2px;top:.64em;width:6px;height:6px;border-radius:50%;background:var(--bronze)}
+.price-note{margin-top:16px;font-size:13.5px;color:var(--ink-3);line-height:1.62}
+.price-card .btn{margin-top:20px}
+
+/* ---------- contact ---------- */
+.contact-card{margin-top:2px;background:var(--card);border-radius:var(--radius);padding:26px 22px 24px;box-shadow:var(--shadow-lift)}
+.contact-list{display:grid;gap:10px}
+.contact-row{display:flex;align-items:center;gap:14px;background:var(--bg);border-radius:16px;padding:14px 16px}
+.contact-row dt{flex:0 0 52px;font-size:13.5px;font-weight:600;color:var(--bronze-ink);letter-spacing:.02em}
+.contact-row dd{font-size:16px;font-weight:500;color:var(--ink-2)}
+.contact-row dd.ph{color:var(--ink-3);font-weight:400}
+.contact-help{margin-top:14px;font-size:14.5px;color:var(--ink-2);line-height:1.66}
+
+/* ---------- footer: 회사 정보 + 숨은 관리자 입구 ---------- */
+.foot{margin-top:84px;padding:0 20px calc(30px + env(safe-area-inset-bottom))}
+.foot-inner{max-width:620px;margin:0 auto;background:var(--bg-soft);border-radius:26px;padding:22px 20px 20px;display:flex;flex-direction:column;align-items:center}
+/* '주식회사 아무것도두려워말라'를 0.9초 길게 누르면 관리자 작업실로 이동한다 (quote/index.html의 #footBrand와 같은 방식) */
+.foot-company{font-size:15px;font-weight:600;letter-spacing:-.01em;color:var(--ink);padding:10px 14px;line-height:1.4;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;cursor:default;touch-action:manipulation;transition:opacity .3s var(--ease)}
+.foot-company.is-pressing{opacity:.45}
+.foot-sub{font-size:12.5px;color:var(--ink-3);line-height:1.6;text-align:center}
+.foot-info{display:grid;gap:4px;margin-top:14px;font-size:12.5px;line-height:1.6;color:var(--ink-3);text-align:left}
+.foot-info div{display:flex;gap:10px}
+.foot-info dt{flex:0 0 auto;min-width:86px;opacity:.85}
+.foot-info dd{margin:0}
+.foot-info dd.ph{opacity:.68}
+.foot-copy{margin-top:14px;font-size:12px;color:var(--ink-3);opacity:.75;text-align:center}
+
+/* ---------- desktop ---------- */
+@media (min-width:900px){
+  .wrap{max-width:980px;padding:0 36px}
+  .top{padding-top:22px}
+  .hero{padding-top:52px}
+  .hero-grid{display:grid;grid-template-columns:1.03fr .97fr;column-gap:56px;align-items:center}
+  .hero h1{font-size:clamp(46px,4.7vw,58px)}
+  .hero-sub{font-size:18px}
+  .hero-visual{margin-top:0;justify-self:end;width:100%;max-width:440px}
+  .hv-stage{padding:22px 20px 26px}
+  .section{padding-top:96px}
+  .sec-title{font-size:36px}
+  .ps-card{padding:24px 22px 22px}
+  .ps-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:0 2px 12px}
+  .ps-cols span{font-size:13.5px;font-weight:600;letter-spacing:.04em;color:var(--ink-3)}
+  .ps-cols span:last-child{color:var(--bronze-ink)}
+  .ps-list{gap:10px}
+  .ps-item{grid-template-columns:1fr 1fr;gap:14px}
+  .steps{gap:20px}
+  .step{grid-template-columns:1fr 1fr;column-gap:40px;align-items:center;padding:32px 34px}
+  .step:nth-child(even) .step-copy{order:2}
+  .load-band{grid-template-columns:1.05fr .95fr;column-gap:36px;align-items:center;padding:34px 34px 32px}
+  .fcards{grid-template-columns:1fr 1fr;gap:18px}
+  .fcard{padding:28px 28px 26px}
+  .fcard:last-child:nth-child(odd){grid-column:1 / -1}
+  .ba-pane{height:160px}
+  .price-card,.contact-card{padding:32px 32px 30px}
+  .foot{margin-top:100px}
+  .foot-inner{max-width:980px;padding:26px 30px 24px}
+  .foot-info{grid-auto-flow:column;gap:28px;justify-content:center}
+}
+@media (prefers-reduced-motion: reduce){
+  .wave i{animation:none}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-inner">
+    <span class="top-brand">수공간 <span>견적 스튜디오</span></span>
+    <a class="top-cta" href="#contact">도입 문의</a>
+  </div>
+</header>
+
+<main>
+
+  <!-- ============ HERO ============ -->
+  <section class="hero" aria-labelledby="heroTitle">
+    <div class="wrap hero-grid">
+      <div class="hero-copy reveal">
+        <p class="eyebrow"><b>수공간(秀工間) 견적 스튜디오</b><span>인테리어 업체를 위한 자동 견적 도구</span></p>
+        <h1 id="heroTitle">통화 한 번으로,<br>견적서까지.</h1>
+        <p class="hero-sub">현장에서 나눈 통화를 녹음해 올리면, AI가 상담을 정리하고 공정별 금액과 공간 이미지까지 갖춘 견적서로 만들어 줍니다. 고객에게는 링크 하나로 보내면 됩니다.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#contact">도입 문의</a>
+          <a class="btn btn-ghost" href="#flow">사용 흐름 보기</a>
+        </div>
+        <ul class="hero-facts">
+          <li>공정 <b class="num" data-count="21">21</b>종</li>
+          <li>실속·추천·고급 <b class="num" data-count="3">3</b>등급</li>
+          <li>견적서 스킨 <b class="num" data-count="6">6</b>종</li>
+        </ul>
+      </div>
+
+      <div class="hero-visual reveal" style="--d:.12s" aria-hidden="true">
+        <div class="hv-stage">
+          <div class="hv-card hv-call">
+            <span class="hv-rec"></span>
+            <div class="hv-call-main">
+              <span class="hv-k">상담 통화 녹음</span>
+              <span class="hv-t num">02:14</span>
+            </div>
+            <span class="wave"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i><i style="--i:8"></i><i style="--i:9"></i><i style="--i:10"></i><i style="--i:11"></i></span>
+          </div>
+          <div class="hv-link"></div>
+          <div class="hv-card hv-quote">
+            <div class="hv-q-head">
+              <span class="hv-k">AI 견적서</span>
+              <span class="hv-pill">추천안</span>
+            </div>
+            <div class="hv-total"><span class="num" data-count="6320" data-sep="1" data-dur="1400">6,320</span><small>만원</small></div>
+            <div class="hv-chips"><span>철거 320만</span><span>목공 1,050만</span><span>외 19개 공정</span></div>
+            <div class="hv-thumbs"><i></i><i></i><i></i></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PROBLEM → SOLUTION ============ -->
+  <section class="section" id="why" aria-labelledby="whyTitle">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <p class="sec-eyebrow">왜 만들었나</p>
+        <h2 class="sec-title" id="whyTitle">PDF 견적서의 불편함을,<br>한 장의 링크로 풀었습니다.</h2>
+        <p class="sec-desc">고객이 견적서를 열어 보고, 비교하고, 고르는 일이 편해야 합니다. 수공간 견적 스튜디오는 그 과정을 한 페이지로 바꿉니다.</p>
+      </div>
+
+      <div class="ps-card reveal">
+        <div class="ps-cols" aria-hidden="true"><span>흔한 견적서</span><span>수공간 견적 스튜디오</span></div>
+        <ul class="ps-list">
+          <li class="ps-item">
+            <p class="ps-pain"><span class="ps-tag">불편</span>견적서가 PDF·이미지 파일이라 휴대폰에서 보기 불편합니다. 글씨가 작아 확대해야 읽힙니다.</p>
+            <p class="ps-fix"><span class="ps-tag">해결</span>링크를 누르면 앱 설치 없이, 큰 글씨로 한 페이지에서 바로 읽힙니다.</p>
+          </li>
+          <li class="ps-item">
+            <p class="ps-pain"><span class="ps-tag">불편</span>어떤 공간이 어떻게 바뀌는지 사진으로 보기 어렵습니다.</p>
+            <p class="ps-fix"><span class="ps-tag">해결</span>공간별 완성 이미지와 Before/After 비교를 한 화면에서 봅니다.</p>
+          </li>
+          <li class="ps-item">
+            <p class="ps-pain"><span class="ps-tag">불편</span>실속인지 고급인지, 여러 견적을 나란히 비교하기 힘듭니다.</p>
+            <p class="ps-fix"><span class="ps-tag">해결</span>실속·추천·고급 3등급의 총액과 자재 차이를 나란히 비교합니다.</p>
+          </li>
+          <li class="ps-item">
+            <p class="ps-pain"><span class="ps-tag">불편</span>고르고 싶은 추가 공사가 있어도 따로 물어보고, 금액을 다시 계산해야 합니다.</p>
+            <p class="ps-fix"><span class="ps-tag">해결</span>추가 공사를 직접 골라 금액을 확인하고, 그 자리에서 문의까지 이어집니다.</p>
+          </li>
+          <li class="ps-item">
+            <p class="ps-pain"><span class="ps-tag">불편</span>견적이 수정되면 파일을 다시 보내야 하고, 어느 것이 최신인지 헷갈립니다.</p>
+            <p class="ps-fix"><span class="ps-tag">해결</span>다시 발행해도 링크는 그대로, 내용만 최신으로 바뀝니다.</p>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FLOW ============ -->
+  <section class="section" id="flow" aria-labelledby="flowTitle">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <p class="sec-eyebrow">사용 흐름</p>
+        <h2 class="sec-title" id="flowTitle">통화에서 발송까지,<br>네 단계면 됩니다.</h2>
+        <p class="sec-desc">평소처럼 통화하고 정리하시면, 나머지는 견적 스튜디오가 이어서 해 줍니다.</p>
+        <p class="sec-note">아래 화면은 흐름을 간단히 그린 예시입니다.</p>
+      </div>
+
+      <ol class="steps">
+        <!-- STEP 1 -->
+        <li class="step reveal">
+          <div class="step-copy">
+            <span class="step-no">STEP <b class="num">01</b></span>
+            <h3>통화하듯 말하면, 글로 남습니다</h3>
+            <p>상담 메모를 말로 녹음하거나, 통화 녹음 파일을 그대로 올리세요. AI가 음성을 글로 받아 적고, 틀린 부분은 직접 고칠 수 있습니다.</p>
+          </div>
+          <div class="mk" aria-hidden="true">
+            <div class="mk-head">
+              <span class="mk-rec"></span>
+              <span>통화_1218.m4a</span>
+              <span class="wave"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i><i style="--i:8"></i><i style="--i:9"></i><i style="--i:10"></i><i style="--i:11"></i></span>
+            </div>
+            <p class="mk-line">“잠실 34평 아파트예요. 전체 철거하고, 주방은 확장할 생각이에요.”</p>
+            <p class="mk-line">“예산은 6천만 원 정도 보고 있고, 기간은 5주쯤 잡고 있어요.”</p>
+            <p class="mk-note"><span class="mk-tick">✓</span>음성을 글로 받아 적었어요</p>
+          </div>
+        </li>
+
+        <!-- STEP 2 -->
+        <li class="step reveal">
+          <div class="step-copy">
+            <span class="step-no">STEP <b class="num">02</b></span>
+            <h3>AI가 상담을 정리하고, 금액을 나눕니다</h3>
+            <p>상담 메모를 읽고 현장·평형·공사 기간·공정별 금액·고민 포인트를 나눠 정리합니다. 공정 21종의 금액을 다듬고, 상담 내용에 맞는 세부 공정 단계를 자동으로 세팅합니다.</p>
+          </div>
+          <div class="mk" aria-hidden="true">
+            <div class="mk-tags"><span>현장 잠실</span><span>평형 34평</span><span>기간 5주</span><span>예산 6천만 원대</span></div>
+            <ul class="mk-rows">
+              <li><b>철거</b><span class="num">320만원</span></li>
+              <li><b>목공</b><span class="num">1,050만원</span></li>
+              <li><b>그 외 공정</b><span>19개</span></li>
+            </ul>
+            <p class="mk-point">고민 포인트 · “주방을 넓히면 채광이 어떻게 될지”</p>
+          </div>
+        </li>
+
+        <!-- STEP 3 -->
+        <li class="step reveal">
+          <div class="step-copy">
+            <span class="step-no">STEP <b class="num">03</b></span>
+            <h3>수공간 무드의 공간 이미지를 만듭니다</h3>
+            <p>상담 메모와 평면도에서 읽은 공간·요소로 공간별 After 무드 연출 이미지를 만듭니다. 히든 도어 같은 세부 공정 이미지도, 등급별 3세트도 가능합니다. 직접 찍은 현장 사진으로 바꾸거나 Before/After로 비교할 수 있습니다.</p>
+          </div>
+          <div class="mk" aria-hidden="true">
+            <div class="ba">
+              <div class="ba-pane ba-before"><span>Before</span></div>
+              <div class="ba-pane ba-after"><span>After</span></div>
+            </div>
+            <div class="mk-chips"><span class="on">거실</span><span>주방</span><span>침실</span><span>히든 도어</span></div>
+            <div class="mk-grades"><span>실속</span><span class="on">추천</span><span>고급</span></div>
+          </div>
+        </li>
+
+        <!-- STEP 4 -->
+        <li class="step reveal">
+          <div class="step-copy">
+            <span class="step-no">STEP <b class="num">04</b></span>
+            <h3>링크 하나로 고객에게 보냅니다</h3>
+            <p>견적서를 링크로 발행하면 고객은 앱 설치 없이 열어 봅니다. Before/After 사진, 공정별 금액, 추가공사 고르기, 문의까지 한 페이지입니다. 견적서 스킨은 6종(크리스마스 밤 포함), 모션 연출도 고를 수 있습니다.</p>
+          </div>
+          <div class="mk" aria-hidden="true">
+            <div class="mk-url">
+              <span class="mk-dot"></span>
+              <span class="url">laim.co.kr/quote/?id=…</span>
+              <span class="copy">링크 복사</span>
+            </div>
+            <div class="mk-pv">
+              <div class="pv-top"><span class="pv-dot"></span>고객이 여는 화면</div>
+              <b>수공간 견적서 · 추천안</b>
+              <ul><li>Before / After 사진</li><li>공정별 금액</li><li>추가공사 고르기</li><li>문의</li></ul>
+            </div>
+            <div class="mk-skins">
+              <span class="mk-skins-label">스킨 6종</span>
+              <span class="skin s1 on"></span><span class="skin s2"></span><span class="skin s3"></span><span class="skin s4"></span><span class="skin s5"></span><span class="skin s6"></span>
+            </div>
+          </div>
+        </li>
+      </ol>
+
+      <!-- 불러오기 · 자동 세팅 -->
+      <div class="load-band reveal">
+        <div class="lb-copy">
+          <p class="sec-eyebrow">불러오기 · 자동 세팅</p>
+          <h3 class="lb-title">한 번 적어 둔 값은,<br>다음 견적에 그대로 불러옵니다.</h3>
+          <p class="lb-desc">말로 상담하거나, 보관함에 저장해 둔 견적서와 상담 메모·현장·금액·자주 쓰는 문구를 불러오면 견적서 안에 자동으로 채워집니다. 공간 이미지와 함께 고객이 보기 편한 링크로 바로 발행합니다.</p>
+        </div>
+        <div class="mk lb-mk" aria-hidden="true">
+          <p class="lb-cap">저장해 둔 값 불러오기</p>
+          <div class="mk-tags"><span>상담 메모</span><span>현장 정보</span><span>공정 금액</span><span>자주 쓰는 문구</span></div>
+          <ul class="mk-rows">
+            <li><b>현장</b><span>잠실 34평 아파트</span></li>
+            <li><b>평형 · 기간</b><span>34평 · 5주</span></li>
+            <li><b>철거 · 목공</b><span class="num">320만 · 1,050만</span></li>
+          </ul>
+          <p class="mk-note"><span class="mk-tick">✓</span>견적서에 자동으로 채워졌어요</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FEATURES ============ -->
+  <section class="section" id="features" aria-labelledby="featTitle">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <p class="sec-eyebrow">기능</p>
+        <h2 class="sec-title" id="featTitle">견적서 한 장에 필요한 것을,<br>모두 담았습니다.</h2>
+        <p class="sec-desc">상담 받아쓰기부터 AI 정리·공간 이미지·발행·보관까지, 한 곳에서 이어집니다.</p>
+      </div>
+
+      <div class="fcards">
+        <article class="fcard reveal">
+          <span class="f-label">음성 → 글</span>
+          <h3>통화 녹음 받아쓰기</h3>
+          <p>상담 메모를 말로 녹음하거나 녹음 파일을 올리면, AI가 음성을 글로 받아 적습니다.</p>
+        </article>
+        <article class="fcard reveal" style="--d:.05s">
+          <span class="f-label">불러오기</span>
+          <h3>불러오기 · 자동 세팅</h3>
+          <p>보관함에 저장해 둔 견적서와 현장·금액·자주 쓰는 문구를 불러오면 견적서 안에 자동으로 채워집니다.</p>
+        </article>
+        <article class="fcard reveal">
+          <span class="f-label">상담 정리</span>
+          <h3>AI 상담 정리</h3>
+          <p>현장·평형·공사 기간·공정별 금액·고민 포인트를 자동으로 나눠 정리합니다. 평면도·도면 이미지를 올리면 읽은 공간·요소를 상담 메모에 담아 줍니다.</p>
+        </article>
+        <article class="fcard reveal" style="--d:.05s">
+          <span class="f-label">공정</span>
+          <h3>공정 21종 · 세부 공정 단계</h3>
+          <p>공정별 금액을 다듬고, 상담 내용에 맞는 세부 공정 단계를 자동으로 세팅합니다.</p>
+        </article>
+        <article class="fcard reveal">
+          <span class="f-label">등급</span>
+          <h3>실속·추천·고급 3등급 견적</h3>
+          <p>등급별 총액과 자재 차이를 비교하고, 등급마다 공정 금액과 공간 이미지를 따로 가집니다.</p>
+        </article>
+        <article class="fcard reveal" style="--d:.05s">
+          <span class="f-label">공간 이미지</span>
+          <h3>AI 공간 이미지</h3>
+          <p>수공간 무드의 공간별 After 이미지와 히든 도어 같은 세부 공정 이미지를 만듭니다. 등급별 3세트, 직접 찍은 사진으로 바꾸기, Before/After 비교까지 됩니다.</p>
+        </article>
+        <article class="fcard reveal">
+          <span class="f-label">발행</span>
+          <h3>견적서 발행 · 공유 링크</h3>
+          <p>스킨 테마 6종과 모션 연출로 견적서를 링크로 발행합니다. 고객은 앱 설치 없이 Before/After 사진, 공정별 금액, 추가공사 고르기, 문의까지 한 페이지에서 봅니다. 다시 발행해도 링크는 그대로입니다.</p>
+        </article>
+        <article class="fcard reveal" style="--d:.05s">
+          <span class="f-label">보관</span>
+          <h3>보관함</h3>
+          <p>작업 중인 견적서와 발행한 견적서를 한곳에서 관리합니다. 임시 저장도 됩니다.</p>
+        </article>
+        <article class="fcard reveal">
+          <span class="f-label">팀</span>
+          <h3>팀 계정</h3>
+          <p>대표 운영자(owner)가 운영자(operator) 아이디를 발급하고 관리합니다.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PRICING ============ -->
+  <section class="section" id="pricing" aria-labelledby="priceTitle">
+    <div class="wrap narrow">
+      <div class="sec-head reveal">
+        <p class="sec-eyebrow">요금제</p>
+        <h2 class="sec-title" id="priceTitle">업체 규모에 맞춰,<br>상담 후 안내드립니다.</h2>
+        <p class="sec-desc">수공간 견적 스튜디오는 구독제로 제공합니다. 업체 규모와 필요한 운영자 계정 수를 확인한 뒤 맞는 요금제를 안내드립니다.</p>
+      </div>
+      <div class="price-card reveal">
+        <div class="price-slot">
+          <span>월 구독료</span>
+          <!-- 가격은 상담 후 안내 — 숫자를 넣지 않는다 -->
+          <strong>상담 후 업체 규모에 맞춰 안내드립니다</strong>
+        </div>
+        <ul class="price-list">
+          <li>통화 받아쓰기 · 불러오기 · AI 상담 정리 · 공간 이미지 · 공유 링크 · 보관함</li>
+          <li>대표 운영자(owner) · 운영자(operator) 계정 발급과 관리</li>
+          <li>견적서 스킨 6종 · 모션 연출</li>
+        </ul>
+        <p class="price-note">정확한 요금과 도입 일정은 상담에서 안내드려요.</p>
+        <a class="btn btn-primary btn-block" href="#contact">도입 문의하기</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CONTACT ============ -->
+  <section class="section" id="contact" aria-labelledby="contactTitle">
+    <div class="wrap narrow">
+      <div class="sec-head reveal">
+        <p class="sec-eyebrow">도입 문의</p>
+        <h2 class="sec-title" id="contactTitle">편하게 문의해 주세요.</h2>
+        <p class="sec-desc">업체 이름과 운영 중인 현장 수, 필요한 운영자 계정 수를 알려 주시면 더 정확하게 안내드립니다.</p>
+      </div>
+      <div class="contact-card reveal">
+        <dl class="contact-list">
+          <!-- TODO(대표님 확인): 전화번호·이메일 주소를 받아 아래 '준비 중' 자리에 채운다 -->
+          <div class="contact-row"><dt>전화</dt><dd class="ph" data-todo="phone">번호 준비 중</dd></div>
+          <div class="contact-row"><dt>이메일</dt><dd class="ph" data-todo="email">주소 준비 중</dd></div>
+        </dl>
+        <p class="contact-help">문의처는 준비 중입니다. 곧 전화와 이메일로 바로 연결해 드릴게요.</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="foot-inner">
+    <!-- 숨은 관리자 입구: 회사명을 0.9초 길게 누르면 관리자 작업실로 이동 (별도 '관리자' 버튼 없음) -->
+    <p class="foot-company" id="footAdmin">주식회사 아무것도두려워말라</p>
+    <p class="foot-sub">수공간(秀工間)은 주식회사 아무것도두려워말라의 인테리어 브랜드입니다.</p>
+    <!-- TODO(대표님 확인): 대표자·사업자등록번호·주소는 지어내지 말고 확인된 값만 채운다 -->
+    <dl class="foot-info">
+      <div><dt>대표자</dt><dd class="ph" data-todo="ceo">정보 준비 중</dd></div>
+      <div><dt>사업자등록번호</dt><dd class="ph" data-todo="bizno">정보 준비 중</dd></div>
+      <div><dt>주소</dt><dd class="ph" data-todo="address">정보 준비 중</dd></div>
+    </dl>
+    <p class="foot-copy">© 2026 주식회사 아무것도두려워말라</p>
+  </div>
+</footer>
+
+<script>
+(function(){
+  /* 관리자 작업실 입구 — 푸터의 회사명('주식회사 아무것도두려워말라')을 0.9초 길게 누르면 이동한다.
+     지금은 관리자 작업실이 견적 페이지 안에 있어 '../quote/'로 보낸다.
+     작업실 주소가 정해지면 이 한 줄만 바꾸면 된다. (예: '/quote/admin/') */
+  var ADMIN_ENTRY_URL = '../quote/';
+
+  var entry = document.getElementById('footAdmin');
+  if (entry){
+    var pressTimer = null;
+    var cancelPress = function(){
+      if (pressTimer){ clearTimeout(pressTimer); pressTimer = null; }
+      entry.classList.remove('is-pressing');
+    };
+    entry.addEventListener('pointerdown', function(e){
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      cancelPress();
+      entry.classList.add('is-pressing');
+      pressTimer = setTimeout(function(){
+        pressTimer = null;
+        entry.classList.remove('is-pressing');
+        window.location.href = ADMIN_ENTRY_URL;
+      }, 900);
+    });
+    ['pointerup','pointercancel','pointerleave','dragstart','blur'].forEach(function(ev){
+      entry.addEventListener(ev, cancelPress);
+    });
+    entry.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+  }
+
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* 스크롤 리빌 */
+  var items = document.querySelectorAll('.reveal');
+  if (!('IntersectionObserver' in window) || reduce){
+    for (var i = 0; i < items.length; i++) items[i].classList.add('in');
+  } else {
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if (en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); }
+      });
+    }, {rootMargin:'0px 0px -8% 0px', threshold:.08});
+    for (var j = 0; j < items.length; j++) io.observe(items[j]);
+  }
+
+  /* 숫자 애니메이션 (reduced-motion이면 HTML에 적힌 최종 값을 그대로 둔다) */
+  var counters = document.querySelectorAll('[data-count]');
+  var fmt = function(n, sep){ return sep ? String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : String(n); };
+  var animateCount = function(el){
+    var target = Number(el.getAttribute('data-count'));
+    if (!isFinite(target)) return;
+    var dur = Number(el.getAttribute('data-dur') || 1100);
+    var sep = el.hasAttribute('data-sep');
+    var start = null;
+    var tick = function(ts){
+      if (start === null) start = ts;
+      var p = Math.min(1, (ts - start) / dur);
+      var e = 1 - Math.pow(1 - p, 3);
+      el.textContent = fmt(Math.round(target * e), sep);
+      if (p < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  };
+  if (!reduce && 'IntersectionObserver' in window){
+    var cio = new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if (en.isIntersecting){ animateCount(en.target); cio.unobserve(en.target); }
+      });
+    }, {threshold:.5});
+    for (var k = 0; k < counters.length; k++) cio.observe(counters[k]);
+  }
+})();
+</script>
+</body>
+</html>
