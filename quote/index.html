@@ -844,6 +844,99 @@ html[data-theme="mono"],.theme-preview[data-theme="mono"]{
   --display:"Pretendard","Helvetica Neue",Helvetica,Arial,sans-serif;
   --err:#B3261E;
 }
+/* ---------- 6) 크리스마스 밤 스킨 (XMAS NIGHT) — 검정 밤하늘 · 눈 · 트리 불빛 ---------- */
+html[data-theme="xmasnight"],.theme-preview[data-theme="xmasnight"]{
+  --bg:#06080F;--bg-soft:#0C1120;--card:rgba(15,20,33,.66);--card-2:rgba(19,25,41,.76);
+  --ink:#F4EBD9;--ink-2:#D6C9B1;--ink-3:#A69880;
+  --bronze:#E2B469;--bronze-ink:#F0CC8A;--bronze-soft:#6E5A34;--bronze-tint:#1A1712;
+  --stage-a:#0E1424;--stage-b:#05070D;
+  --bar-bg:rgba(7,10,18,.86);--hint-bg:rgba(7,10,18,.8);
+  --shadow:0 16px 44px rgba(0,0,0,.42);--shadow-lift:0 24px 64px rgba(0,0,0,.56);
+  --radius:24px;--ease:cubic-bezier(.22,1,.36,1);
+  --display:"Hahmlet",Georgia,"Times New Roman","Nanum Myeongjo","AppleMyungjo",serif;
+  --err:#E89B86;
+}
+html[data-theme="xmasnight"]{background:#05070D}
+html[data-theme="xmasnight"] body{background:transparent}
+.xmas-bg{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;display:none}
+html[data-theme="xmasnight"] .xmas-bg{display:block}
+.xmas-bg .xg-sky{position:absolute;inset:0;background:
+  radial-gradient(120% 58% at 80% 2%,rgba(244,214,150,.20),rgba(244,214,150,0) 56%),
+  radial-gradient(90% 46% at 16% 0%,rgba(70,96,150,.26),rgba(70,96,150,0) 62%),
+  linear-gradient(180deg,#060912 0%,#0A101F 36%,#0B0F19 68%,#04060B 100%)}
+.xmas-bg .xg-stars{position:absolute;inset:0;background-image:
+  radial-gradient(1px 1px at 32.7% 7.4%, rgba(255,250,235,0.39), rgba(255,250,235,0) 100%),
+  radial-gradient(1px 1px at 53.5% 17.1%, rgba(255,250,235,0.9), rgba(255,250,235,0) 100%),
+  radial-gradient(1.4px 1.4px at 22.0% 4.4%, rgba(255,250,235,0.39), rgba(255,250,235,0) 100%),
+  radial-gradient(1px 1px at 9.9% 19.8%, rgba(255,250,235,0.92), rgba(255,250,235,0) 100%),
+  radial-gradient(1px 1px at 62.8% 27.0%, rgba(255,250,235,0.7), rgba(255,250,235,0) 100%),
+  radial-gradient(1px 1px at 39.9% 44.9%, rgba(255,250,235,0.68), rgba(255,250,235,0) 100%),
+  radial-gradient(1px 1px at 14.1% 19.6%, rgba(255,250,235,0.69), rgba(255,250,235,0) 100%),
+  radial-gradient(1px 1px at 55.9% 31.5%, rgba(255,250,235,0.7), rgba(255,250,235,0) 100%),
+  radial-gradient(1px 1px at 63.6% 17.4%, rgba(255,250,235,0.69), rgba(255,250,235,0) 100%),
+  radial-gradient(1.4px 1.4px at 61.7% 23.1%, rgba(255,250,235,0.82), rgba(255,250,235,0) 100%),
+  radial-gradient(1.2px 1.2px at 46.6% 42.5%, rgba(255,250,235,0.53), rgba(255,250,235,0) 100%),
+  radial-gradient(1px 1px at 78.8% 32.3%, rgba(255,250,235,0.4), rgba(255,250,235,0) 100%),
+  radial-gradient(1.2px 1.2px at 30.4% 23.0%, rgba(255,250,235,0.79), rgba(255,250,235,0) 100%),
+  radial-gradient(1px 1px at 29.2% 45.1%, rgba(255,250,235,0.66), rgba(255,250,235,0) 100%),
+  radial-gradient(1.4px 1.4px at 17.2% 16.1%, rgba(255,250,235,0.6), rgba(255,250,235,0) 100%),
+  radial-gradient(1.2px 1.2px at 95.3% 4.0%, rgba(255,250,235,0.55), rgba(255,250,235,0) 100%),
+  radial-gradient(1.4px 1.4px at 35.3% 23.1%, rgba(255,250,235,0.39), rgba(255,250,235,0) 100%),
+  radial-gradient(1px 1px at 10.2% 12.8%, rgba(255,250,235,0.39), rgba(255,250,235,0) 100%),
+  radial-gradient(1.4px 1.4px at 69.7% 29.9%, rgba(255,250,235,0.52), rgba(255,250,235,0) 100%),
+  radial-gradient(1px 1px at 38.8% 30.9%, rgba(255,250,235,0.91), rgba(255,250,235,0) 100%),
+  radial-gradient(1.4px 1.4px at 35.8% 28.3%, rgba(255,250,235,0.39), rgba(255,250,235,0) 100%),
+  radial-gradient(1px 1px at 76.3% 6.4%, rgba(255,250,235,0.59), rgba(255,250,235,0) 100%),
+  radial-gradient(1px 1px at 90.8% 23.1%, rgba(255,250,235,0.62), rgba(255,250,235,0) 100%),
+  radial-gradient(1.4px 1.4px at 54.8% 40.7%, rgba(255,250,235,0.87), rgba(255,250,235,0) 100%),
+  radial-gradient(1.2px 1.2px at 28.3% 19.4%, rgba(255,250,235,0.76), rgba(255,250,235,0) 100%),
+  radial-gradient(1px 1px at 38.3% 11.0%, rgba(255,250,235,0.46), rgba(255,250,235,0) 100%),
+  radial-gradient(1.4px 1.4px at 23.7% 11.1%, rgba(255,250,235,0.85), rgba(255,250,235,0) 100%),
+  radial-gradient(1px 1px at 18.9% 13.3%, rgba(255,250,235,0.6), rgba(255,250,235,0) 100%),
+  radial-gradient(1px 1px at 37.2% 26.3%, rgba(255,250,235,0.76), rgba(255,250,235,0) 100%),
+  radial-gradient(1px 1px at 51.5% 28.6%, rgba(255,250,235,0.62), rgba(255,250,235,0) 100%),
+  radial-gradient(1.4px 1.4px at 86.4% 43.8%, rgba(255,250,235,0.59), rgba(255,250,235,0) 100%),
+  radial-gradient(1.4px 1.4px at 39.6% 22.4%, rgba(255,250,235,0.39), rgba(255,250,235,0) 100%),
+  radial-gradient(1px 1px at 7.6% 10.0%, rgba(255,250,235,0.42), rgba(255,250,235,0) 100%),
+  radial-gradient(1px 1px at 59.9% 5.2%, rgba(255,250,235,0.67), rgba(255,250,235,0) 100%),
+  radial-gradient(1px 1px at 94.0% 28.4%, rgba(255,250,235,0.87), rgba(255,250,235,0) 100%),
+  radial-gradient(1.2px 1.2px at 61.2% 7.3%, rgba(255,250,235,0.92), rgba(255,250,235,0) 100%),
+  radial-gradient(1px 1px at 60.0% 22.1%, rgba(255,250,235,0.86), rgba(255,250,235,0) 100%),
+  radial-gradient(1.4px 1.4px at 98.3% 21.7%, rgba(255,250,235,0.54), rgba(255,250,235,0) 100%),
+  radial-gradient(1.2px 1.2px at 15.1% 34.6%, rgba(255,250,235,0.64), rgba(255,250,235,0) 100%),
+  radial-gradient(1px 1px at 68.8% 24.0%, rgba(255,250,235,0.92), rgba(255,250,235,0) 100%),
+  radial-gradient(1px 1px at 52.8% 7.2%, rgba(255,250,235,0.8), rgba(255,250,235,0) 100%),
+  radial-gradient(1px 1px at 30.2% 29.8%, rgba(255,250,235,0.77), rgba(255,250,235,0) 100%),
+  radial-gradient(1px 1px at 26.6% 17.2%, rgba(255,250,235,0.56), rgba(255,250,235,0) 100%),
+  radial-gradient(1.2px 1.2px at 22.8% 25.1%, rgba(255,250,235,0.73), rgba(255,250,235,0) 100%),
+  radial-gradient(1px 1px at 61.1% 36.4%, rgba(255,250,235,0.83), rgba(255,250,235,0) 100%),
+  radial-gradient(1px 1px at 81.2% 34.2%, rgba(255,250,235,0.47), rgba(255,250,235,0) 100%);
+  background-repeat:no-repeat;animation:xgTwinkle 7s ease-in-out infinite}
+@keyframes xgTwinkle{0%,100%{opacity:.6}50%{opacity:1}}
+.xmas-bg .xg-moon{position:absolute;top:6%;right:13%;width:70px;height:70px;border-radius:50%;
+  background:radial-gradient(circle at 40% 38%,#FFF7E4,#F1DCAE 56%,#D6BA82 100%);
+  box-shadow:0 0 36px 16px rgba(246,224,172,.22),0 0 120px 64px rgba(240,214,160,.10)}
+.xmas-bg .xg-trees{position:absolute;left:0;right:0;bottom:0;height:min(58vh,480px)}
+.xmas-bg .xg-trees svg{display:block;width:100%;height:100%}
+.xmas-bg .xg-trees .xg-l{animation:xgGlow 2.6s ease-in-out infinite}
+@keyframes xgGlow{0%,100%{opacity:.28}50%{opacity:1}}
+body[data-season="xmasnight"]::before{content:none}
+html[data-theme="xmasnight"] .hero-total-card,
+html[data-theme="xmasnight"] .gallery-card,
+html[data-theme="xmasnight"] .mood,
+html[data-theme="xmasnight"] .opt-card,
+html[data-theme="xmasnight"] .cons-card,
+html[data-theme="xmasnight"] .pcard,
+html[data-theme="xmasnight"] .tl-item,
+html[data-theme="xmasnight"] .cta-summary,
+html[data-theme="xmasnight"] .grade-box{border:1px solid rgba(232,192,120,.16);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+html[data-theme="xmasnight"] .hero-site,
+html[data-theme="xmasnight"] .sec-title{font-family:var(--display);letter-spacing:-.02em}
+html[data-theme="xmasnight"] .total-num{color:#F5D79A}
+html[data-theme="xmasnight"] .cta-btn{background:linear-gradient(135deg,#EBC27C,#C9964B);color:#17120A}
+html[data-theme="xmasnight"] .gbtn.is-active{background:rgba(230,180,105,.16);color:#F6E2B8}
+html[data-theme="xmasnight"] .photo-chip,html[data-theme="xmasnight"] .compare-chip{background:rgba(8,11,18,.7)}
+
 @media (prefers-color-scheme: dark){
 html[data-theme="gallery"],.theme-preview[data-theme="gallery"]{
   --bg:#0A0A0A;--bg-soft:#141414;--card:#0A0A0A;--card-2:#101010;
@@ -1174,6 +1267,7 @@ html[data-theme="mono"] .sheet-close{border:1px solid var(--line)}
      소비자용 모바일 견적서
      ============================================================ -->
 <main id="consumerView">
+  <div class="xmas-bg" id="xmasBg" aria-hidden="true"><div class="xg-sky"></div><div class="xg-stars"></div><div class="xg-moon"></div><div class="xg-trees"><svg viewBox="0 0 390 300" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg"><path d="M20,150 L12.0,182.2 L16.6,186.8 L4.0,214.5 L13.3,219.0 L-4.0,246.8 L9.9,251.2 L-12.0,279.0 L-6.9,279.0 L-6.9,300.0 L46.9,300.0 L46.9,279.0 L52.0,279.0 L30.1,251.2 L44.0,246.8 L26.7,219.0 L36.0,214.5 L23.4,186.8 L28.0,182.2 Z" fill="#0A0F1C"/><circle class="xg-l" cx="24.9" cy="209.9" r="2.59" fill="#FFE7BE" style="animation-delay:1.51s"/><circle class="xg-l" cx="21.1" cy="179.8" r="1.88" fill="#FFE7BE" style="animation-delay:3.06s"/><circle class="xg-l" cx="15.3" cy="197.0" r="1.75" fill="#F7BE63" style="animation-delay:1.08s"/><circle class="xg-l" cx="30.2" cy="208.9" r="2.17" fill="#FFD48A" style="animation-delay:1.53s"/><circle class="xg-l" cx="28.1" cy="226.0" r="1.59" fill="#FFD48A" style="animation-delay:2.91s"/><circle class="xg-l" cx="20" cy="150.0" r="3.4" fill="#FFE3A8" style="animation-delay:1.56s"/><path d="M78,110 L68.2,150.8 L73.9,156.5 L58.5,191.7 L69.8,197.4 L48.8,232.6 L65.7,238.2 L39.0,273.4 L45.2,273.4 L45.2,300.0 L110.8,300.0 L110.8,273.4 L117.0,273.4 L90.3,238.2 L107.2,232.6 L86.2,197.4 L97.5,191.7 L82.1,156.5 L87.8,150.8 Z" fill="#0A0F1C"/><circle class="xg-l" cx="77.2" cy="218.7" r="1.7" fill="#FFE7BE" style="animation-delay:0.28s"/><circle class="xg-l" cx="88.2" cy="243.7" r="2.01" fill="#FFD48A" style="animation-delay:2.32s"/><circle class="xg-l" cx="73.5" cy="144.7" r="1.67" fill="#EBA752" style="animation-delay:2.58s"/><circle class="xg-l" cx="81.6" cy="141.7" r="2.58" fill="#FFE7BE" style="animation-delay:0.5s"/><circle class="xg-l" cx="64.4" cy="193.0" r="2.38" fill="#FFD48A" style="animation-delay:1.69s"/><circle class="xg-l" cx="78" cy="110.0" r="3.4" fill="#FFE3A8" style="animation-delay:1.87s"/><path d="M140,180 L133.5,205.8 L137.3,209.4 L127.0,231.6 L134.5,235.2 L120.5,257.4 L131.8,261.0 L114.0,283.2 L118.2,283.2 L118.2,300.0 L161.8,300.0 L161.8,283.2 L166.0,283.2 L148.2,261.0 L159.5,257.4 L145.5,235.2 L153.0,231.6 L142.7,209.4 L146.5,205.8 Z" fill="#0A0F1C"/><circle class="xg-l" cx="145.8" cy="223.2" r="2.41" fill="#F7BE63" style="animation-delay:0.09s"/><circle class="xg-l" cx="140.0" cy="205.4" r="2.34" fill="#FFE7BE" style="animation-delay:0.83s"/><circle class="xg-l" cx="134.4" cy="222.0" r="2.5" fill="#FFE7BE" style="animation-delay:2.87s"/><circle class="xg-l" cx="140" cy="180.0" r="3.4" fill="#FFE3A8" style="animation-delay:1.32s"/><path d="M212,132 L203.2,168.1 L208.3,173.2 L194.5,204.2 L204.7,209.3 L185.8,240.4 L201.0,245.4 L177.0,276.5 L182.6,276.5 L182.6,300.0 L241.4,300.0 L241.4,276.5 L247.0,276.5 L223.0,245.4 L238.2,240.4 L219.3,209.3 L229.5,204.2 L215.7,173.2 L220.8,168.1 Z" fill="#0A0F1C"/><circle class="xg-l" cx="212.6" cy="235.4" r="2.41" fill="#F7BE63" style="animation-delay:1.7s"/><circle class="xg-l" cx="200.2" cy="202.6" r="1.98" fill="#F7BE63" style="animation-delay:1.95s"/><circle class="xg-l" cx="199.9" cy="231.0" r="1.66" fill="#FFD48A" style="animation-delay:1.78s"/><circle class="xg-l" cx="212.3" cy="180.3" r="2.11" fill="#FFD48A" style="animation-delay:2.83s"/><circle class="xg-l" cx="210.1" cy="150.0" r="1.55" fill="#FFD48A" style="animation-delay:1.62s"/><circle class="xg-l" cx="212" cy="132.0" r="3.4" fill="#FFE3A8" style="animation-delay:1.12s"/><path d="M272,172 L265.0,199.5 L269.1,203.4 L258.0,227.0 L266.1,230.9 L251.0,254.6 L263.2,258.4 L244.0,282.1 L248.5,282.1 L248.5,300.0 L295.5,300.0 L295.5,282.1 L300.0,282.1 L280.8,258.4 L293.0,254.6 L277.9,230.9 L286.0,227.0 L274.9,203.4 L279.0,199.5 Z" fill="#0A0F1C"/><circle class="xg-l" cx="283.2" cy="246.1" r="1.99" fill="#F7BE63" style="animation-delay:2.22s"/><circle class="xg-l" cx="272.6" cy="219.6" r="2.03" fill="#F7BE63" style="animation-delay:2.24s"/><circle class="xg-l" cx="285.6" cy="256.1" r="1.79" fill="#F7BE63" style="animation-delay:2.69s"/><circle class="xg-l" cx="272" cy="172.0" r="3.4" fill="#FFE3A8" style="animation-delay:0.27s"/><path d="M326,116 L316.8,155.6 L322.1,161.1 L307.5,195.1 L318.2,200.6 L298.2,234.7 L314.3,240.2 L289.0,274.2 L294.9,274.2 L294.9,300.0 L357.1,300.0 L357.1,274.2 L363.0,274.2 L337.7,240.2 L353.8,234.7 L333.8,200.6 L344.5,195.1 L329.9,161.1 L335.2,155.6 Z" fill="#0A0F1C"/><circle class="xg-l" cx="325.5" cy="143.7" r="1.58" fill="#F7BE63" style="animation-delay:1.37s"/><circle class="xg-l" cx="323.4" cy="154.9" r="1.63" fill="#F7BE63" style="animation-delay:3.01s"/><circle class="xg-l" cx="321.9" cy="208.1" r="1.78" fill="#F7BE63" style="animation-delay:3.1s"/><circle class="xg-l" cx="332.1" cy="155.8" r="1.94" fill="#EBA752" style="animation-delay:0.52s"/><circle class="xg-l" cx="317.2" cy="211.1" r="2.28" fill="#EBA752" style="animation-delay:1.09s"/><circle class="xg-l" cx="326" cy="116.0" r="3.4" fill="#FFE3A8" style="animation-delay:0.39s"/><path d="M384,160 L376.5,190.1 L380.9,194.3 L369.0,220.2 L377.7,224.4 L361.5,250.3 L374.6,254.5 L354.0,280.4 L358.8,280.4 L358.8,300.0 L409.2,300.0 L409.2,280.4 L414.0,280.4 L393.4,254.5 L406.5,250.3 L390.3,224.4 L399.0,220.2 L387.1,194.3 L391.5,190.1 Z" fill="#0A0F1C"/><circle class="xg-l" cx="387.2" cy="199.5" r="1.52" fill="#EBA752" style="animation-delay:1.41s"/><circle class="xg-l" cx="383.3" cy="171.3" r="2.19" fill="#FFD48A" style="animation-delay:0.36s"/><circle class="xg-l" cx="374.7" cy="255.9" r="2.46" fill="#FFD48A" style="animation-delay:0.85s"/><circle class="xg-l" cx="384" cy="160.0" r="3.4" fill="#FFE3A8" style="animation-delay:0.08s"/><path d="M0,292 Q95,272 195,288 T390,280 L390,300 L0,300 Z" fill="#04060C"/><path d="M-6,50 L-20.0,103.8 L-11.9,111.2 L-34.0,157.5 L-17.8,165.0 L-48.0,211.2 L-23.6,218.8 L-62.0,265.0 L-53.0,265.0 L-53.0,300.0 L41.0,300.0 L41.0,265.0 L50.0,265.0 L11.6,218.8 L36.0,211.2 L5.8,165.0 L22.0,157.5 L-0.1,111.2 L8.0,103.8 Z" fill="#03050A"/><circle class="xg-l" cx="-18.7" cy="197.8" r="1.64" fill="#EBA752" style="animation-delay:2.72s"/><circle class="xg-l" cx="15.8" cy="180.6" r="1.95" fill="#EBA752" style="animation-delay:2.24s"/><circle class="xg-l" cx="-11.3" cy="82.2" r="2.26" fill="#EBA752" style="animation-delay:2.86s"/><circle class="xg-l" cx="-17.3" cy="112.3" r="1.6" fill="#FFE7BE" style="animation-delay:0.27s"/><circle class="xg-l" cx="-32.1" cy="210.8" r="2.45" fill="#EBA752" style="animation-delay:0.04s"/><circle class="xg-l" cx="-11.7" cy="233.9" r="2.51" fill="#F7BE63" style="animation-delay:0.14s"/><circle class="xg-l" cx="16.4" cy="186.2" r="2.57" fill="#FFE7BE" style="animation-delay:0.16s"/><circle class="xg-l" cx="-6" cy="50.0" r="3.4" fill="#FFE3A8" style="animation-delay:0.4s"/><path d="M62,94 L50.0,138.3 L57.0,144.5 L38.0,182.6 L51.9,188.8 L26.0,226.9 L46.9,233.1 L14.0,271.2 L21.7,271.2 L21.7,300.0 L102.3,300.0 L102.3,271.2 L110.0,271.2 L77.1,233.1 L98.0,226.9 L72.1,188.8 L86.0,182.6 L67.0,144.5 L74.0,138.3 Z" fill="#03050A"/><circle class="xg-l" cx="57.6" cy="151.3" r="2.34" fill="#FFE7BE" style="animation-delay:1.43s"/><circle class="xg-l" cx="52.4" cy="201.1" r="2.38" fill="#FFE7BE" style="animation-delay:0.12s"/><circle class="xg-l" cx="62.0" cy="110.7" r="2.58" fill="#EBA752" style="animation-delay:0.79s"/><circle class="xg-l" cx="66.7" cy="169.9" r="2.22" fill="#EBA752" style="animation-delay:1.75s"/><circle class="xg-l" cx="87.1" cy="231.0" r="1.84" fill="#F7BE63" style="animation-delay:3.14s"/><circle class="xg-l" cx="62" cy="94.0" r="3.4" fill="#FFE3A8" style="animation-delay:0.69s"/><path d="M336,80 L323.5,127.3 L330.8,133.9 L311.0,174.6 L325.5,181.2 L298.5,221.9 L320.2,228.5 L286.0,269.2 L294.0,269.2 L294.0,300.0 L378.0,300.0 L378.0,269.2 L386.0,269.2 L351.8,228.5 L373.5,221.9 L346.5,181.2 L361.0,174.6 L341.2,133.9 L348.5,127.3 Z" fill="#03050A"/><circle class="xg-l" cx="346.9" cy="218.0" r="2.2" fill="#EBA752" style="animation-delay:3.17s"/><circle class="xg-l" cx="356.5" cy="240.0" r="1.52" fill="#FFE7BE" style="animation-delay:1.38s"/><circle class="xg-l" cx="337.5" cy="103.3" r="1.92" fill="#FFE7BE" style="animation-delay:1.92s"/><circle class="xg-l" cx="315.7" cy="197.4" r="1.7" fill="#FFE7BE" style="animation-delay:1.43s"/><circle class="xg-l" cx="345.5" cy="134.0" r="2.57" fill="#FFE7BE" style="animation-delay:0.78s"/><circle class="xg-l" cx="336" cy="80.0" r="3.4" fill="#FFE3A8" style="animation-delay:1.93s"/><path d="M402,38 L387.2,94.3 L395.8,102.2 L372.5,150.7 L389.6,158.5 L357.8,207.0 L383.4,214.9 L343.0,263.3 L352.4,263.3 L352.4,300.0 L451.6,300.0 L451.6,263.3 L461.0,263.3 L420.6,214.9 L446.2,207.0 L414.4,158.5 L431.5,150.7 L408.2,102.2 L416.8,94.3 Z" fill="#03050A"/><circle class="xg-l" cx="398.1" cy="110.4" r="1.5" fill="#EBA752" style="animation-delay:0.27s"/><circle class="xg-l" cx="405.9" cy="105.0" r="1.77" fill="#FFD48A" style="animation-delay:0.29s"/><circle class="xg-l" cx="380.3" cy="199.6" r="2.15" fill="#EBA752" style="animation-delay:0.07s"/><circle class="xg-l" cx="394.8" cy="109.5" r="2.14" fill="#F7BE63" style="animation-delay:2.1s"/><circle class="xg-l" cx="422.6" cy="181.9" r="1.93" fill="#FFE7BE" style="animation-delay:2.31s"/><circle class="xg-l" cx="393.5" cy="142.9" r="2.18" fill="#F7BE63" style="animation-delay:0.14s"/><circle class="xg-l" cx="426.4" cy="202.8" r="2.19" fill="#F7BE63" style="animation-delay:2.91s"/><circle class="xg-l" cx="402" cy="38.0" r="3.4" fill="#FFE3A8" style="animation-delay:1.51s"/></svg></div></div>
   <canvas class="season-fx" id="seasonFx" aria-hidden="true"></canvas>
   <div class="preview-bar" id="previewBar" hidden role="status">
     <span>미리 보기 중 · 아직 발행 전이에요</span>
@@ -2682,7 +2776,8 @@ var THEMES = [
   { id:'wood', name:'우드', en:'WOOD', desc:'웜 미니멀 우드·브론즈 톤 · 부드러운 상승 모션', sw:['#F4F1EA','#1C1A17','#74593C'] },
   { id:'concrete', name:'시멘트', en:'CONCRETE', desc:'중성 회색 · 각진 4px 모서리 · 모노 숫자 · 짧은 페이드', sw:['#E8E7E4','#1B1B1A','#5C5A55'] },
   { id:'linen', name:'리넨', en:'LINEN', desc:'크림·베이지 톤 · 세리프 제목 · 느린 크로스페이드', sw:['#F6F1E6','#2B241A','#7A5B36'] },
-  { id:'mono', name:'모노', en:'MONO', desc:'흑백 + 블루 포인트 · 얇은 격자선 · 수평 슬라이드', sw:['#FFFFFF','#0A0A0A','#0B3BFF'] }
+  { id:'mono', name:'모노', en:'MONO', desc:'흑백 + 블루 포인트 · 얇은 격자선 · 수평 슬라이드', sw:['#FFFFFF','#0A0A0A','#0B3BFF'] },
+  { id:'xmasnight', name:'크리스마스 밤', en:'XMAS NIGHT', desc:'검은 밤하늘 · 눈 · 트리 불빛 · 로맨틱한 크리스마스 스킨', sw:['#06080F','#F4EBD9','#E2B469'] }
 ];
 function themeIndex(id){ for (var i = 0; i < THEMES.length; i++) { if (THEMES[i].id === id) return i; } return -1; }
 function themeById(id){ var i = themeIndex(id); return THEMES[i < 0 ? themeIndex(THEME_DEFAULT) : i]; }
@@ -2721,7 +2816,7 @@ function themeCardHTML(){
   var cur = readTheme();
   return '<div class="acard sec-card" id="themeCard">'
     + '<h3 class="sec-title-sm">디자인 템플릿</h3>'
-    + '<p class="sec-lead">고객 견적서에 쓸 디자인 템플릿을 다섯 가지 중에서 고르세요. 카드를 누르면 바로 저장되고 고객 화면에 적용돼요. 지금은 <b id="themeCurrentName">' + esc(themeById(cur).name) + '</b> 템플릿이에요.</p>'
+    + '<p class="sec-lead">고객 견적서에 쓸 디자인 템플릿을 여섯 가지 중에서 고르세요. 카드를 누르면 바로 저장되고 고객 화면에 적용돼요. 지금은 <b id="themeCurrentName">' + esc(themeById(cur).name) + '</b> 템플릿이에요.</p>'
     + '<div class="theme-list" id="themeList" role="group" aria-label="디자인 템플릿 선택">' + themeTilesHTML() + '</div>'
     + '<div class="theme-preview" id="themePreview" data-theme="' + cur + '" aria-hidden="true">' + themePreviewHTML() + '</div>'
     + '</div>';
@@ -2745,6 +2840,7 @@ function selectTheme(id){
   if (!ok) { showToast('보기 전용 링크에서는 템플릿을 저장할 수 없어요'); return; }
   applyThemeToSurfaces();
   updateThemeCardUI();
+  if (state.mode === 'consumer') applyConsumerSeason(displayQuote(state.preview ? state.draft : state.published));
   showToast('디자인 템플릿을 ' + t.name + themeJosa(t.name) + ' 바꿨어요');
 }
 
@@ -3370,7 +3466,7 @@ var seasonAnim = { raf:0, fx:'', parts:[], w:0, h:0, dpr:1, t:0 };
 function seasonRand(a, b){ return a + Math.random() * (b - a); }
 function seasonMakePart(fx, w, h, fromTop){
   var p = { x: seasonRand(-20, w + 20), y: fromTop ? seasonRand(-h * 0.4, -10) : seasonRand(0, h) };
-  if (fx === 'snow' || fx === 'santa') {
+  if (fx === 'snow' || fx === 'santa' || fx === 'xmasnight') {
     var big = Math.random() < 0.22;
     p.r = big ? seasonRand(2.6, 4.6) : seasonRand(0.9, 2.1);
     p.vy = big ? seasonRand(0.14, 0.3) : seasonRand(0.28, 0.74);
@@ -3483,12 +3579,34 @@ function drawSantaScene(ctx, w, h, dt){
   var bob = Math.sin(seasonAnim.sleighT * 0.11) * 3.2;
   ctx.save();
   ctx.translate(px, py + bob);
-  ctx.rotate(ang + Math.sin(seasonAnim.sleighT * 0.09) * 0.02);
+  ctx.rotate(Math.max(-0.16, Math.min(0.16, ang * 0.22)) + Math.sin(seasonAnim.sleighT * 0.09) * 0.02);
   if (dir < 0) ctx.scale(-1, 1);
   ctx.globalAlpha = 0.88 * fade;
   ctx.drawImage(img, -img.naturalWidth * sc * 0.5, -img.naturalHeight * sc * 0.55, img.naturalWidth * sc, img.naturalHeight * sc);
   ctx.restore();
   ctx.globalAlpha = 1;
+}
+function drawXmasNight(ctx, w, h, dt){
+  if (!seasonAnim.bokeh || seasonAnim.bokehW !== w || seasonAnim.bokehH !== h) {
+    var arr = [], bn = Math.max(10, Math.min(20, Math.round(w / 24)));
+    for (var i = 0; i < bn; i++) arr.push({ x: seasonRand(0, w), y: seasonRand(h * 0.04, h * 0.96), r: seasonRand(1.3, 3.2), ph: seasonRand(0, 6.28), sp: seasonRand(0.6, 1.5), warm: Math.random() });
+    seasonAnim.bokeh = arr; seasonAnim.bokehW = w; seasonAnim.bokehH = h;
+  }
+  var b = seasonAnim.bokeh;
+  for (var j = 0; j < b.length; j++) {
+    var p = b[j];
+    p.ph += 0.028 * p.sp * dt;
+    p.y -= 0.05 * dt; if (p.y < -12) { p.y = h + 12; p.x = seasonRand(0, w); }
+    var a = 0.16 + 0.62 * Math.max(0, Math.sin(p.ph));
+    var col = p.warm > 0.35 ? '246,206,138' : '214,226,255';
+    var g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 5.2);
+    g.addColorStop(0, 'rgba(' + col + ',' + a + ')');
+    g.addColorStop(0.35, 'rgba(' + col + ',' + (a * 0.34) + ')');
+    g.addColorStop(1, 'rgba(' + col + ',0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 5.2, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = 'rgba(255,248,232,' + Math.min(1, a + 0.08) + ')';
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 0.46, 0, 6.2832); ctx.fill();
+  }
 }
 function seasonStep(now){
   var cv = $('#seasonFx');
@@ -3504,7 +3622,7 @@ function seasonStep(now){
   var i = 0;
   while (i < parts.length) {
     var p = parts[i];
-    if (fx === 'snow' || fx === 'santa') {
+    if (fx === 'snow' || fx === 'santa' || fx === 'xmasnight') {
       p.ph += 0.012 * p.sp * dt;
       p.y += p.vy * dt; p.x += Math.sin(p.ph) * p.amp * 0.35 * dt;
       if (p.y - p.r > h + 8) { parts[i] = seasonMakePart(fx, w, h, true); continue; }
@@ -3563,6 +3681,7 @@ function seasonStep(now){
     i++;
   }
   if (fx === 'santa') drawSantaScene(ctx, w, h, dt);
+  if (fx === 'xmasnight') drawXmasNight(ctx, w, h, dt);
   seasonAnim.raf = requestAnimationFrame(seasonStep);
 }
 function startSeasonFx(fx){
@@ -3579,6 +3698,7 @@ function startSeasonFx(fx){
   var w = seasonAnim.w, h = seasonAnim.h;
   var n = Math.round(Math.min(52, Math.max(16, (w * h) / 15000)));
   if (fx === 'snow') n = Math.round(n * 1.35);
+  if (fx === 'xmasnight') n = Math.round(n * 1.6);
   if (fx === 'petal' || fx === 'leaf') n = Math.round(n * 0.7);
   if (fx === 'firefly') n = Math.round(n * 0.55);
   var parts = [];
@@ -3589,6 +3709,7 @@ function startSeasonFx(fx){
   seasonAnim.sleighT = 0;
   seasonAnim.stars = null;
   if (fx === 'santa') loadSantaImages();
+  if (fx === 'xmasnight') { seasonAnim.bokeh = null; }
   seasonAnim.raf = requestAnimationFrame(seasonStep);
 }
 var _seasonOnResize = null;
@@ -3601,6 +3722,7 @@ window.addEventListener('resize', function(){
 function applyConsumerSeason(q){
   var id = seasonInfo(normalizePage(q && q.page).season).id;
   if (state.mode !== 'consumer') id = 'none';
+  else if (readTheme() === 'xmasnight') id = 'xmasnight';
   document.body.dataset.season = id;
   startSeasonFx(seasonInfo(id).fx);
 }
@@ -4156,6 +4278,14 @@ function step1HTML(){
     + '</div>';
 }
 
+function step1StoreRead(){ try{ return JSON.parse(localStorage.getItem('iqp_step1') || '{}') || {}; }catch(e){ return {}; } }
+function step1StoreWrite(o){ try{ localStorage.setItem('iqp_step1', JSON.stringify(o || {})); return true; }catch(e){ return false; } }
+function showPlanPrev(name, src, note){
+  var prev = $('#planPrev'), thumb = $('#planThumb'), meta = $('#planMeta');
+  if (!prev || !thumb) return;
+  try { thumb.src = src; prev.hidden = false; } catch (e) {}
+  if (meta) meta.innerHTML = '<span class="meta-pill">' + esc(name || '도면 이미지') + '</span>' + (note ? '<span class="meta-pill">' + esc(note) + '</span>' : '');
+}
 function bindStep1(){
   var body = $('#adminStepBody');
   var input = $('#audioInput');
@@ -4188,6 +4318,15 @@ function bindStep1(){
   if (btn) btn.addEventListener('click', function(){
     analyzeConsultText($('#consultText').value);
   });
+  var ta = $('#consultText');
+  var s1 = step1StoreRead();
+  if (ta) {
+    if (s1.text) ta.value = s1.text;
+    ta.addEventListener('input', function(){
+      var o = step1StoreRead(); o.text = ta.value; step1StoreWrite(o);
+    });
+  }
+  if (s1.planData) showPlanPrev(s1.planName, s1.planData, s1.planNote || '');
 }
 
 /* ---------- 평면도·도면 이미지 → 상담 메모 ---------- */
@@ -4233,6 +4372,15 @@ function handlePlanFile(file){
     if (label) label.textContent = '도면을 읽고 상담 메모로 정리하고 있어요… 30초쯤 걸릴 수 있어요.';
   }
   resizePlanImage(file).then(function(blob){
+    try {
+      var fr = new FileReader();
+      fr.onload = function(){
+        if (typeof fr.result === 'string' && fr.result.length < 1800000) {
+          var o = step1StoreRead(); o.planData = fr.result; o.planName = file.name || '도면 이미지'; o.planNote = ''; step1StoreWrite(o);
+        }
+      };
+      fr.readAsDataURL(blob);
+    } catch (e) {}
     return fetch('/api/quote/plan', { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob })
       .then(function(r){ return r.json().then(function(j){ return { r: r, j: j }; }); });
   }).then(function(o){
