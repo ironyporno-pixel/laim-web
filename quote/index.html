@@ -116,7 +116,7 @@ h1,h2,h3,h4,p,dl,dd{margin:0}
 .total-num{font-family:var(--num);font-size:calc(clamp(58px,17.5vw,84px) * var(--type-scale, 1));line-height:1;font-weight:500;letter-spacing:-.035em;font-variant-numeric:tabular-nums lining-nums;font-feature-settings:"lnum" 1,"tnum" 1}
 .total-unit{font-family:var(--sans);font-size:calc(24px * var(--type-scale, 1));font-weight:400;letter-spacing:.01em;color:var(--ink-2)}
 .total-sub{margin-top:12px;font-size:calc(15.5px * var(--type-scale, 1));font-weight:400;letter-spacing:.005em;color:var(--ink-3)}
-.hero-cue{margin-top:24px;display:flex;align-items:center;gap:8px;padding:0 4px;font-size:calc(14px * var(--type-scale, 1));font-weight:400;letter-spacing:.01em;color:var(--ink-3)}
+.hero-cue{display:none !important}
 .hero-cue svg{flex:0 0 auto;animation:cueBob 2.6s var(--ease) 3}
 @keyframes cueBob{0%,100%{transform:translateY(0)}50%{transform:translateY(4px)}}
 
@@ -1669,7 +1669,7 @@ html[data-share-pending] #consumerView{display:none !important}
         <ul class="grade-mats" id="gradeMats"></ul>
       </div>
     </div>
-    <p class="hero-cue reveal d2" id="heroCue"><span id="heroCueText">아래로 내려 완성될 우리 집을 사진으로 둘러보세요</span>
+    <p class="hero-cue reveal d2" id="heroCue" hidden><span id="heroCueText"></span>
       <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg>
     </p>
   </header>
@@ -2590,7 +2590,7 @@ function gradeRoomImageRaw(q, id, level){
 }
 /* ---------- 화면 문구 · 섹션 편집 (관리자에서 전부 바꿈) ---------- */
 var PAGE_DEFAULT = {
-  hero: { label:'총 견적 금액', note:'부가세 별도', cue:'아래로 내려 완성될 우리 집을 사진으로 둘러보세요',
+  hero: { label:'총 견적 금액', note:'부가세 별도', cue:'',
           showGrade:true, gradeLabel:'예산 맞춤 비교', gradeHint:'탭해서 등급별 총액과 자재 차이를 비교해 보세요' },
   gallery: { show:true, title:'완성된 집 미리 보기', desc:'' },
   options: { show:true, title:'실전 추가공사 골라 담기', desc:'현장에서 자주 묻는 추가공사 항목이에요. 스위치를 켜고 끄면 총 예상 금액이 바로 바뀌어요.' },
@@ -2675,7 +2675,7 @@ function applyConsumerPage(q){
   var lbl = $('#heroTotalLabel');
   if (lbl) lbl.innerHTML = esc(h.label) + (h.note ? ' <span>' + esc(h.note) + '</span>' : '');
   var cueText = $('#heroCueText'); if (cueText) cueText.textContent = h.cue;
-  var cueWrap = $('#heroCue'); if (cueWrap) cueWrap.hidden = !h.cue;
+  var cueWrap = $('#heroCue'); if (cueWrap) cueWrap.hidden = true;
   var gb = $('#gradeBox'); if (gb) gb.hidden = budgetModeOf(q) !== 'compare';
   var gl = $('#gradeLabel');
   if (gl) gl.innerHTML = esc(h.gradeLabel) + (h.gradeHint ? '<span>' + esc(h.gradeHint) + '</span>' : '');
