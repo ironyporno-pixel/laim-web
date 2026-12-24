@@ -9,7 +9,6 @@ import { json } from '../../_lib/http';
 import type { PagesContext } from '../../_lib/types';
 
 const MAX_BYTES = 8 * 1024 * 1024;
-const VISION_MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
 
 const PLAN_PROMPT = [
   '너는 인테리어 상담을 돕는 도면 읽기 조수다. 첨부한 평면도·도면 이미지를 보고, 견적 프로그램이 읽는 상담 메모 형식으로만 한국어로 적어라.',
@@ -23,6 +22,8 @@ const PLAN_PROMPT = [
   '',
   '이미지에 없는 숫자나 사실은 지어내지 마라. 치수·면적은 이미지에 숫자가 보일 때만 적어라.',
 ].join('\n');
+
+const SYS_PROMPT = 'You read architectural floor plans. You answer in Korean, and output only the requested memo lines.';
 
 interface AiBinding {
   run(model: string, input: Record<string, unknown>): Promise<unknown>;
@@ -43,11 +44,26 @@ function toBase64(bytes: Uint8Array): string {
 function pickText(res: unknown): string {
   if (!res) return '';
   if (typeof res === 'string') return res;
-  const o = res as { response?: string; choices?: { message?: { content?: string } }[] };
+  const o = res as { response?: string; description?: string; choices?: { message?: { content?: string } }[] };
   if (o.response) return o.response;
+  if (o.description) return o.description;
   if (o.choices && o.choices[0] && o.choices[0].message) return o.choices[0].message.content || '';
   return '';
 }
+
+function imageMessages(dataUrl: string) {
+  return [
+    { role: 'system', content: SYS_PROMPT },
+    {
+      role: 'user',
+      content: [
+        { type: 'text', text: PLAN_PROMPT_SAFE() },
+        { type: 'image_url', image_url: { url: dataUrl } },
+      ],
+    },
+  ];
+}
+function PLAN_PROMPT_SAFE() { return PLAN_PROMPT; }
 
 export const onRequestPost = async ({ request, env }: PagesContext): Promise<Response> => {
   try {
@@ -65,42 +81,25 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
     const type = (request.headers.get('Content-Type') || 'image/jpeg').split(';')[0].trim() || 'image/jpeg';
     const base64 = toBase64(new Uint8Array(buf));
     const dataUrl = 'data:' + type + ';base64,' + base64;
+    const bare = base64;
+
+    // 비전 모델을 차례로 시도한다 (계정에서 약관 동의가 필요한 모델은 건너뛴다).
+    const attempts: { model: string; input: Record<string, unknown> }[] = [
+      { model: '@cf/google/gemma-3-12b-it', input: { messages: imageMessages(dataUrl), max_tokens: 900, temperature: 0.1 } },
+      { model: '@cf/mistralai/mistral-small-3.1-24b-instruct', input: { messages: imageMessages(dataUrl), max_tokens: 900, temperature: 0.1 } },
+      { model: '@cf/llava-hf/llava-1.5-7b-hf', input: { image: bare, prompt: PLAN_PROMPT, max_tokens: 600 } },
+      { model: '@cf/meta/llama-3.2-11b-vision-instruct', input: { messages: imageMessages(dataUrl), max_tokens: 900, temperature: 0.1 } },
+    ];
 
     let text = '';
     let lastErr = '';
-
-    // 1차: messages(image_url) 형식
-    try {
-      const res = await ai.run(VISION_MODEL, {
-        messages: [
-          { role: 'system', content: 'You read architectural floor plans and answer in Korean. Output only the requested memo lines.' },
-          {
-            role: 'user',
-            content: [
-              { type: 'text', text: PLAN_PROMPT },
-              { type: 'image_url', image_url: { url: dataUrl } },
-            ],
-          },
-        ],
-        max_tokens: 900,
-        temperature: 0.1,
-      });
-      text = pickText(res);
-    } catch (err) {
-      lastErr = err instanceof Error ? err.message : String(err);
-    }
-
-    // 2차: prompt + image(base64) 형식
-    if (!text.trim()) {
+    for (const a of attempts) {
       try {
-        const res = await ai.run(VISION_MODEL, {
-          image: dataUrl,
-          prompt: PLAN_PROMPT,
-          max_tokens: 900,
-        });
-        text = pickText(res);
+        const res = await ai.run(a.model, a.input);
+        text = pickText(res).trim();
+        if (text) { console.log('[quote/plan] used', a.model); break; }
       } catch (err) {
-        lastErr = err instanceof Error ? err.message : String(err);
+        lastErr = a.model.split('/').pop() + ': ' + (err instanceof Error ? err.message : String(err));
       }
     }
 
@@ -108,7 +107,7 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
 
     if (!text) {
       console.error('[quote/plan] vision failed', lastErr);
-      return json({ ok: false, code: 'vision_failed', error: '도면을 읽지 못했어요. 사진이 선명한지 확인해 주세요.' + (lastErr ? ' (' + lastErr.slice(0, 60) + ')' : '') });
+      return json({ ok: false, code: 'vision_failed', error: '도면을 읽지 못했어요. 사진이 선명한지 확인해 주세요.' });
     }
     return json({ ok: true, memo: text });
   } catch (err) {
