@@ -142,8 +142,8 @@ h1,h2,h3,h4,p,dl,dd{margin:0}
 
 /* ---------- 공간별 실사 인테리어 갤러리 ---------- */
 .gallery-card{background:var(--card);border-radius:var(--radius);padding:0 0 18px;overflow:hidden;box-shadow:var(--shadow);transition:box-shadow .5s var(--ease)}
-.photo-stage{border-radius:0;overflow:hidden;background:var(--stage-b)}
-.photo-frame{position:relative;aspect-ratio:4/5;overflow:hidden;border-radius:0;background:linear-gradient(135deg,var(--stage-a),var(--stage-b));isolation:isolate}
+.photo-stage{border-radius:var(--radius);overflow:hidden;background:var(--stage-b)}
+.photo-frame{position:relative;aspect-ratio:4/5;overflow:hidden;border-radius:var(--radius);background:linear-gradient(135deg,var(--stage-a),var(--stage-b));isolation:isolate}
 .photo-frame img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
 .photo-frame::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,16,10,0) 52%,rgba(20,16,10,.46) 100%);pointer-events:none;z-index:1}
 .gallery-note{font-size:calc(13.5px * var(--type-scale, 1));font-weight:400;color:var(--ink-3);line-height:1.6;margin:12px 4px 0;letter-spacing:-.003em}
