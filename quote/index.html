@@ -558,7 +558,7 @@ input[type=date]{text-align:left;min-width:0}
 .compare-divider:active .compare-handle{transform:scale(.94)}
 .compare-divider:focus-visible .compare-handle{box-shadow:0 0 0 3px rgba(156,126,92,.45),0 6px 20px rgba(15,12,8,.35)}
 .compare-stage:not(.has-compare) .compare-divider,.compare-stage:not(.has-compare) .compare-before{display:none}
-.compare-hint{margin:12px 6px 0;font-size:calc(14px * var(--type-scale, 1));font-weight:400;color:var(--ink-3);line-height:1.55;text-align:center}
+.compare-hint{margin:12px 6px 0;font-size:calc(14px * var(--type-scale, 1));font-weight:400;color:var(--ink-3);line-height:1.55;text-align:center;word-break:keep-all;text-wrap:balance}
 .compare-hint b{font-weight:500;color:var(--bronze-ink)}
 
 /* =====================================================================
@@ -1872,8 +1872,11 @@ var PAGE_DEFAULT = {
   timeline: { show:true, title:'공사는 이렇게 진행돼요', desc:'주마다 어떤 공정이 이어지는지 가지런히 정리했어요.' },
   cta: { show:true, lead:'마음에 드셨다면, 이 견적으로\n편하게 상담 이어 가 보세요.', btn:'', alt:'', note:'부가세는 별도예요\n최종 금액은 현장을 직접 살펴본 뒤 다듬어 드려요.' },
   footBrand: '수공간',
-  season: 'none'
+  season: 'none',
+  vat: 'excl'
 };
+var CTA_NOTE_EXCL = '부가세는 별도예요';
+var CTA_NOTE_INCL = '이 금액은 부가세가 포함된 견적이에요.';
 var SEASONS = [
   { id:'none', name:'없음', fx:'' },
   { id:'xmas', name:'크리스마스', fx:'snow' },
@@ -1925,8 +1928,11 @@ function normalizePage(pg){
   };
   out.footBrand = pg.footBrand == null ? PAGE_DEFAULT.footBrand : String(pg.footBrand);
   out.season = seasonInfo(String(pg.season || 'none')).id;
+  out.vat = String(pg.vat || '') === 'incl' ? 'incl' : 'excl';
   return out;
 }
+function vatIncluded(q){ return normalizePage(q && q.page).vat === 'incl'; }
+function withVat(q, amt){ var n = Number(amt) || 0; return vatIncluded(q) ? Math.round(n * 1.1) : n; }
 function setPageField(q, path, val){
   if (!q) return;
   q.page = normalizePage(q.page);
@@ -2556,6 +2562,7 @@ function parseConsultation(raw){
    ============================================================ */
 var AUTH_KEY = 'iqp_admin_auth';
 var CONTACT_KEY = 'iqp_contact_phone';
+var CONTACT_DEFAULT = '010-9497-8540'; /* 비어 있으면 대표님 상담 번호로 바로 연결 */
 var INDEX_KEY = 'iqp_quotes_index';
 var PUBLISHED_KEY = 'iqp_published';
 var DRAFT_KEY = 'iqp_draft';
@@ -2862,6 +2869,7 @@ function saveQuoteToLibrary(qIn, opts){
     size: q.size,
     type: q.type,
     total: quoteTotal(q),
+    vat: vatIncluded(q) ? 'incl' : 'excl',
     status: publish ? 'published' : (prev && prev.status === 'published' ? 'published' : 'draft'),
     isPublic: publish ? true : !!(prev && prev.isPublic),
     savedAt: now,
@@ -2896,7 +2904,7 @@ function setPublicQuote(id){
   var pubAt = e.publishedAt || now;
   var newItems = items.map(function(it){
     if (it.id === id) {
-      return { id: it.id, site: clean.site, unit: clean.unit, size: clean.size, type: clean.type, total: quoteTotal(clean), status: 'published', isPublic: true, savedAt: it.savedAt || now, publishedAt: pubAt };
+      return { id: it.id, site: clean.site, unit: clean.unit, size: clean.size, type: clean.type, total: quoteTotal(clean), vat: vatIncluded(clean) ? 'incl' : 'excl', status: 'published', isPublic: true, savedAt: it.savedAt || now, publishedAt: pubAt };
     }
     if (it.isPublic) { var c = clone(it); c.isPublic = false; return c; }
     return it;
@@ -3468,7 +3476,7 @@ function renderGradeSwitch(q){
   box.innerHTML = BUDGET_ORDER.map(function(k){
     var B = BUDGET_LIB[k];
     var on = k === g;
-    return '<button type="button" class="gbtn' + (on ? ' is-active' : '') + '" data-grade="' + k + '" aria-pressed="' + (on ? 'true' : 'false') + '"><b>' + esc(B.name) + '</b><small>' + fmt(gradeTotal(q, k)) + '만원</small></button>';
+    return '<button type="button" class="gbtn' + (on ? ' is-active' : '') + '" data-grade="' + k + '" aria-pressed="' + (on ? 'true' : 'false') + '"><b>' + esc(B.name) + '</b><small>' + fmt(withVat(q, gradeTotal(q, k))) + '만원</small></button>';
   }).join('');
   if (mats) {
     var b = normalizeBudgets(q.budgets)[g];
@@ -3529,16 +3537,23 @@ function updateHeroTotal(q, quick){
   var gradeAmt = gradeTotal(q, state.grade);
   var enabled = consumerEnabledList(q);
   var optAmt = optionTotal(q, enabled);
-  var total = gradeAmt + optAmt;
+  var incl = vatIncluded(q);
+  var supply = gradeAmt + optAmt;
+  var total = withVat(q, supply);
   animateTotal($('#heroTotal'), total, quick);
   var B = BUDGET_LIB[state.grade] || BUDGET_LIB.recommended;
   var incCount = q.processes.filter(function(p){ return p.included; }).length;
   var sub = $('#heroTotalSub');
   if (sub) sub.textContent = B.name + ' · ' + incCount + '개 공정 · ' + calcWeeks(q) + '주 공사' + (enabled.length ? ' · 추가공사 ' + enabled.length + '건' : '');
   var bd = $('#heroBreakdown');
-  if (bd) bd.innerHTML = optAmt
-    ? '<b>' + esc(B.name) + '</b> ' + fmt(gradeAmt) + '만원 + 추가공사 <b>' + fmt(optAmt) + '만원</b> = 총 <b>' + fmt(total) + '만원</b>'
-    : '<b>' + esc(B.name) + '</b> 기준 · 총 <b>' + fmt(total) + '만원</b>';
+  if (bd) {
+    var bt = optAmt
+      ? '<b>' + esc(B.name) + '</b> ' + fmt(gradeAmt) + '만원 + 추가공사 <b>' + fmt(optAmt) + '만원</b>'
+      : '<b>' + esc(B.name) + '</b> 기준';
+    if (incl) bt += ' · 공급가 ' + fmt(supply) + '만원 + 부가세 10% <b>' + fmt(total - supply) + '만원</b>';
+    bt += (optAmt || incl ? ' = 총 <b>' : ' · 총 <b>') + fmt(total) + '만원</b>';
+    bd.innerHTML = bt;
+  }
   var cta = $('#ctaSummary');
   if (cta) cta.innerHTML = '선택한 구성 · <b>' + esc(consumerSummaryLine(q)) + '</b> · 예상 <b>' + fmt(total) + '만원</b>';
   refreshCtaContact();
@@ -3745,7 +3760,7 @@ function step0HTML(){
     return '<article class="qcard' + (it.isPublic ? ' is-public' : '') + '" style="--i:' + qi + '" data-qid="' + esc(it.id) + '">'
       + '<div class="qcard-top"><h3 class="qcard-site">' + esc(siteLine({ site: it.site, unit: it.unit })) + '</h3>' + badge + '</div>'
       + '<p class="qcard-spec">' + esc(specLine({ size: it.size, type: it.type })) + '</p>'
-      + '<div class="qcard-row"><p class="qcard-total"><strong>' + fmt(it.total) + '</strong><span>만원</span><small>부가세 별도</small></p><p class="qcard-date">' + esc(dateLabel) + '</p></div>'
+      + '<div class="qcard-row"><p class="qcard-total"><strong>' + fmt(it.vat === 'incl' ? Math.round((Number(it.total) || 0) * 1.1) : it.total) + '</strong><span>만원</span><small>' + (it.vat === 'incl' ? '부가세 포함' : '부가세 별도') + '</small></p><p class="qcard-date">' + esc(dateLabel) + '</p></div>'
       + '<div class="qcard-actions">'
       + '<button type="button" class="qbtn main" data-qact="edit" data-qid="' + esc(it.id) + '">불러와서 고치기</button>'
       + (it.isPublic ? '<button type="button" class="qbtn" disabled>고객 화면에 공개 중</button>' : '<button type="button" class="qbtn" data-qact="public" data-qid="' + esc(it.id) + '">고객 화면에 공개하기</button>')
@@ -3780,7 +3795,7 @@ function step0HTML(){
     + '<h3 class="sec-title-sm">상담 연락처</h3>'
     + '<p class="sec-lead">고객이 견적서 아래 상담 버튼을 눌렀을 때 걸려 오는 번호예요. 번호를 넣으면 버튼이 전화·문자 링크로 바뀌어서 고객 폰에서도 바로 눌러집니다.</p>'
     + '<div class="field-grid">'
-    + '<label class="fld span2"><span>상담 전화번호</span><input class="inp" id="contactPhone" type="tel" inputmode="tel" autocomplete="tel" value="' + esc(store.get(CONTACT_KEY) || '') + '" placeholder="010-0000-0000"></label>'
+    + '<label class="fld span2"><span>상담 전화번호</span><input class="inp" id="contactPhone" type="tel" inputmode="tel" autocomplete="tel" value="' + esc(store.get(CONTACT_KEY) || '') + '" placeholder="' + CONTACT_DEFAULT + ' (비우면 이 번호)"></label>'
     + '</div>'
     + '<div class="sec-actions">'
     + '<button type="button" class="primary-btn" id="contactSaveBtn">상담 번호 저장</button>'
@@ -3798,7 +3813,7 @@ function saveContactPhone(){
   refreshCtaContact();
 }
 function contactPhoneDigits(){
-  return String(store.get(CONTACT_KEY) || '').replace(/[^0-9+]/g, '');
+  return String(store.get(CONTACT_KEY) || CONTACT_DEFAULT).replace(/[^0-9+]/g, '');
 }
 function refreshCtaContact(){
   var btn = $('#ctaConfirm');
@@ -3807,7 +3822,7 @@ function refreshCtaContact(){
   var digits = contactPhoneDigits();
   var q = displayQuote(state.published);
   if (!q) return;
-  var total = finalTotal(q, state.grade, consumerEnabledList(q));
+  var total = withVat(q, finalTotal(q, state.grade, consumerEnabledList(q)));
   if (digits) {
     btn.href = 'tel:' + digits;
     btn.textContent = '이 견적으로 전화 상담하기';
@@ -4439,6 +4454,7 @@ function pageEditorHTML(q){
     + '<p class="fld-label" style="margin-top:14px">맨 위 (대표 문구)</p>'
     + txt('총액 라벨', 'hero.label', h.label)
     + txt('총액 라벨 옆 작은 배지 (비우면 빠져요)', 'hero.note', h.note)
+    + '<label class="opt-edit-def" style="margin-top:10px"><input type="checkbox" data-page-vat="1"' + (pg.vat === 'incl' ? ' checked' : '') + '> <b>부가세 포함</b> 견적으로 표시 (체크하면 총액에 부가세 10%를 더해요)</label>'
     + txt('아래로 내려 안내 문구 (비우면 빠져요)', 'hero.cue', h.cue)
     + '<label class="opt-edit-def" style="margin-top:10px"><input type="checkbox" data-page-grade="1"' + (h.showGrade ? ' checked' : '') + '> <b>예산 맞춤 비교</b> 상자 보여주기</label>'
     + txt('등급 비교 제목', 'hero.gradeLabel', h.gradeLabel)
@@ -4670,6 +4686,24 @@ function onStep2Input(e){
     setPageField(q, 'hero.showGrade', !!t.checked);
     saveDraft();
     applyConsumerPage(q);
+    return;
+  }
+  if (d.pageVat !== undefined) {
+    var inclV = !!t.checked;
+    setPageField(q, 'vat', inclV ? 'incl' : 'excl');
+    var pgv = normalizePage(q.page);
+    pgv.hero.note = inclV ? '부가세 포함' : '부가세 별도';
+    var vlines = String(pgv.cta.note || '').split('\n');
+    if (vlines[0] === CTA_NOTE_EXCL || vlines[0] === CTA_NOTE_INCL) vlines[0] = inclV ? CTA_NOTE_INCL : CTA_NOTE_EXCL;
+    pgv.cta.note = vlines.join('\n');
+    q.page = pgv;
+    saveDraft();
+    applyConsumerPage(q);
+    renderGradeSwitch(q);
+    updateHeroTotal(q, true);
+    var noteIn = document.querySelector('[data-page-text="hero.note"]'); if (noteIn) noteIn.value = pgv.hero.note;
+    var noteTa = document.querySelector('[data-page-text="cta.note"]'); if (noteTa) noteTa.value = pgv.cta.note;
+    showToast(inclV ? '부가세 포함으로 바꿨어요 · 총액에 10%를 더했어요' : '부가세 별도로 바꿨어요');
     return;
   }
   if (d.amt !== undefined) {
