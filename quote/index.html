@@ -147,7 +147,7 @@ h1,h2,h3,h4,p,dl,dd{margin:0}
 .room-tabs{display:flex;gap:8px;padding:16px 4px 2px;overflow-x:auto;scrollbar-width:none;min-width:0}
 .room-tabs::-webkit-scrollbar{display:none}
 .rtab{flex:0 0 auto;min-height:46px;padding:0 18px;border-radius:999px;background:var(--bg-soft);color:var(--ink-2);font-size:calc(15px * var(--type-scale, 1));font-weight:500;letter-spacing:.005em;transition:background .35s var(--ease),color .35s var(--ease),transform .3s var(--ease),box-shadow .35s var(--ease)}
-.rtab.is-active{background:var(--bronze-tint);color:var(--bronze-ink);box-shadow:0 6px 16px rgba(122,95,65,.12)}
+.rtab.is-active{background:var(--ink);color:var(--bg);font-weight:600;box-shadow:0 8px 20px rgba(28,26,23,.18)}
 .rtab:active{transform:scale(.95)}
 .mood{margin:12px 4px 2px;background:var(--bg-soft);border-radius:22px;padding:20px 20px 18px;transition:opacity .38s var(--ease),transform .38s var(--ease)}
 .mood.swap{opacity:0;transform:translateY(8px)}
@@ -714,6 +714,7 @@ input[type=date]{text-align:left;min-width:0}
 .opt-amt{display:flex;align-items:baseline;gap:2px;white-space:nowrap}
 .opt-amt b{font-family:var(--num);font-size:calc(19px * var(--type-scale, 1));font-weight:500;letter-spacing:-.02em;font-variant-numeric:tabular-nums lining-nums}
 .opt-amt span{font-size:calc(13px * var(--type-scale, 1));color:var(--ink-3)}
+.opt-amt.is-off b,.opt-amt.is-off span{color:var(--ink-3);opacity:.65}
 .opt-card .switch{justify-self:end}
 .option-summary{margin:14px 6px 0;font-size:calc(14.5px * var(--type-scale, 1));font-weight:400;color:var(--ink-2);line-height:1.55;text-align:center}
 .option-summary b{font-weight:500;color:var(--bronze-ink)}
@@ -1036,6 +1037,7 @@ html[data-theme="xmasnight"] .sec-title{font-family:var(--display);letter-spacin
 html[data-theme="xmasnight"] .total-num{color:#F5D79A}
 html[data-theme="xmasnight"] .cta-btn{background:linear-gradient(135deg,#EBC27C,#C9964B);color:#17120A}
 html[data-theme="xmasnight"] .gbtn.is-active{background:rgba(230,180,105,.16);color:#F6E2B8}
+html[data-theme="xmasnight"] .rtab.is-active{background:#E8BE75;color:#17120A;font-weight:600;box-shadow:0 6px 18px rgba(232,190,117,.28)}
 html[data-theme="xmasnight"] .photo-chip,html[data-theme="xmasnight"] .compare-chip{background:rgba(8,11,18,.7)}
 
 @media (prefers-color-scheme: dark){
@@ -5216,7 +5218,7 @@ function renderOptions(q){
     list.innerHTML = opts.map(function(o, i){
       var on = enabled.indexOf(o.id) >= 0;
       return '<div class="opt-card stagger-item' + (on ? ' on' : '') + '" style="--i:' + i + '" data-opt-card="' + esc(o.id) + '">'
-        + '<div class="opt-info"><div class="opt-top"><span class="opt-name">' + esc(o.name) + '</span><span class="opt-amt"><b>+' + fmt(o.amount) + '</b><span>만원</span></span></div>' + (o.desc ? '<span class="opt-desc">' + esc(o.desc) + '</span>' : '') + '</div>'
+        + '<div class="opt-info"><div class="opt-top"><span class="opt-name">' + esc(o.name) + '</span><span class="opt-amt' + (on ? '' : ' is-off') + '">' + (on ? '<b>+' + fmt(o.amount) + '</b><span>만원</span>' : '<b>0</b><span>만원</span>') + '</span></div>' + (o.desc ? '<span class="opt-desc">' + esc(o.desc) + '</span>' : '') + '</div>'
         + '<label class="switch"><input type="checkbox" data-opt-tog="' + esc(o.id) + '"' + (on ? ' checked' : '') + ' aria-label="' + esc(o.name) + ' 추가"><span class="switch-track"><span class="switch-knob"></span></span></label>'
         + '</div>';
     }).join('');
