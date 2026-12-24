@@ -63,7 +63,12 @@ function quoteTotal(quote: Record<string, unknown>): number {
 function gradeTotal(quote: Record<string, unknown>): number {
   const base = quoteTotal(quote);
   const budgets = quote.budgets && typeof quote.budgets === 'object' ? (quote.budgets as Record<string, unknown>) : {};
-  const rb = budgets.recommended as Record<string, unknown> | undefined;
+  /* 예산 맞춤형이면 추천안, 한 가지로만 보여 주는 견적이면 그 등급 기준 */
+  let level = 'recommended';
+  if (quote.budgetMode === 'single' && typeof quote.singleGrade === 'string' && GRADE_NAMES[quote.singleGrade]) {
+    level = quote.singleGrade;
+  }
+  const rb = budgets[level] as Record<string, unknown> | undefined;
   const rate = rb && num(rb.rate) > 0 ? num(rb.rate) : 100;
   if (rate === 100) return base;
   return Math.round((base * rate) / 100 / 10) * 10;
