@@ -4823,7 +4823,7 @@ function drawSantaSleigh(ctx, w, h, dt){
   }
 
   var img = (Math.floor(seasonAnim.sleighT / 6) % 2 === 0 && santaImgB.complete && santaImgB.naturalWidth) ? santaImgB : santaImgA;
-  var targetW = Math.min(Math.max(w * 0.62, 210), 470);
+  var targetW = Math.min(Math.max(w * 0.62, 210), 470) * 0.7;
   var sc = targetW / img.naturalWidth;
   var dw = img.naturalWidth * sc, dh = img.naturalHeight * sc;
   var bob = Math.sin(seasonAnim.sleighT * 0.11) * 3.2;
