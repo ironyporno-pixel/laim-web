@@ -18,6 +18,8 @@ const SITE_ORIGIN = 'https://laim.co.kr';
 const DEFAULT_OG_IMAGE = '/quote/images/living.jpg';
 const STATIC_IMG_RE = /^images\/[A-Za-z0-9._-]+\.(jpe?g|png|webp)$/i;
 const GRADE_NAMES: Record<string, string> = { value: '실속안', recommended: '추천안', premium: '고급안' };
+/* 소개 페이지에서 연결하는 고정 예시 견적 — 미리보기 제목에 '예시'를 붙인다 */
+const SAMPLE_IDS = ['samplejamsil'];
 
 function esc(s: unknown): string {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
@@ -198,7 +200,8 @@ export const onRequestGet = async ({ params, env }: PagesContext): Promise<Respo
   const site = typeof quote.site === 'string' ? quote.site.trim() : '';
   const unit = typeof quote.unit === 'string' ? quote.unit.trim() : '';
   const place = site || unit;
-  const title = place ? '수공간 견적서 · ' + place : '수공간 견적서';
+  const isSample = SAMPLE_IDS.indexOf(rawId) >= 0;
+  const title = (isSample ? '수공간 견적서 예시' : '수공간 견적서') + (place ? ' · ' + place : '');
 
   /* 요약: 총액 · 등급 · 기간 · 부가세 (없는 값은 지어내지 않는다) */
   const page = quote.page && typeof quote.page === 'object' ? (quote.page as Record<string, unknown>) : {};
@@ -218,7 +221,7 @@ export const onRequestGet = async ({ params, env }: PagesContext): Promise<Respo
   descParts.push(gradeName);
   descParts.push(periodMode === 'tbd' ? '약 ' + weeks + '주 (상의 후 결정)' : '약 ' + weeks + '주');
   descParts.push(vatIncl ? '부가세 포함' : '부가세 별도');
-  const desc = descParts.join(' · ');
+  const desc = (isSample ? '예시 견적 · ' : '') + descParts.join(' · ');
 
   const redirectUrl = SITE_ORIGIN + '/quote/?id=' + rawId;
   return pageHtml({
