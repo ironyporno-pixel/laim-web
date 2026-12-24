@@ -196,6 +196,12 @@ h1,h2,h3,h4,p,dl,dd{margin:0}
 .tl-week strong{display:block;font-family:var(--num);font-size:calc(30px * var(--type-scale, 1));font-weight:500;letter-spacing:-.02em;color:var(--ink);line-height:1.05;font-variant-numeric:tabular-nums lining-nums}
 .tl-title{font-size:calc(17px * var(--type-scale, 1));font-weight:500;letter-spacing:-.01em;line-height:1.45}
 .tl-desc{font-size:calc(15.5px * var(--type-scale, 1));font-weight:400;color:var(--ink-2);margin-top:5px;line-height:1.62}
+/* 날짜(달력 일정) 타임라인 — 주차 숫자 대신 실제 날짜 */
+.tl-item.is-dated{grid-template-columns:92px 1fr;gap:12px}
+.tl-date{padding-top:2px}
+.tl-week.tl-date strong{font-size:calc(25px * var(--type-scale, 1));letter-spacing:-.03em;white-space:nowrap}
+.tl-date-end{display:block;font-family:var(--num);font-size:calc(14px * var(--type-scale, 1));font-weight:500;color:var(--ink-2);letter-spacing:-.01em;margin-top:1px;white-space:nowrap;font-variant-numeric:tabular-nums lining-nums}
+.tl-date-dow{display:inline-block;margin-top:7px;font-size:calc(12px * var(--type-scale, 1));font-weight:500;color:var(--bronze-ink);background:var(--bronze-tint);border-radius:999px;padding:2px 8px;letter-spacing:.01em;line-height:1.45;white-space:nowrap}
 .cta-block{padding-top:44px;text-align:center}
 .cta-lead{font-family:var(--sans);font-weight:500;font-size:calc(21px * var(--type-scale, 1));letter-spacing:-.02em;color:var(--ink-2);margin-bottom:22px;line-height:1.55}
 .cta-btn{display:flex;align-items:center;justify-content:center;min-height:60px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:calc(18px * var(--type-scale, 1));font-weight:500;letter-spacing:.01em;text-decoration:none;box-shadow:var(--shadow-lift);transition:transform .3s var(--ease),box-shadow .4s var(--ease)}
@@ -563,6 +569,53 @@ input[type=date]{text-align:left;min-width:0}
 .design-preview[data-motion="slide"] .dp-sample.dp-play{animation-name:slideInOnly;animation-duration:.6s}
 .design-preview[data-motion="off"] .dp-sample.dp-play{animation:none}
 .c-design{margin-top:10px;font-size:calc(14px * var(--type-scale, 1));font-weight:400;color:var(--ink-2);line-height:1.6;background:var(--bg-soft);border-radius:14px;padding:10px 12px}
+
+/* ---------- 공사 타임라인 — 달력으로 일정 배치 (STEP 2 편집) ---------- */
+.sched-editor{margin-top:10px}
+.sched-tools{display:flex;align-items:center;gap:10px;margin:12px 0 8px}
+.sched-tools-lead{flex:1 1 auto;font-size:calc(13.5px * var(--type-scale, 1));font-weight:400;color:var(--ink-3);line-height:1.55}
+.sched-auto{flex:0 0 auto;min-height:44px;padding:0 14px;border-radius:999px;background:var(--bronze-tint);color:var(--bronze-ink);font-size:calc(14px * var(--type-scale, 1));font-weight:500;letter-spacing:.005em;white-space:nowrap;transition:transform .25s var(--ease)}
+.sched-auto:active{transform:scale(.96)}
+.sched-cal{background:var(--card-2);border-radius:22px;padding:14px 12px 12px;box-shadow:var(--shadow)}
+.sched-cal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 4px 10px}
+.sched-cal-title{font-size:calc(18px * var(--type-scale, 1));font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums lining-nums}
+.sched-nav{width:44px;height:44px;border-radius:50%;background:var(--bg-soft);color:var(--ink-2);font-size:calc(20px * var(--type-scale, 1));font-weight:500;line-height:1;display:flex;align-items:center;justify-content:center;transition:transform .25s var(--ease)}
+.sched-nav:active{transform:scale(.94)}
+.sched-cal-dows{display:grid;grid-template-columns:repeat(7,1fr);padding:0 0 4px}
+.sched-cal-dows span{text-align:center;font-size:calc(12.5px * var(--type-scale, 1));font-weight:500;color:var(--ink-3);letter-spacing:.02em}
+.sched-cal-dows span.sun{color:#B2664F}
+.sched-cal-dows span.sat{color:#5E7690}
+.sched-week{margin-top:2px}
+.sched-days{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.sched-day{position:relative;min-height:46px;border-radius:13px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:6px 0 4px;color:var(--ink);transition:background .2s var(--ease),color .2s var(--ease);touch-action:manipulation}
+.sched-day-n{font-family:var(--num);font-size:calc(15.5px * var(--type-scale, 1));font-weight:500;font-variant-numeric:tabular-nums lining-nums;line-height:1.3}
+.sched-day.is-sun .sched-day-n{color:#B2664F}
+.sched-day.is-sat .sched-day-n{color:#5E7690}
+.sched-day.is-other{opacity:.36}
+.sched-day.is-today::after{content:'';width:5px;height:5px;border-radius:50%;background:var(--bronze);margin-top:3px}
+.sched-day.is-in-range{background:var(--bronze-tint)}
+.sched-day.is-range-start,.sched-day.is-range-end{background:var(--bronze);color:var(--bg)}
+.sched-day.is-range-start .sched-day-n,.sched-day.is-range-end .sched-day-n{color:var(--bg);font-weight:600}
+.sched-day.is-range-start.is-other,.sched-day.is-range-end.is-other{opacity:.72}
+.sched-day.is-pick{box-shadow:inset 0 0 0 2px var(--bronze-ink)}
+.sched-bars{display:grid;grid-template-columns:repeat(7,1fr);gap:3px 0;padding:3px 0 6px}
+.sched-bar{height:22px;line-height:22px;border-radius:8px;margin:0 2px;padding:0 7px;font-size:calc(11.5px * var(--type-scale, 1));font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sched-bar.is-sel{box-shadow:inset 0 0 0 2px var(--ink)}
+.sched-hint{margin:8px 4px 0;font-size:calc(13px * var(--type-scale, 1));font-weight:400;color:var(--ink-2);line-height:1.6}
+.sched-hint b{font-weight:600;color:var(--ink)}
+.sched-rows{display:grid;gap:8px;margin-top:10px}
+.sched-row{display:grid;grid-template-columns:1fr;gap:8px;background:var(--card-2);border-radius:18px;padding:10px;box-shadow:var(--shadow);border:2px solid transparent;transition:border-color .25s var(--ease)}
+.sched-row.is-sel{border-color:var(--bronze)}
+.sched-pick{display:flex;align-items:center;gap:9px;min-height:44px;width:100%;text-align:left;padding:2px 4px}
+.sched-dot{flex:0 0 auto;width:16px;height:16px;border-radius:5px}
+.sched-pick-name{font-size:calc(16px * var(--type-scale, 1));font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sched-pick-range{margin-left:auto;font-size:calc(13px * var(--type-scale, 1));font-weight:500;color:var(--bronze-ink);font-variant-numeric:tabular-nums lining-nums;white-space:nowrap;flex:0 0 auto}
+.sched-pick-range[data-empty="1"]{color:var(--ink-3);font-weight:400}
+.sched-dates{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sched-date-fld{display:flex;flex-direction:column;gap:4px;min-width:0}
+.sched-date-fld > span{font-size:calc(12.5px * var(--type-scale, 1));font-weight:500;color:var(--ink-2);padding-left:3px}
+.sched-date{min-height:46px;padding:9px 10px;font-size:calc(15px * var(--type-scale, 1));font-variant-numeric:tabular-nums lining-nums}
+.sched-warn{margin:10px 4px 0;font-size:calc(13.5px * var(--type-scale, 1));font-weight:500;color:var(--err);line-height:1.6}
 
 @media (max-width:480px){
 .admin-bottom-in{flex-wrap:wrap;gap:8px}
@@ -1394,6 +1447,7 @@ html[data-theme="mono"] .sheet-close{border:1px solid var(--line)}
 #consumerView[data-fx-numbers="1"] .opt-amt span{font-size:calc(12.5px * var(--type-scale,1))}
 #consumerView[data-fx-numbers="1"] .step-amt{font-size:calc(17.5px * var(--type-scale,1));font-weight:600}
 #consumerView[data-fx-numbers="1"] .tl-week strong{font-size:calc(34px * var(--type-scale,1));font-weight:600}
+#consumerView[data-fx-numbers="1"] .tl-item.is-dated .tl-week strong{font-size:calc(27px * var(--type-scale,1))}
 
 /* ④ 사진 위 헤드카피 — 공간 사진 위에 무드 문구 한 줄이 천천히 페이드 인/아웃 */
 .photo-headline{display:none;position:absolute;left:0;right:0;top:50%;z-index:2;margin:0;padding:26px 22px;transform:translateY(-50%);font-family:var(--sans);font-size:calc(clamp(17px,4.6vw,24px) * var(--type-scale,1));font-weight:500;letter-spacing:-.02em;line-height:1.38;color:#FFFDF8;text-shadow:0 2px 16px rgba(0,0,0,.6),0 1px 3px rgba(0,0,0,.45);word-break:keep-all;overflow-wrap:break-word;pointer-events:none;opacity:0;background:linear-gradient(90deg,rgba(10,8,6,.46) 0%,rgba(10,8,6,.26) 45%,rgba(10,8,6,0) 82%)}
@@ -1889,6 +1943,7 @@ function displayQuote(q){
   out.beforeImages = normalizeBeforeImages(out.beforeImages);
   out.budgets = normalizeBudgets(out.budgets);
   out.options = normalizeOptions(out.options);
+  out.schedule = normalizeSchedule(out.schedule);
   out.considerations = Array.isArray(out.considerations) ? normalizeConsiderations(out.considerations) : defaultConsiderations(out);
   return out;
 }
@@ -3279,6 +3334,7 @@ function normalizeQuote(q){
     };
   });
   out.considerations = Array.isArray(out.considerations) ? normalizeConsiderations(out.considerations) : defaultConsiderations(out);
+  out.schedule = normalizeSchedule(out.schedule);
   return out;
 }
 function isValidQuote(q){
@@ -3663,6 +3719,10 @@ var state = {
   adminUsers: null,
   adminUsersErr: '',
   adminIssued: null,
+  _schedSel: null,
+  _calPick: null,
+  _schedMonth: '',
+  _schedDrag: null,
   _inc: [],
   _q: null
 };
@@ -3796,29 +3856,497 @@ function renderProcesses(q){
   activateStagger(list);
 }
 
+/* ---------- 공사 일정 달력 (q.schedule) ----------
+   q.schedule = { use:'weeks'|'dates', items:[{ key, name, start:'YYYY-MM-DD', end:'YYYY-MM-DD' }] }
+   - use === 'dates' 이고 날짜가 있는 공정이 하나라도 있으면 고객 타임라인을 실제 날짜로 보여 준다
+   - 없거나 use === 'weeks' 이면 지금처럼 주차(1주차·2주차) 안내 */
+var SCHED_COLORS = [
+  { bg:'#E9D7BF', fg:'#6B4A27' },
+  { bg:'#D7E0D1', fg:'#3D5838' },
+  { bg:'#E6D6DE', fg:'#68405D' },
+  { bg:'#D3E0E7', fg:'#2F5265' },
+  { bg:'#EFDCC4', fg:'#774A1E' },
+  { bg:'#DCD5EB', fg:'#4B3F76' },
+  { bg:'#E6E1CA', fg:'#66531A' },
+  { bg:'#EACFC7', fg:'#783C2E' },
+  { bg:'#CFE1DC', fg:'#2B5C51' },
+  { bg:'#E2D8EE', fg:'#533D7C' }
+];
+function isoDateOk(s){ return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')); }
+function todayISO(){ var d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+function normalizeSchedule(sc){
+  var out = { use: 'weeks', items: [] };
+  if (sc && typeof sc === 'object') {
+    out.use = sc.use === 'dates' ? 'dates' : 'weeks';
+    var arr = Array.isArray(sc.items) ? sc.items : [];
+    arr.forEach(function(it){
+      if (!it || typeof it !== 'object') return;
+      var s = String(it.start || ''), e = String(it.end || '');
+      if (!isoDateOk(s)) return;
+      if (!isoDateOk(e)) e = s;
+      else if (e < s) { var t = s; s = e; e = t; }
+      out.items.push({ key: String(it.key || ''), name: String(it.name || ''), start: s, end: e });
+    });
+  }
+  return out;
+}
+function scheduleOf(q){ return normalizeSchedule(q && q.schedule); }
+function fmtMD(iso){
+  if (!isoDateOk(iso)) return '';
+  return iso.slice(5, 7) + '. ' + iso.slice(8, 10);
+}
+function dowOfISO(iso){
+  var d = new Date(iso + 'T00:00:00Z');
+  return isNaN(d.getTime()) ? '' : '일월화수목금토'.charAt(d.getUTCDay());
+}
+function schedItemFor(q, p, sc){
+  sc = sc || scheduleOf(q);
+  var i, it;
+  for (i = 0; i < sc.items.length; i++) { it = sc.items[i]; if (it.key && it.key === p.key && (!it.name || it.name === p.name)) return it; }
+  for (i = 0; i < sc.items.length; i++) { it = sc.items[i]; if (it.key && it.key === p.key) return it; }
+  if (p.name) for (i = 0; i < sc.items.length; i++) { it = sc.items[i]; if (!it.key && it.name === p.name) return it; }
+  return null;
+}
+function schedSetItem(q, p, start, end, useMode){
+  var sc = scheduleOf(q);
+  if (useMode) sc.use = useMode;
+  if (start && end && end < start) { var t = start; start = end; end = t; }
+  var idx = -1;
+  for (var i = 0; i < sc.items.length; i++) if (sc.items[i].key === p.key) { idx = i; break; }
+  if (!start) { if (idx >= 0) sc.items.splice(idx, 1); }
+  else if (idx >= 0) { sc.items[idx].start = start; sc.items[idx].end = end || start; sc.items[idx].name = p.name; }
+  else sc.items.push({ key: p.key, name: p.name, start: start, end: end || start });
+  q.schedule = sc;
+  return sc;
+}
+function schedProcDays(p){
+  var sum = 0;
+  (p.steps || []).forEach(function(st){ sum += Number(st.days) || 0; });
+  sum = Math.round(sum);
+  return Math.max(1, sum || 2);
+}
+/* 공사 시작일부터 공정 순서대로 기간을 나눠 둔다 (공사 기간이 있으면 그 안에, 없으면 단계별 소요 일수만큼) */
+function autoDistributeSchedule(q){
+  var sc = scheduleOf(q);
+  var inc = [];
+  (q.processes || []).forEach(function(p){ if (p.included) inc.push(p); });
+  var items = [];
+  if (inc.length) {
+    var base = isoDateOk(q.start) ? q.start : todayISO();
+    var weights = inc.map(schedProcDays);
+    var wsum = weights.reduce(function(a, b){ return a + b; }, 0);
+    var span = (isoDateOk(q.end) && q.end >= base) ? (diffDays(base, q.end) + 1) : wsum;
+    if (span < inc.length) span = inc.length;
+    var alloc = weights.map(function(w){ return Math.max(1, Math.floor(w / wsum * span)); });
+    var total = alloc.reduce(function(a, b){ return a + b; }, 0);
+    var guard = 0, k;
+    while (total < span && guard++ < 2000) {
+      var bi = 0, best = -1;
+      for (k = 0; k < alloc.length; k++) { var r = weights[k] / alloc[k]; if (r > best) { best = r; bi = k; } }
+      alloc[bi]++; total++;
+    }
+    while (total > span && guard++ < 3000) {
+      var bj = -1, low = 1e9;
+      for (k = 0; k < alloc.length; k++) { if (alloc[k] > 1) { var r2 = weights[k] / alloc[k]; if (r2 < low) { low = r2; bj = k; } } }
+      if (bj < 0) break;
+      alloc[bj]--; total--;
+    }
+    var cur = base;
+    inc.forEach(function(p, i){
+      var e = addDaysISO(cur, alloc[i] - 1);
+      items.push({ key: p.key, name: p.name, start: cur, end: e });
+      cur = addDaysISO(e, 1);
+    });
+  }
+  sc.items = items;
+  q.schedule = sc;
+  return sc;
+}
+/* 날짜가 아직 없는 포함 공정만, 가장 늦은 종료일 다음 날부터 차례로 채운다 */
+function fillMissingSchedule(q){
+  var sc = scheduleOf(q);
+  var inc = [];
+  (q.processes || []).forEach(function(p){ if (p.included) inc.push(p); });
+  var cursor = '';
+  sc.items.forEach(function(it){ var nx = addDaysISO(it.end, 1); if (!cursor || nx > cursor) cursor = nx; });
+  if (!cursor) cursor = isoDateOk(q.start) ? q.start : todayISO();
+  inc.forEach(function(p){
+    if (schedItemFor(q, p, sc)) return;
+    var e = addDaysISO(cursor, schedProcDays(p) - 1);
+    sc.items.push({ key: p.key, name: p.name, start: cursor, end: e });
+    cursor = addDaysISO(e, 1);
+  });
+  q.schedule = sc;
+  return sc;
+}
+function schedYm(iso){ return isoDateOk(iso) ? iso.slice(0, 7) : todayISO().slice(0, 7); }
+function schedBaseYm(q){
+  var sc = scheduleOf(q);
+  if (sc.items.length) return schedYm(sc.items[0].start);
+  if (q && isoDateOk(q.start)) return schedYm(q.start);
+  return todayISO().slice(0, 7);
+}
+function addMonthYm(ym, delta){
+  var a = String(ym || '').split('-');
+  var y = parseInt(a[0], 10), m = parseInt(a[1], 10);
+  if (!(y >= 2000 && y <= 2100) || !(m >= 1 && m <= 12)) { y = Number(todayISO().slice(0, 4)); m = Number(todayISO().slice(5, 7)); }
+  var d = new Date(Date.UTC(y, m - 1 + delta, 1));
+  return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1);
+}
+function schedSelectedIdx(q){
+  var inc = [];
+  (q.processes || []).forEach(function(p, i){ if (p.included) inc.push(i); });
+  if (!inc.length) return -1;
+  var cur = state._schedSel;
+  if (typeof cur === 'number' && inc.indexOf(cur) >= 0) return cur;
+  state._schedSel = inc[0];
+  return inc[0];
+}
+
+/* 달력(월 그리드) + 주별 간트 막대 */
+function schedCalHTML(q){
+  var ym = state._schedMonth || schedBaseYm(q);
+  state._schedMonth = ym;
+  var y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7));
+  var first = ym + '-01';
+  var startDow = new Date(first + 'T00:00:00Z').getUTCDay();
+  var dim = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  var total = Math.ceil((startDow + dim) / 7) * 7;
+  var inc = [];
+  (q.processes || []).forEach(function(p, i){ if (p.included) inc.push({ p: p, i: i }); });
+  var sc = scheduleOf(q);
+  var selIdx = schedSelectedIdx(q);
+  var selP = selIdx >= 0 ? q.processes[selIdx] : null;
+  var selItem = selP ? schedItemFor(q, selP, sc) : null;
+  var pick = state._calPick;
+  var today = todayISO();
+  var dows = ['일','월','화','수','목','금','토'];
+  var html = '<div class="sched-cal-head">'
+    + '<button type="button" class="sched-nav" data-cal-nav="-1" aria-label="이전 달">‹</button>'
+    + '<strong class="sched-cal-title">' + y + '년 ' + m + '월</strong>'
+    + '<button type="button" class="sched-nav" data-cal-nav="1" aria-label="다음 달">›</button>'
+    + '</div>'
+    + '<div class="sched-cal-dows">' + dows.map(function(d, i){ return '<span' + (i === 0 ? ' class="sun"' : (i === 6 ? ' class="sat"' : '')) + '>' + d + '</span>'; }).join('') + '</div>';
+  var weeks = total / 7;
+  for (var w = 0; w < weeks; w++) {
+    var wStart = addDaysISO(first, w * 7 - startDow);
+    var wEnd = addDaysISO(wStart, 6);
+    var daysHtml = '';
+    for (var c = 0; c < 7; c++) {
+      var ds = addDaysISO(wStart, c);
+      var cls = 'sched-day';
+      if (ds.slice(0, 7) !== ym) cls += ' is-other';
+      if (c === 0) cls += ' is-sun';
+      if (c === 6) cls += ' is-sat';
+      if (ds === today) cls += ' is-today';
+      if (selItem && ds >= selItem.start && ds <= selItem.end) {
+        cls += ' is-in-range';
+        if (ds === selItem.start) cls += ' is-range-start';
+        if (ds === selItem.end) cls += ' is-range-end';
+      }
+      if (pick && pick.start === ds) cls += ' is-pick';
+      daysHtml += '<button type="button" class="' + cls + '" data-cal-day="' + ds + '" aria-label="' + ds.slice(5, 7) + '월 ' + Number(ds.slice(8)) + '일 ' + dowOfISO(ds) + '요일"><span class="sched-day-n">' + Number(ds.slice(8)) + '</span></button>';
+    }
+    var bars = '', barCount = 0;
+    inc.forEach(function(o, oi){
+      var it = schedItemFor(q, o.p, sc);
+      if (!it || it.end < wStart || it.start > wEnd) return;
+      var bs = it.start > wStart ? it.start : wStart;
+      var be = it.end < wEnd ? it.end : wEnd;
+      var c1 = diffDays(wStart, bs) + 1;
+      var c2 = diffDays(wStart, be) + 2;
+      var col = SCHED_COLORS[oi % SCHED_COLORS.length];
+      var on = selP && o.i === selIdx;
+      bars += '<span class="sched-bar' + (on ? ' is-sel' : '') + '" style="grid-column:' + c1 + ' / ' + c2 + ';background:' + col.bg + ';color:' + col.fg + '">' + esc(o.p.name) + '</span>';
+      barCount++;
+    });
+    html += '<div class="sched-week"><div class="sched-days">' + daysHtml + '</div>' + (barCount ? '<div class="sched-bars">' + bars + '</div>' : '') + '</div>';
+  }
+  var hint;
+  if (!selP) hint = '견적에 포함된 공정이 없어요. 먼저 공정을 포함해 주세요.';
+  else if (pick) hint = '<b>' + esc(selP.name) + '</b> 종료일을 눌러 주세요. 같은 날을 다시 누르면 하루 일정이 돼요.';
+  else if (selItem) hint = '<b>' + esc(selP.name) + '</b> ' + fmtMD(selItem.start) + (selItem.end !== selItem.start ? ' ~ ' + fmtMD(selItem.end) : '') + ' (' + (diffDays(selItem.start, selItem.end) + 1) + '일) · 다른 날을 누르면 그날부터 다시 정해요.';
+  else hint = '<b>' + esc(selP.name) + '</b> 시작일을 눌러 주세요.';
+  html += '<p class="sched-hint" id="schedHint">' + hint + '</p>';
+  return html;
+}
+function schedRowsHTML(q){
+  var inc = [];
+  (q.processes || []).forEach(function(p, i){ if (p.included) inc.push({ p: p, i: i }); });
+  if (!inc.length) return '<p class="design-hint">견적에 포함된 공정이 없어요. 공정을 포함하면 여기에 줄이 생겨요.</p>';
+  var sc = scheduleOf(q);
+  var selIdx = schedSelectedIdx(q);
+  return inc.map(function(o, oi){
+    var p = o.p, it = schedItemFor(q, p, sc);
+    var col = SCHED_COLORS[oi % SCHED_COLORS.length];
+    var on = o.i === selIdx;
+    var range = it ? (fmtMD(it.start) + (it.end !== it.start ? ' ~ ' + fmtMD(it.end) : '') + ' · ' + (diffDays(it.start, it.end) + 1) + '일') : '';
+    return '<div class="sched-row' + (on ? ' is-sel' : '') + '" data-sched-row="' + o.i + '">'
+      + '<button type="button" class="sched-pick" data-sched-pick="' + o.i + '" aria-pressed="' + (on ? 'true' : 'false') + '">'
+      + '<i class="sched-dot" style="background:' + col.bg + ';box-shadow:inset 0 0 0 2px ' + col.fg + '"></i>'
+      + '<span class="sched-pick-name">' + esc(p.name) + '</span>'
+      + '<span class="sched-pick-range"' + (it ? '' : ' data-empty="1"') + '>' + (it ? esc(range) : '날짜 미정') + '</span>'
+      + '</button>'
+      + '<div class="sched-dates">'
+      + '<label class="sched-date-fld"><span>시작일</span><input class="inp sched-date" type="date" data-sched-start="' + o.i + '" value="' + (it ? it.start : '') + '"></label>'
+      + '<label class="sched-date-fld"><span>종료일</span><input class="inp sched-date" type="date" data-sched-end="' + o.i + '" value="' + (it ? it.end : '') + '"></label>'
+      + '</div></div>';
+  }).join('');
+}
+function schedWarnText(q){
+  var inc = [], missing = [], dated = 0;
+  (q.processes || []).forEach(function(p){
+    if (!p.included) return;
+    inc.push(p);
+    if (schedItemFor(q, p)) dated++; else missing.push(p.name);
+  });
+  if (!inc.length) return '';
+  if (!dated) return '아직 날짜가 정해진 공정이 없어요. [기간 자동 배분]을 누르면 공사 시작일부터 차례로 채워 드려요.';
+  if (missing.length) return '날짜가 아직 없는 공정: ' + missing.join(', ') + ' — 달력이나 시작일·종료일 칸에서 날짜를 정해 주세요. (날짜가 있는 공정만 고객 화면에 보여요)';
+  return '';
+}
+function schedPaintWarn(q){
+  q = q || state.draft;
+  var el = $('#schedWarn');
+  if (!el) return;
+  var tx = schedWarnText(q);
+  el.textContent = tx;
+  el.hidden = !tx;
+}
+function schedPaintCal(){
+  var cal = $('#schedCal');
+  if (cal) cal.innerHTML = schedCalHTML(state.draft);
+  schedPaintWarn();
+}
+function schedPaintRows(){
+  var rows = $('#schedRows');
+  if (rows) rows.innerHTML = schedRowsHTML(state.draft);
+  schedPaintWarn();
+}
+function schedPaintAll(){ schedPaintCal(); schedPaintRows(); }
+function schedPaintRowSummary(q, i){
+  var p = q.processes[i];
+  if (!p) return;
+  var it = schedItemFor(q, p);
+  var el = document.querySelector('[data-sched-row="' + i + '"] .sched-pick-range');
+  if (!el) return;
+  if (it) { el.textContent = fmtMD(it.start) + (it.end !== it.start ? ' ~ ' + fmtMD(it.end) : '') + ' · ' + (diffDays(it.start, it.end) + 1) + '일'; el.removeAttribute('data-empty'); }
+  else { el.textContent = '날짜 미정'; el.setAttribute('data-empty', '1'); }
+}
+function schedSyncModeUI(){
+  var sc = scheduleOf(state.draft);
+  var datesOn = sc.use === 'dates';
+  $$('[data-sched-mode]').forEach(function(b){
+    var on = b.dataset.schedMode === (datesOn ? 'dates' : 'weeks');
+    b.classList.toggle('is-active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  var pnl = $('#schedDatesPanel');
+  if (pnl) pnl.hidden = !datesOn;
+  if (datesOn) schedPaintAll();
+}
+function schedAfterProcToggle(){
+  if (!$('#schedEditor')) return;
+  state._calPick = null;
+  var pnl = $('#schedDatesPanel');
+  if (pnl && pnl.hidden) return;
+  schedPaintAll();
+}
+function schedPreviewRange(a, b){
+  var lo = a < b ? a : b, hi = a < b ? b : a;
+  $$('#schedCal [data-cal-day]').forEach(function(el){
+    var d = el.dataset.calDay;
+    el.classList.toggle('is-in-range', d >= lo && d <= hi);
+  });
+}
+function onSchedDayTap(day){
+  var q = state.draft;
+  if (!isoDateOk(day)) return;
+  var selIdx = schedSelectedIdx(q);
+  if (selIdx < 0) { showToast('먼저 공정을 포함해 주세요'); return; }
+  var p = q.processes[selIdx];
+  state._schedMonth = day.slice(0, 7);
+  var pick = state._calPick;
+  if (pick && pick.idx === selIdx && pick.start && pick.start !== day) {
+    var s = pick.start, e = day;
+    if (e < s) { var t = s; s = e; e = t; }
+    schedSetItem(q, p, s, e);
+    state._calPick = null;
+    saveDraft();
+    schedPaintAll();
+    showToast(p.name + ' 일정을 ' + fmtMD(s) + ' ~ ' + fmtMD(e) + ' (' + (diffDays(s, e) + 1) + '일)로 정했어요');
+  } else if (pick && pick.idx === selIdx && pick.start === day) {
+    schedSetItem(q, p, day, day);
+    state._calPick = null;
+    saveDraft();
+    schedPaintAll();
+    showToast(p.name + ' 일정을 ' + fmtMD(day) + ' 하루로 정했어요');
+  } else {
+    schedSetItem(q, p, day, day);
+    state._calPick = { idx: selIdx, start: day };
+    saveDraft();
+    schedPaintAll();
+  }
+}
+function setSchedMode(mode){
+  var q = state.draft;
+  var sc = scheduleOf(q);
+  sc.use = mode;
+  q.schedule = sc;
+  /* 설명이 기본 문구 그대로면 날짜 모드에 맞는 기본 설명으로 바꿔 둔다 (직접 고친 문구는 건드리지 않음) */
+  var pg = normalizePage(q.page);
+  var descNext = '';
+  if (mode === 'dates' && pg.timeline.desc === TIMELINE_DESC_WEEK) descNext = TIMELINE_DESC_DATE;
+  else if (mode === 'weeks' && pg.timeline.desc === TIMELINE_DESC_DATE) descNext = TIMELINE_DESC_WEEK;
+  if (descNext) {
+    q.page = normalizePage(q.page);
+    q.page.timeline.desc = descNext;
+    var ta = document.querySelector('[data-page-text="timeline.desc"]');
+    if (ta) ta.value = descNext;
+  }
+  if (mode === 'dates') {
+    var hasAny = false;
+    (q.processes || []).forEach(function(p){ if (p.included && schedItemFor(q, p, sc)) hasAny = true; });
+    if (!hasAny) autoDistributeSchedule(q);
+    else fillMissingSchedule(q);
+    state._schedMonth = schedBaseYm(q);
+  } else {
+    state._calPick = null;
+  }
+  if (!saveDraft()) { showToast('저장 공간이 부족해 바꾸지 못했어요'); return; }
+  schedSyncModeUI();
+  showToast(mode === 'dates' ? '달력 날짜로 보여 주도록 바꿨어요 · 고객 화면 타임라인에 날짜가 나와요' : '주차(1주차·2주차) 안내로 되돌렸어요');
+}
+function bindSchedDrag(){
+  var cal = $('#schedCal');
+  if (cal && !cal._schedDragBound) {
+    cal._schedDragBound = true;
+    cal.addEventListener('pointerdown', function(e){
+      if (e.pointerType !== 'mouse' || (e.button !== undefined && e.button !== 0)) return;
+      var day = e.target.closest('[data-cal-day]');
+      if (!day) return;
+      state._schedDrag = { start: day.dataset.calDay, cur: day.dataset.calDay, moved: false };
+    });
+    cal.addEventListener('pointerover', function(e){
+      var dg = state._schedDrag;
+      if (!dg) return;
+      var day = e.target.closest('[data-cal-day]');
+      if (!day) return;
+      if (day.dataset.calDay !== dg.cur) { dg.cur = day.dataset.calDay; dg.moved = true; schedPreviewRange(dg.start, dg.cur); }
+    });
+  }
+  if (!window._schedDragDocBound) {
+    window._schedDragDocBound = true;
+    window.addEventListener('pointerup', function(){
+      var dg = state._schedDrag;
+      state._schedDrag = null;
+      if (!dg || !dg.moved) return; /* 단순 클릭은 onStep2Click 이 처리 */
+      var q = state.draft;
+      if (!q || !q.processes) return;
+      var selIdx = schedSelectedIdx(q);
+      if (selIdx < 0) return;
+      var p = q.processes[selIdx];
+      var s = dg.start, e = dg.cur;
+      if (e < s) { var t = s; s = e; e = t; }
+      state._schedMonth = s.slice(0, 7);
+      schedSetItem(q, p, s, e);
+      state._calPick = null;
+      saveDraft();
+      schedPaintAll();
+      showToast(p.name + ' 일정을 ' + fmtMD(s) + ' ~ ' + fmtMD(e) + ' (' + (diffDays(s, e) + 1) + '일)로 정했어요');
+    });
+  }
+}
+
+/* 타임라인 문구: 날짜 모드 각 공정 설명은 한 줄 소개(summary) → 없으면 진행 방식(way) 첫 문장 */
+var TIMELINE_DESC_WEEK = '주마다 어떤 공정이 이어지는지 가지런히 정리했어요.';
+var TIMELINE_DESC_DATE = '공정마다 날짜를 달력에 맞춰 가지런히 정리했어요.';
+function schedProcDesc(p){
+  var s = String(p.summary || '').trim();
+  if (s) return s;
+  var w = String(p.way || '').trim();
+  if (w) {
+    var m = w.match(/^[^.!?]*[.!?]/);
+    if (m) return m[0].trim();
+    return w;
+  }
+  return '';
+}
+function buildDatedTimeline(dated){
+  var sorted = dated.slice().sort(function(a, b){
+    if (a.start !== b.start) return a.start < b.start ? -1 : 1;
+    if (a.end !== b.end) return a.end < b.end ? -1 : 1;
+    return a.order - b.order;
+  });
+  var groups = [];
+  sorted.forEach(function(d){
+    var g = groups.length ? groups[groups.length - 1] : null;
+    if (g && g.start === d.start && g.end === d.end) g.procs.push(d.p);
+    else groups.push({ start: d.start, end: d.end, procs: [d.p] });
+  });
+  return groups.map(function(g){
+    var names = g.procs.map(function(p){ return p.name; }).filter(Boolean);
+    var title = names.join(' · ');
+    var descs = g.procs.map(schedProcDesc).filter(Boolean);
+    var desc = descs.length ? descs.join(' ') : (names.join(', ') + ' 공정을 진행해요.');
+    return {
+      dated: true,
+      start: g.start, end: g.end,
+      days: diffDays(g.start, g.end) + 1,
+      title: title, desc: desc
+    };
+  });
+}
 function buildTimeline(q){
-  var active = q.processes.filter(function(p){ return p.included; }).map(function(p){ return p.name; });
+  var active = [];
+  (q.processes || []).forEach(function(p, i){ if (p.included) active.push({ p: p, i: i }); });
+  var sc = scheduleOf(q);
+  if (sc.use === 'dates') {
+    var dated = [];
+    active.forEach(function(o){
+      var it = schedItemFor(q, o.p, sc);
+      if (it && it.start) dated.push({ p: o.p, start: it.start, end: it.end || it.start, order: o.i });
+    });
+    if (dated.length) return buildDatedTimeline(dated);
+  }
+  var names = active.map(function(o){ return o.p.name; });
   var weeks = calcWeeks(q);
-  if (weeks === 5 && active.length === 8) return WEEK_PLAN.slice();
+  if (weeks === 5 && names.length === 8) return WEEK_PLAN.slice();
   var chunks = [];
   for (var i = 0; i < weeks; i++) chunks.push([]);
-  active.forEach(function(name, i){
-    var wi = Math.min(weeks - 1, Math.floor(i * weeks / Math.max(active.length, 1)));
+  names.forEach(function(name, i){
+    var wi = Math.min(weeks - 1, Math.floor(i * weeks / Math.max(names.length, 1)));
     chunks[wi].push(name);
   });
-  return chunks.map(function(names, i){
+  return chunks.map(function(ns, i){
     var last = i === weeks - 1;
-    var title = names.length ? names.join(' · ') + (last ? ' · 준공 청소' : '') : (last ? '마감 점검 · 준공 청소' : '현장 정리');
+    var title = ns.length ? ns.join(' · ') + (last ? ' · 준공 청소' : '') : (last ? '마감 점검 · 준공 청소' : '현장 정리');
     var desc = last
       ? '마감을 꼼꼼히 살피고, 조명을 켜 보고 준공 청소까지 하며 마무리해요.'
-      : (names.length ? names.join(', ') + ' 공정을 차근차근 진행해요.' : '자재를 들이고 현장을 정리해요.');
+      : (ns.length ? ns.join(', ') + ' 공정을 차근차근 진행해요.' : '자재를 들이고 현장을 정리해요.');
     return { title: title, desc: desc };
   });
 }
 
+function schedDateBlock(w){
+  var sd = fmtMD(w.start), ed = fmtMD(w.end);
+  var single = w.start === w.end;
+  var d1 = dowOfISO(w.start), d2 = dowOfISO(w.end);
+  var pill = single ? (d1 + '요일') : (d1 + '~' + d2 + ' · ' + w.days + '일');
+  return '<div class="tl-week tl-date">'
+    + '<strong>' + esc(sd) + '</strong>'
+    + (single ? '' : '<span class="tl-date-end">~ ' + esc(ed) + '</span>')
+    + '<span class="tl-date-dow">' + esc(pill) + '</span>'
+    + '</div>';
+}
 function renderTimeline(q){
   var plan = buildTimeline(q);
   $('#timelineList').innerHTML = plan.map(function(w, i){
+    if (w.dated) {
+      return '<li class="tl-item is-dated stagger-item" style="--i:' + i + '">'
+        + schedDateBlock(w)
+        + '<div><p class="tl-title">' + esc(w.title) + '</p><p class="tl-desc">' + esc(w.desc) + '</p></div></li>';
+    }
     return '<li class="tl-item stagger-item" style="--i:' + i + '"><div class="tl-week"><strong>' + (i + 1) + '</strong>주차</div>'
       + '<div><p class="tl-title">' + esc(w.title) + '</p><p class="tl-desc">' + esc(w.desc) + '</p></div></li>';
   }).join('');
@@ -4937,6 +5465,9 @@ function actEditQuote(id){
   state.draft = displayQuote(clone(q));
   state.editingId = id;
   state.analysis = null;
+  state._schedMonth = '';
+  state._calPick = null;
+  state._schedSel = null;
   saveDraft();
   sess.set(SESS_EDIT, id);
   sess.set(SESS_STEP, '2');
@@ -4951,6 +5482,9 @@ function actPreviewQuote(id){
   state.draft = displayQuote(clone(q));
   state.editingId = id;
   state.analysis = null;
+  state._schedMonth = '';
+  state._calPick = null;
+  state._schedSel = null;
   saveDraft();
   sess.set(SESS_EDIT, id);
   state.preview = true;
@@ -6815,6 +7349,25 @@ function usePhraseItem(id){
   showToast('멈구를 불러왔어요');
 }
 
+function timelineEditorHTML(q){
+  var sc = scheduleOf(q);
+  var datesOn = sc.use === 'dates';
+  if (!state._schedMonth) state._schedMonth = schedBaseYm(q);
+  var warn = schedWarnText(q);
+  return '<div id="schedEditor" class="sched-editor">'
+    + '<p class="design-hint">고객 화면 ‘공사는 이렇게 진행돼요’를 주차 대신 실제 날짜(몇 월 며칠 ~ 며칠)로 보여 줄 수 있어요. 주차로 두면 지금처럼 1주차·2주차 안내로 보여요.</p>'
+    + '<div class="design-chips" id="schedModeChips">'
+    + '<button type="button" class="dchip' + (!datesOn ? ' is-active' : '') + '" data-sched-mode="weeks" aria-pressed="' + (!datesOn ? 'true' : 'false') + '"><span>주차로 보여주기</span><small>지금처럼 1주차·2주차</small></button>'
+    + '<button type="button" class="dchip' + (datesOn ? ' is-active' : '') + '" data-sched-mode="dates" aria-pressed="' + (datesOn ? 'true' : 'false') + '"><span>달력 날짜로 보여주기</span><small>몇 월 며칠 ~ 며칠</small></button>'
+    + '</div>'
+    + '<div id="schedDatesPanel"' + (datesOn ? '' : ' hidden') + '>'
+    + '<div class="sched-tools"><p class="sched-tools-lead">공정 줄을 누르고 달력에서 시작일 → 종료일 순서로 눌러 주세요.</p><button type="button" class="sched-auto" data-sched-auto="1">기간 자동 배분</button></div>'
+    + '<div class="sched-cal" id="schedCal">' + schedCalHTML(q) + '</div>'
+    + '<div class="sched-rows" id="schedRows">' + schedRowsHTML(q) + '</div>'
+    + '<p class="sched-warn" id="schedWarn"' + (warn ? '' : ' hidden') + '>' + esc(warn) + '</p>'
+    + '</div></div>';
+}
+
 function pageEditorHTML(q){
   var pg = normalizePage(q && q.page);
   var h = pg.hero, c = pg.cta;
@@ -6854,7 +7407,7 @@ function pageEditorHTML(q){
     + secBlock('options', '추가공사 고르기', optionsEditorHTML(q), '추가공사 다듬기')
     + secBlock('processes', '공정별 견적', '<div id="procGroupsWrap">' + procGroupsHTML(q) + '<button type="button" class="add-btn" id="addProcBtn">＋ 새 공정 추가</button></div>', '공정 · 단계 다듬기')
     + secBlock('cons', '함께 고민할 부분', considerationsEditorHTML(q), '고민 항목 다듬기')
-    + secBlock('timeline', '공사 타임라인')
+    + secBlock('timeline', '공사 타임라인', timelineEditorHTML(q), '날짜 달력으로 일정 짜기')
     + '<div class="page-edit-sec" style="margin-top:14px;padding-top:12px;border-top:1px solid #E7E2D8">'
     + '<label class="opt-edit-def"><input type="checkbox" data-page-show="cta"' + (c.show ? ' checked' : '') + '> <b>상담 신청 칸</b> 섹션 보여주기</label>'
     + txt('맨 위 큰 문구 (줄바꿈은 Enter)', 'cta.lead', c.lead, true)
@@ -7060,6 +7613,7 @@ function selectSeasonTheme(sid){
 }
 
 function bindStep2(){
+  bindSchedDrag();
   var pvb = $('#previewDraftBtn');
   if (pvb) pvb.onclick = function(){
     q_clean();
@@ -7088,6 +7642,7 @@ function q_clean(){
   q.beforeImages = normalizeBeforeImages(q.beforeImages);
   q.budgets = normalizeBudgets(q.budgets);
   q.options = normalizeOptions(q.options);
+  q.schedule = normalizeSchedule(q.schedule);
   q.considerations = normalizeConsiderations(q.considerations);
   q.processes.forEach(function(p){
     p.name = String(p.name || '공정').trim() || '공정';
@@ -7132,6 +7687,36 @@ function onStep2Input(e){
     q[d.bind] = t.value;
     if (d.bind === 'start' || d.bind === 'end') updatePeriodPreview();
     saveDraft();
+    return;
+  }
+  /* ---- 공사 타임라인 달력: 공정별 시작일·종료일 입력 ---- */
+  if (d.schedStart !== undefined || d.schedEnd !== undefined) {
+    var schedI = +(d.schedStart !== undefined ? d.schedStart : d.schedEnd);
+    var schedP = q.processes[schedI];
+    if (!schedP) return;
+    var schedCur = schedItemFor(q, schedP);
+    if (d.schedStart !== undefined) {
+      var sv = isoDateOk(t.value) ? t.value : '';
+      if (!sv) schedSetItem(q, schedP, '');
+      else {
+        var sev = (schedCur && schedCur.end && schedCur.end >= sv) ? schedCur.end : sv;
+        schedSetItem(q, schedP, sv, sev);
+      }
+    } else {
+      var eev = isoDateOk(t.value) ? t.value : '';
+      if (!schedCur || !schedCur.start) { if (eev) schedSetItem(q, schedP, eev, eev); }
+      else if (!eev) schedSetItem(q, schedP, schedCur.start, schedCur.start);
+      else if (eev < schedCur.start) schedSetItem(q, schedP, eev, schedCur.start);
+      else schedSetItem(q, schedP, schedCur.start, eev);
+    }
+    saveDraft();
+    schedPaintCal();
+    schedPaintRowSummary(q, schedI);
+    var schedNow = schedItemFor(q, schedP);
+    var sIn = document.querySelector('[data-sched-start="' + schedI + '"]');
+    var eIn = document.querySelector('[data-sched-end="' + schedI + '"]');
+    if (sIn && document.activeElement !== sIn) sIn.value = schedNow ? schedNow.start : '';
+    if (eIn && document.activeElement !== eIn) eIn.value = schedNow ? schedNow.end : '';
     return;
   }
   if (d.pageText !== undefined) {
@@ -7190,7 +7775,7 @@ function onStep2Input(e){
     saveDraft();
     return;
   }
-  if (d.name !== undefined) { q.processes[+d.name].name = t.value; saveDraft(); return; }
+  if (d.name !== undefined) { q.processes[+d.name].name = t.value; saveDraft(); if ($('#schedEditor') && !$('#schedDatesPanel').hidden) schedPaintRows(); return; }
   if (d.sum !== undefined) { q.processes[+d.sum].summary = t.value; saveDraft(); return; }
   if (d.items !== undefined) {
     q.processes[+d.items].items = t.value.split('\n').map(function(s){ return s.trim(); }).filter(Boolean);
@@ -7205,6 +7790,7 @@ function onStep2Input(e){
     syncProcGroupUI(gid);
     updateAdminTotals();
     saveDraft();
+    schedAfterProcToggle();
     showToast(procGroupInfo(gid).name + (onAll ? ' 묶음을 모두 넣었어요' : ' 묶음을 견적에서 뺐어요'));
     return;
   }
@@ -7216,6 +7802,7 @@ function onStep2Input(e){
     syncProcGroupUI(procGroupOf(q.processes[j0]));
     updateAdminTotals();
     saveDraft();
+    schedAfterProcToggle();
     return;
   }
   /* ---- PRO: 세부 공정 단계 입력 ---- */
@@ -7321,6 +7908,35 @@ function onStep2Input(e){
 }
 
 function onStep2Click(e){
+  /* ---- 공사 타임라인 달력 일정 (q.schedule) ---- */
+  var schedModeBtn = e.target.closest('[data-sched-mode]');
+  if (schedModeBtn) { setSchedMode(schedModeBtn.dataset.schedMode === 'dates' ? 'dates' : 'weeks'); return; }
+  var calNav = e.target.closest('[data-cal-nav]');
+  if (calNav) {
+    state._schedMonth = addMonthYm(state._schedMonth || schedBaseYm(state.draft), +calNav.dataset.calNav || 0);
+    state._calPick = null;
+    schedPaintCal();
+    return;
+  }
+  var calDay = e.target.closest('[data-cal-day]');
+  if (calDay) { onSchedDayTap(calDay.dataset.calDay); return; }
+  var schedPickBtn = e.target.closest('[data-sched-pick]');
+  if (schedPickBtn) {
+    state._schedSel = +schedPickBtn.dataset.schedPick;
+    state._calPick = null;
+    schedPaintAll();
+    return;
+  }
+  var schedAutoBtn = e.target.closest('[data-sched-auto]');
+  if (schedAutoBtn) {
+    autoDistributeSchedule(state.draft);
+    if (state.draft.start) state._schedMonth = schedBaseYm(state.draft);
+    state._calPick = null;
+    saveDraft();
+    schedPaintAll();
+    showToast('공사 기간에 맞춰 공정 순서대로 날짜를 나눠 두었어요 · 마음대로 고쳐 보세요');
+    return;
+  }
   var aiGenBtn = e.target.closest('#aiGenBtn');
   if (aiGenBtn) { startAiImageGeneration(); return; }
   var aiStepBtn = e.target.closest('#aiMakeStepBtn');
@@ -8214,8 +8830,8 @@ function bindCompare(){
 
 function onConsumerClick(e){
   var gb = e.target.closest('[data-grade]');
-  if (b) {
-    var g = b.dataset.grade;
+  if (gb) {
+    var g = gb.dataset.grade;
     if (BUDGET_LIB[g] && budgetModeOf(displayQuote(state.published)) === 'compare') {
       state.grade = g;
       saveChoice('grade', g);
