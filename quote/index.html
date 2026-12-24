@@ -125,9 +125,9 @@ h1,h2,h3,h4,p,dl,dd{margin:0}
 .sec-desc{font-size:calc(16px * var(--type-scale, 1));font-weight:400;letter-spacing:-.005em;color:var(--ink-2);margin-top:10px;line-height:1.72}
 
 /* ---------- 공간별 실사 인테리어 갤러리 ---------- */
-.gallery-card{background:var(--card);border-radius:var(--radius);padding:14px 14px 20px;box-shadow:var(--shadow);transition:box-shadow .5s var(--ease)}
-.photo-stage{border-radius:22px;overflow:hidden;background:var(--stage-b)}
-.photo-frame{position:relative;aspect-ratio:4/3;overflow:hidden;border-radius:22px;background:linear-gradient(135deg,var(--stage-a),var(--stage-b));isolation:isolate}
+.gallery-card{background:var(--card);border-radius:var(--radius);padding:0 0 18px;overflow:hidden;box-shadow:var(--shadow);transition:box-shadow .5s var(--ease)}
+.photo-stage{border-radius:0;overflow:hidden;background:var(--stage-b)}
+.photo-frame{position:relative;aspect-ratio:4/5;overflow:hidden;border-radius:0;background:linear-gradient(135deg,var(--stage-a),var(--stage-b));isolation:isolate}
 .photo-frame img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
 .photo-frame::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,16,10,0) 52%,rgba(20,16,10,.46) 100%);pointer-events:none;z-index:1}
 .gallery-note{font-size:calc(13.5px * var(--type-scale, 1));font-weight:400;color:var(--ink-3);line-height:1.6;margin:12px 4px 0;letter-spacing:-.003em}
@@ -153,7 +153,7 @@ h1,h2,h3,h4,p,dl,dd{margin:0}
 .rtab{flex:0 0 auto;min-height:46px;padding:0 18px;border-radius:999px;background:var(--bg-soft);color:var(--ink-2);font-size:calc(15px * var(--type-scale, 1));font-weight:500;letter-spacing:.005em;transition:background .35s var(--ease),color .35s var(--ease),transform .3s var(--ease),box-shadow .35s var(--ease)}
 .rtab.is-active{background:var(--ink);color:var(--bg);font-weight:600;box-shadow:0 8px 20px rgba(28,26,23,.18)}
 .rtab:active{transform:scale(.95)}
-.mood{margin:12px 4px 2px;background:var(--bg-soft);border-radius:22px;padding:20px 20px 18px;transition:opacity .38s var(--ease),transform .38s var(--ease)}
+.mood{margin:12px 14px 2px;background:var(--bg-soft);border-radius:22px;padding:20px 20px 18px;transition:opacity .38s var(--ease),transform .38s var(--ease)}
 .mood.swap{opacity:0;transform:translateY(8px)}
 .mood-head{display:flex;align-items:baseline;gap:10px}
 .mood-head span{font-family:var(--num);font-weight:500;color:var(--bronze-ink);font-size:calc(15px * var(--type-scale, 1));letter-spacing:.02em;font-variant-numeric:tabular-nums lining-nums}
@@ -520,8 +520,8 @@ input[type=date]{text-align:left;min-width:0}
 #consumerView .hero{padding:calc(64px + env(safe-area-inset-top)) 4px calc(28px * var(--sp-scale,1))}
 #consumerView .publish-banner:not([hidden]) + .hero{padding-top:30px}
 #consumerView .hero-total-card{margin-top:calc(30px * var(--sp-scale,1));padding:calc(28px * var(--sp-scale,1)) calc(28px * var(--sp-scale,1)) calc(26px * var(--sp-scale,1))}
-#consumerView .gallery-card{padding:calc(14px * var(--sp-scale,1)) calc(14px * var(--sp-scale,1)) calc(20px * var(--sp-scale,1))}
-#consumerView .room-tabs{padding:calc(16px * var(--sp-scale,1)) 4px 2px;gap:6px;overflow-x:visible}
+#consumerView .gallery-card{padding:0 0 calc(18px * var(--sp-scale,1))}
+#consumerView .room-tabs{padding:calc(16px * var(--sp-scale,1)) 14px 2px;gap:6px;overflow-x:visible}
 #consumerView .rtab{flex:1 1 0;min-width:0;padding:0 6px;white-space:nowrap;text-align:center;overflow:hidden;text-overflow:ellipsis}
 #consumerView .mood{margin:calc(12px * var(--sp-scale,1)) 4px 2px;padding:calc(20px * var(--sp-scale,1)) calc(20px * var(--sp-scale,1)) calc(18px * var(--sp-scale,1))}
 #consumerView .mood-desc{margin-top:calc(8px * var(--sp-scale,1))}
