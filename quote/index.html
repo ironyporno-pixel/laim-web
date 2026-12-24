@@ -367,6 +367,8 @@ input[type=date]{text-align:left;min-width:0}
 .login-demo{margin-top:16px;font-size:calc(14.5px * var(--type-scale, 1));font-weight:400;color:var(--ink-2);line-height:1.66;background:var(--bronze-tint);border-radius:16px;padding:12px 14px}
 .login-demo b{color:var(--bronze-ink);font-weight:600}
 .login-sec{margin-top:12px;font-size:calc(13px * var(--type-scale, 1));font-weight:400;color:var(--ink-3);line-height:1.62}
+.login-keep{display:flex;align-items:center;gap:8px;margin:10px 0 4px;cursor:pointer;font-size:calc(15px * var(--type-scale, 1));font-weight:600;color:var(--ink-2, var(--ink-3));line-height:1.4}
+.login-keep input{width:20px;height:20px;margin:0;accent-color:var(--accent, #333);flex:0 0 auto}
 .shake{animation:shake .36s}
 @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 
@@ -1640,10 +1642,11 @@ html[data-share-pending] #consumerView{display:none !important}
       <form id="loginForm" novalidate autocomplete="off">
         <label class="fld"><span>아이디</span><input class="inp" id="loginId" name="loginId" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="아이디"></label>
         <label class="fld"><span>비밀번호</span><input class="inp" id="loginPw" name="loginPw" type="password" autocomplete="current-password" placeholder="비밀번호"></label>
+        <label class="login-keep" for="loginKeep"><input type="checkbox" id="loginKeep" name="loginKeep" checked> <span>이 기기에서 30일 동안 로그인 유지</span></label>
         <p class="err-note login-err" id="loginErr" hidden></p>
         <button type="submit" class="primary-btn" id="loginSubmitBtn">로그인</button>
       </form>
-      <p class="login-sec">대표는 첫 로그인에 쓴 아이디·비밀번호로 대표 계정이 만들어져요 · 로그인 상태는 이 탭을 닫으면 풀려요.</p>
+      <p class="login-sec">대표는 첫 로그인에 쓴 아이디·비밀번호로 대표 계정이 만들어져요 · 체크를 풀면 이 탭을 닫을 때 로그인이 풀려요.</p>
     </div>
   </div>
 </section>
@@ -3312,10 +3315,10 @@ function clearAdminAuthed(){
   state.adminUsersErr = '';
   state.adminIssued = null;
 }
-function saveAdminSession(token, id, role){
-  /* 이 기기 기억 로그인: 탭을 닫았다 열어도 30일 동안 로그인이 유지되게 localStorage에 둔다 */
-  store.set(SESS_ADMIN, token);
-  sess.remove(SESS_ADMIN);
+function saveAdminSession(token, id, role, keep){
+  /* 로그인 유지 체크: localStorage(30일) · 체크 안 함: sessionStorage(이 탭에서만) */
+  if (keep) { store.set(SESS_ADMIN, token); sess.remove(SESS_ADMIN); }
+  else { sess.set(SESS_ADMIN, token); store.remove(SESS_ADMIN); }
   state.admin = { id: id, role: role, token: token };
 }
 function isOwner(){ return !!(state.admin && state.admin.role === 'owner'); }
@@ -8057,9 +8060,10 @@ function closeLogin(){
   updateBanner();
   window.scrollTo(0, 0);
 }
-function attemptLogin(id, pw){
+function attemptLogin(id, pw, keep){
   var idVal = String(id == null ? '' : id).trim();
   var pwVal = String(pw == null ? '' : pw);
+  keep = keep !== false;
   if (!idVal || !pwVal) {
     return Promise.resolve({ ok: false, code: 'empty', error: '아이디와 비밀번호를 모두 입력해 주세요.' });
   }
@@ -8067,14 +8071,14 @@ function attemptLogin(id, pw){
   state.admin = { id: '', role: '', token: '' };
   return qadminFetch('/login', 'POST', { id: idVal, pw: pwVal }).then(function(r){
     if (r.ok && r.data && r.data.token) {
-      saveAdminSession(r.data.token, r.data.id, r.data.role);
+      saveAdminSession(r.data.token, r.data.id, r.data.role, keep);
       state.mode = 'admin';
       state.step = 0;
       state.adminUsers = null;
       state.adminUsersErr = '';
       state.adminIssued = null;
       sess.set(SESS_MODE, 'admin');
-      store.set(SESS_MODE, 'admin');
+      if (keep) store.set(SESS_MODE, 'admin'); else store.remove(SESS_MODE);
       sess.set(SESS_STEP, '0');
       showOnly('admin');
       renderAdmin();
@@ -8353,11 +8357,11 @@ function bindStaticEvents(){
   if (loginForm) loginForm.addEventListener('submit', function(e){
     e.preventDefault();
     if (loginForm.dataset.busy === '1') return;
-    var idEl = $('#loginId'), pwEl = $('#loginPw'), err = $('#loginErr'), sub = $('#loginSubmitBtn');
+    var idEl = $('#loginId'), pwEl = $('#loginPw'), err = $('#loginErr'), sub = $('#loginSubmitBtn'), keepEl = $('#loginKeep');
     if (err) err.hidden = true;
     loginForm.dataset.busy = '1';
     if (sub) { sub.disabled = true; sub.textContent = '로그인 중…'; }
-    attemptLogin(idEl ? idEl.value : '', pwEl ? pwEl.value : '').then(function(res){
+    attemptLogin(idEl ? idEl.value : '', pwEl ? pwEl.value : '', keepEl ? !!keepEl.checked : true).then(function(res){
       loginForm.dataset.busy = '';
       if (sub) { sub.disabled = false; sub.textContent = '로그인'; }
       if (res.ok) return;
