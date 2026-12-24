@@ -2728,6 +2728,7 @@ var PAGE_DEFAULT = {
   footBrand: '수공간',
   season: 'none',
   anim: '',
+  theme: '',
   vat: 'excl'
 };
 var CTA_NOTE_EXCL = '부가세는 별도로 안내드립니다';
@@ -2845,6 +2846,7 @@ function normalizePage(pg){
   }).join('\n');
   out.season = seasonInfo(String(pg.season || 'none')).id;
   out.anim = (pg.anim === 'none' || hasAnimId(String(pg.anim || ''))) ? String(pg.anim) : '';
+  out.theme = themeIndex(String(pg.theme || '')) >= 0 ? String(pg.theme) : '';
   out.vat = String(pg.vat || '') === 'incl' ? 'incl' : 'excl';
   return out;
 }
@@ -3565,13 +3567,26 @@ var THEMES = [
 function themeIndex(id){ for (var i = 0; i < THEMES.length; i++) { if (THEMES[i].id === id) return i; } return -1; }
 function themeById(id){ var i = themeIndex(id); return THEMES[i < 0 ? themeIndex(THEME_DEFAULT) : i]; }
 function normalizeTheme(id){ return themeIndex(id) >= 0 ? id : THEME_DEFAULT; }
-function readTheme(){
+function readTheme(qOverride){
   if (state && state.shareMode) return normalizeTheme(state.shareInfo && state.shareInfo.theme);
+  var targetQ = qOverride;
+  if (!targetQ && state) {
+    targetQ = (state.mode === 'consumer')
+      ? (state.preview ? state.draft : state.published)
+      : state.draft;
+  }
+  var pt = targetQ && targetQ.page && targetQ.page.theme;
+  if (pt && themeIndex(pt) >= 0) return pt;
   return normalizeTheme(store.get(THEME_KEY));
 }
 function writeTheme(id){
   if (state && state.shareMode) return false;
-  return store.set(THEME_KEY, normalizeTheme(id));
+  var next = normalizeTheme(id);
+  if (state && state.draft) {
+    setPageField(state.draft, 'theme', next);
+    return saveDraft();
+  }
+  return store.set(THEME_KEY, next);
 }
 function applyThemeToSurfaces(){
   var id = readTheme();
@@ -3654,7 +3669,7 @@ function selectTheme(id){
   applyThemeToSurfaces();
   updateThemeCardUI();
   if (state.mode === 'consumer') applyConsumerSeason(displayQuote(state.preview ? state.draft : state.published));
-  showToast('디자인 템플릿을 ' + t.name + themeJosa(t.name) + ' 바꿨어요');
+  showToast('이 견적서의 디자인 템플릿을 ' + t.name + themeJosa(t.name) + ' 바꿨어요');
 }
 
 function quoteTotal(q){
@@ -9676,7 +9691,7 @@ function publishQuote(){
   var errEl = $('#publishErr');
   if (errEl) errEl.hidden = true;
   if (btn) { btn.disabled = true; btn.textContent = '고객 링크를 만드는 중…'; }
-  var payload = { quote: res.quote, theme: readTheme(), contact: contactPhoneDigits() };
+  var payload = { quote: res.quote, theme: readTheme(res.quote), contact: contactPhoneDigits() };
   if (entry && entry.shareId && entry.shareKey) { payload.id = entry.shareId; payload.editKey = entry.shareKey; }
   state._publishing = true;
   apiPublishQuote(payload).then(function(out){
