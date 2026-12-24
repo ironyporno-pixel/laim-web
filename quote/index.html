@@ -702,6 +702,18 @@ input[type=date]{text-align:left;min-width:0}
 .compare-stage:not(.has-compare) .compare-divider,.compare-stage:not(.has-compare) .compare-before{display:none}
 .compare-hint{margin:12px 6px 0;font-size:calc(14px * var(--type-scale, 1));font-weight:400;color:var(--ink-3);line-height:1.55;text-align:center;word-break:keep-all;text-wrap:balance}
 .compare-hint b{font-weight:500;color:var(--bronze-ink)}
+.compare-overlay{position:absolute;inset:0;z-index:4;background:rgba(12,12,14,.46);backdrop-filter:blur(1.5px);-webkit-backdrop-filter:blur(1.5px);display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:1;visibility:visible;transition:opacity .35s var(--ease),visibility .35s var(--ease)}
+.compare-overlay.is-dismissed{opacity:0;visibility:hidden}
+.compare-overlay[hidden]{display:none}
+.compare-ov-inner{display:flex;flex-direction:column;align-items:center;gap:12px;color:#FFFDF8;text-align:center;padding:0 16px}
+.compare-hand-track{display:flex;align-items:center;justify-content:center;width:88px;height:44px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28)}
+.compare-hand{color:#FFFDF8;filter:drop-shadow(0 2px 8px rgba(0,0,0,.45));animation:compareHandSwipe 1.9s ease-in-out infinite}
+.compare-ov-text{font-size:calc(14.5px * var(--type-scale, 1));font-weight:500;letter-spacing:-.01em;text-shadow:0 2px 10px rgba(0,0,0,.5)}
+.compare-ov-text b{font-weight:700;color:#F8E1A6}
+@keyframes compareHandSwipe{
+  0%,100%{transform:translateX(-18px) rotate(-8deg)}
+  50%{transform:translateX(18px) rotate(8deg)}
+}
 
 /* =====================================================================
    PRO 확장 3 — 실전 추가공사 토글 카드
@@ -1674,6 +1686,19 @@ html[data-share-pending] #consumerView{display:none !important}
           <div class="photo-chip" id="photoChip">무드 연출 이미지</div>
           <div class="compare-chip cb-before" id="compareChipBefore" hidden>Before · 시공 전</div>
           <div class="compare-chip cb-after" id="compareChipAfter" hidden>After · 무드</div>
+          <div class="compare-overlay" id="compareOverlay" hidden aria-hidden="true">
+            <div class="compare-ov-inner">
+              <span class="compare-hand-track">
+                <svg class="compare-hand" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M18 11V6a2 2 0 0 0-4 0v4"/>
+                  <path d="M14 10V4a2 2 0 0 0-4 0v6"/>
+                  <path d="M10 10.5V6a2 2 0 0 0-4 0v8"/>
+                  <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>
+                </svg>
+              </span>
+              <span class="compare-ov-text">좌우로 밀어 <b>Before · After</b> 확인</span>
+            </div>
+          </div>
           <p class="photo-headline" id="photoHeadline" aria-hidden="true"></p>
           <div class="photo-caption">
             <div><b id="photoRoomName">거실</b><span id="photoRoomMood">해 질 무렵 빛이 머무는 중심 공간</span></div>
@@ -4560,9 +4585,13 @@ function paintRoomPhoto(q, id){
   var frame = $('#photoFrame');
   var hasBefore = !!bsrc;
   if (frame && frame.classList) frame.classList.toggle('has-compare', hasBefore);
-  var cb = $('#compareBefore'), cd = $('#compareDivider'), hint = $('#compareHint'), c1 = $('#compareChipBefore'), c2 = $('#compareChipAfter'), chip = $('#photoChip');
+  var cb = $('#compareBefore'), cd = $('#compareDivider'), hint = $('#compareHint'), c1 = $('#compareChipBefore'), c2 = $('#compareChipAfter'), chip = $('#photoChip'), ov = $('#compareOverlay');
   [cb, cd, c1, c2].forEach(function(el){ if (el) el.hidden = !hasBefore; });
   if (hint) hint.hidden = true;
+  if (ov) {
+    ov.hidden = !hasBefore;
+    ov.classList.toggle('is-dismissed', !!state.compareTouched);
+  }
   if (chip) {
     if (chip.hidden !== hasBefore) chip.hidden = hasBefore;
     chip.textContent = isAiRoomImage(q, id, gLv) ? 'AI 생성 무드 연출 이미지' : (custom ? '관리자 설정 사진' : '무드 연출 이미지');
@@ -9289,8 +9318,15 @@ function bindCompare(){
     if (!r || !r.width) return;
     setComparePos((e.clientX - r.left) / r.width * 100);
   }
+  function dismissOverlay(){
+    if (state.compareTouched) return;
+    state.compareTouched = true;
+    var ov = $('#compareOverlay');
+    if (ov) ov.classList.add('is-dismissed');
+  }
   stage.addEventListener('pointerdown', function(e){
     if (!active()) return;
+    dismissOverlay();
     compareDrag = true;
     try { if (stage.setPointerCapture) stage.setPointerCapture(e.pointerId); } catch (err) {}
     fromEvent(e);
