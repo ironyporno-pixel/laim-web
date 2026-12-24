@@ -105,8 +105,8 @@ h1,h2,h3,h4,p,dl,dd{margin:0}
 .hero{padding:calc(64px + env(safe-area-inset-top)) 4px 28px}
 .publish-banner:not([hidden]) + .hero{padding-top:30px}
 .hero-concept{font-family:var(--sans);font-weight:500;color:var(--bronze-ink);font-size:calc(14px * var(--type-scale, 1));letter-spacing:.2em;line-height:1.5;margin:0 0 14px}
-.hero-site{font-family:var(--sans);font-weight:600;font-size:calc(clamp(21px,5.8vw,30px) * var(--type-scale, 1));line-height:1.28;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hero-customer{font-family:var(--sans);font-size:calc(15px * var(--type-scale, 1));font-weight:500;letter-spacing:-.01em;color:var(--ink-2);margin-top:6px;line-height:1.4}
+.hero-customer{font-family:var(--sans);font-weight:600;font-size:calc(clamp(23px,6.4vw,32px) * var(--type-scale, 1));line-height:1.28;letter-spacing:-.03em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero-site{font-family:var(--sans);font-size:calc(15.5px * var(--type-scale, 1));font-weight:500;letter-spacing:-.015em;color:var(--ink-2);margin-top:6px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hero-spec{font-size:calc(17px * var(--type-scale, 1));font-weight:400;letter-spacing:-.005em;color:var(--ink-2);margin-top:16px}
 .hero-period{font-size:calc(15.5px * var(--type-scale, 1));font-weight:400;letter-spacing:.005em;color:var(--ink-2);margin-top:6px;font-variant-numeric:tabular-nums lining-nums}
 .hero-total-card{margin-top:30px;background:var(--card);border-radius:var(--radius);padding:28px 28px 26px;box-shadow:var(--shadow-lift)}
@@ -1111,7 +1111,8 @@ html[data-theme="mono"],.theme-preview[data-theme="mono"]{
 #consumerView[data-theme="gallery"] .sec-head{margin:0 2px calc(28px * var(--sp-scale,1))}
 #consumerView[data-theme="gallery"] .sec-title{font-family:var(--display);font-size:calc(18px * var(--type-scale,1));font-weight:600;letter-spacing:-.025em;line-height:1.28}
 #consumerView[data-theme="gallery"] .hero-concept{color:var(--ink-3);letter-spacing:.34em;font-size:calc(12.5px * var(--type-scale,1))}
-#consumerView[data-theme="gallery"] .hero-site{font-size:calc(clamp(21px,6vw,32px) * var(--type-scale,1));line-height:1.22;letter-spacing:-.04em;font-weight:500}
+#consumerView[data-theme="gallery"] .hero-site{font-size:calc(16px * var(--type-scale,1));line-height:1.35;letter-spacing:-.02em;font-weight:500}
+#consumerView[data-theme="gallery"] .hero-customer{font-size:calc(clamp(24px,6.6vw,34px) * var(--type-scale,1));line-height:1.22;letter-spacing:-.04em;font-weight:600}
 #consumerView[data-theme="gallery"] .hero-spec{margin-top:20px}
 #consumerView[data-theme="gallery"] .hero-total-card{background:transparent;box-shadow:none;border-radius:0;padding:calc(32px * var(--sp-scale,1)) 0 calc(10px * var(--sp-scale,1))}
 #consumerView[data-theme="gallery"] .total-label span{background:transparent;padding:0;border-radius:0;color:var(--ink-3);letter-spacing:.1em;font-weight:400}
@@ -1651,8 +1652,8 @@ html[data-share-pending] #consumerView{display:none !important}
 
   <header class="hero">
     <p class="hero-concept reveal" id="heroConcept">웜 미니멀 우드</p>
-    <h1 class="hero-site reveal"><span id="heroSiteName">잠실 주공5단지</span> <span id="heroUnit">502동 1403호</span></h1>
-    <p class="hero-customer reveal d1" id="heroCustomer">산동엽 고객님</p>
+    <h1 class="hero-customer reveal" id="heroCustomer">신동엽 고객님</h1>
+    <p class="hero-site reveal d1"><span id="heroSiteName">잠실 주공5단지</span> <span id="heroUnit">502동 1403호</span></p>
     <p class="hero-spec reveal d1" id="heroSpec">34평형 (112㎡) · C타입</p>
     <p class="hero-period reveal d1" id="heroPeriod">2026. 01. 05 — 2026. 02. 09 (총 5주)</p>
     <div class="hero-total-card reveal d2">
@@ -5330,7 +5331,7 @@ function renderConsumer(){
   $('#heroConcept').textContent = q.concept || '';
   $('#heroConcept').style.display = q.concept ? '' : 'none';
   $('#heroSiteName').textContent = q.site || '';
-  if ($('#heroCustomer')) $('#heroCustomer').textContent = (q.customer ? String(q.customer).replace(/\s*고객님\s*$/, '') + ' 고객님' : '산동엽 고객님');
+  if ($('#heroCustomer')) $('#heroCustomer').textContent = (q.customer ? String(q.customer).replace(/\s*고객님\s*$/, '') + ' 고객님' : '신동엽 고객님');
   $('#heroUnit').textContent = q.unit || '';
   $('#heroSpec').textContent = specLine(q);
   $('#heroPeriod').textContent = periodText(q);
