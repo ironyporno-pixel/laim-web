@@ -1630,8 +1630,8 @@ html[data-share-pending] #consumerView{display:none !important}
      ============================================================ -->
 <section id="adminView" hidden>
   <div class="admin-bar">
-    <b>관리자 스튜디오</b>
-    <button type="button" id="toConsumerBtn">견적서 보기</button>
+    <b>수공간 관리자 스튜디오</b>
+    <button type="button" id="settingsBtn">설정</button>
     <button type="button" id="logoutBtn">로그아웃</button>
   </div>
   <div class="admin-wrap">
@@ -3639,7 +3639,7 @@ function bootState(){
   state.mode = (m === 'admin' && isAdminAuthed()) ? 'admin' : 'consumer';
   if (state.mode === 'admin') {
     var st = Number(sess.get(SESS_STEP));
-    state.step = (st >= 0 && st <= 3) ? st : 0;
+    state.step = (st >= 0 && st <= 4) ? st : 0;
   } else {
     state.step = 0;
   }
@@ -4570,13 +4570,14 @@ function renderAdmin(){
   var nav = $('#stepsNav');
   if (nav) nav.innerHTML = ADMIN_STEPS.map(function(s){
     var n = +s[0];
-    return '<button type="button" class="step-tab ' + (state.step === n ? 'on' : '') + ' ' + (state.step > n ? 'done' : '') + '" data-step="' + n + '"><i>0' + n + '</i>' + s[1] + '</button>';
+    return '<button type="button" class="step-tab ' + (state.step === n ? 'on' : '') + ' ' + (state.step > n && state.step <= 3 ? 'done' : '') + '" data-step="' + n + '"><i>0' + n + '</i>' + s[1] + '</button>';
   }).join('');
   var body = $('#adminStepBody');
   if (body) {
     if (state.step === 0) { body.innerHTML = step0HTML(); }
     else if (state.step === 1) { body.innerHTML = step1HTML(); bindStep1(); }
     else if (state.step === 2) { body.innerHTML = step2HTML(); bindStep2(); syncDesignPreview(false); }
+    else if (state.step === 4) { body.innerHTML = settingsHTML(); }
     else { body.innerHTML = step3HTML(); bindStep3(); }
   }
   var bottom = $('#adminBottom');
@@ -4584,7 +4585,7 @@ function renderAdmin(){
   if (state.step === 2) updateAdminTotals();
   var ctxEl = $('#editContext');
   if (ctxEl) {
-    if (state.editingId && state.step > 0) {
+    if (state.editingId && state.step > 0 && state.step <= 3) {
       var it = findQuoteEntry(state.editingId);
       ctxEl.hidden = false;
       ctxEl.innerHTML = '<span class="edit-chip-label">편집 중</span><span class="edit-chip-site">' + esc(it ? siteLine({ site: it.site, unit: it.unit }) : '저장된 견적서') + '</span><button type="button" class="edit-chip-new" data-act="newquote">＋ 새 견적</button>';
@@ -4610,18 +4611,29 @@ function step0HTML(){
       + '<div class="qcard-row"><p class="qcard-total"><strong>' + fmt(it.vat === 'incl' ? Math.round((Number(it.total) || 0) * 1.1) : it.total) + '</strong><span>만원</span><small>' + (it.vat === 'incl' ? '부가세 포함' : '부가세 별도') + '</small></p><p class="qcard-date">' + esc(dateLabel) + '</p></div>'
       + '<div class="qcard-actions">'
       + '<button type="button" class="qbtn main" data-qact="edit" data-qid="' + esc(it.id) + '">수정</button>'
+      + '<button type="button" class="qbtn" data-qact="view" data-qid="' + esc(it.id) + '">견적서 보기</button>'
       + (it.shareId ? '<button type="button" class="qbtn" data-qact="copy-link" data-qid="' + esc(it.id) + '">고객 링크 복사</button>' : '')
       + '<button type="button" class="qbtn danger" data-qact="del" data-qid="' + esc(it.id) + '">삭제</button>'
       + '</div>'
       + '<div class="qconfirm"><span>이 견적서를 삭제할까요? 되돌릴 수 없어요.</span><button type="button" class="qbtn danger" data-qact="del-yes" data-qid="' + esc(it.id) + '">삭제</button><button type="button" class="qbtn" data-qact="del-no" data-qid="' + esc(it.id) + '">취소</button></div>'
       + '</article>';
   }).join('') : '<div class="acard empty-card"><p class="empty-title">아직 저장된 견적서가 없어요</p><p class="empty-desc">[＋ 새 견적]으로 상담 내용을 정리하면 여기에 차곡차곡 쌓여요.</p></div>';
-  var auth = readAuth();
   return '<div class="step-panel" data-step="0">'
     + '<h2 class="a-title">저장된 견적서</h2>'
-    + '<p class="a-lead">현장별 견적서를 차곡차곡 쌓아 두고, 골라서 고치거나 고객 화면에 보여 줄 견적을 바꿀 수 있어요. 지금 <b>' + items.length + '개</b>의 견적서가 보관되어 있어요.</p>'
+    + '<p class="a-lead"> 고치거나 고객 화면에 보여 줄 견적을 바꿀 수 있어요. 지금 <b>' + items.length + '개</b>의 견적서가 보관되어 있어요.</p>'
     + '<button type="button" class="primary-btn new-quote-btn" id="newQuoteBtn">＋ 새 견적 만들기 (상담 정리부터)</button>'
     + '<div class="quote-list" id="quoteList">' + cards + '</div>'
+    + '<p class="foot-note">발행한 견적서는 서버에 저장되고, 추측할 수 없는 주소의 읽기 전용 링크로 고객에게 전해져요. 링크를 아는 사람은 누구나 볼 수 있으니 필요한 분에게만 보내 주세요.</p>'
+    + '</div>';
+}
+
+
+/* ---------- 관리자 설정 (계정 · 상담 연락처) ---------- */
+function settingsHTML(){
+  var auth = readAuth();
+  return '<div class="step-panel" data-step="4">'
+    + '<h2 class="a-title">설정</h2>'
+    + '<p class="a-lead">관리자 아이디·비밀번호와 고객이 상담 버튼을 눌렀을 때 걸려 오는 번호를 여기서 바꿔요.</p>'
     + '<div class="acard sec-card">'
     + '<h3 class="sec-title-sm">관리자 계정 설정</h3>'
     + '<p class="sec-lead">현재 아이디는 <b>' + esc(auth.id) + '</b>예요 · 로그인 상태는 이 탭을 닫을 때까지만 유지돼요. 바꾼 아이디와 비밀번호는 이 미니앱의 저장소(iqp_admin_auth)에 보관돼요.</p>'
@@ -4647,6 +4659,7 @@ function step0HTML(){
     + '<button type="button" class="primary-btn" id="contactSaveBtn">상담 번호 저장</button>'
     + '</div>'
     + '</div>'
+    + '<div class="sec-actions"><button type="button" class="ghost-btn" id="settingsBackBtn">← 보관함으로</button></div>'
     + '<p class="foot-note">발행한 견적서는 서버에 저장되고, 추측할 수 없는 주소의 읽기 전용 링크로 고객에게 전해져요. 링크를 아는 사람은 누구나 볼 수 있으니 필요한 분에게만 보내 주세요.</p>'
     + '</div>';
 }
@@ -4719,6 +4732,22 @@ function actEditQuote(id){
   window.scrollTo(0, 0);
   showToast('견적서를 불러왔어요 · 편하게 고쳐 보세요');
 }
+function actPreviewQuote(id){
+  var q = readQuoteById(id);
+  if (!q) { showToast('견적서를 불러오지 못했어요'); return; }
+  state.draft = displayQuote(clone(q));
+  state.editingId = id;
+  state.analysis = null;
+  saveDraft();
+  sess.set(SESS_EDIT, id);
+  state.preview = true;
+  state.mode = 'consumer';
+  sess.set(SESS_MODE, 'consumer');
+  showOnly('consumer');
+  renderConsumer();
+  updatePreviewBar();
+  window.scrollTo(0, 0);
+}
 function actSetPublic(id){
   var r = setPublicQuote(id);
   if (!r) { showToast('공개 견적으로 바꾸지 못했어요'); return; }
@@ -4761,10 +4790,12 @@ function onListClick(e){
     var id = act.dataset.qid, a = act.dataset.qact;
     if (a === 'del') { var c = act.closest('.qcard'); if (c) c.classList.add('confirming'); return; }
     if (a === 'edit') { actEditQuote(id); return; }
+    if (a === 'view') { actPreviewQuote(id); return; }
     if (a === 'copy-link') { copyTextToClipboard(shareUrlForEntry(id), '고객 링크를 복사했어요 · 문자나 카톡에 붙여 보내세요'); return; }
     return;
   }
   if (e.target.closest('#newQuoteBtn')) { startNewQuote(); return; }
+  if (e.target.closest('#settingsBackBtn')) { state.step = 0; sess.set(SESS_STEP, '0'); renderAdmin(); window.scrollTo(0, 0); return; }
   if (e.target.closest('#authSaveBtn')) { saveAuthFromForm(); return; }
   if (e.target.closest('#contactSaveBtn')) { saveContactPhone(); return; }
   if (e.target.closest('#authResetBtn')) {
@@ -8014,10 +8045,12 @@ function bindStaticEvents(){
     renderAdmin();
     window.scrollTo(0, 0);
   });
-  var toConsumer = $('#toConsumerBtn');
-  if (toConsumer) toConsumer.addEventListener('click', function(){
-    state.draft = state.draft || clone(state.published);
-    setMode('consumer');
+  var settingsBtn = $('#settingsBtn');
+  if (settingsBtn) settingsBtn.addEventListener('click', function(){
+    state.step = 4;
+    sess.set(SESS_STEP, '4');
+    renderAdmin();
+    window.scrollTo(0, 0);
   });
   var logoutBtn = $('#logoutBtn');
   if (logoutBtn) logoutBtn.addEventListener('click', logoutAdmin);
@@ -8096,7 +8129,7 @@ function bindStaticEvents(){
       if (ppick) { openPhraseSheet(ppick.dataset.phrasePick, ppick.dataset.phraseLabel || ''); return; }
       var psave = e.target.closest && e.target.closest('[data-phrase-save]');
       if (psave) { savePhraseFromField(psave.dataset.phraseSave, psave.dataset.phraseLabel || ''); return; }
-      if (state.step === 0) { onListClick(e); return; }
+      if (state.step === 0 || state.step === 4) { onListClick(e); return; }
       if (state.step === 2) { onStep2Click(e); return; }
     });
   }
