@@ -1443,6 +1443,18 @@ html[data-share-pending] #consumerView{display:none !important}
 .qcard-share{margin-top:8px;display:flex;gap:8px}
 .publish-err{margin-top:12px;font-size:calc(14px * var(--type-scale, 1));font-weight:500;line-height:1.55;color:#B3261E;background:rgba(179,38,30,.08);border-radius:14px;padding:11px 14px}
 .period-fixed-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;grid-column:1 / -1}
+/* ---------- 화면 문구 편집: 불러오기 · 저장 문구 보관함 ---------- */
+.phrase-head{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
+.phrase-head > span{font-size:calc(13.5px * var(--type-scale, 1));font-weight:500;letter-spacing:.01em;color:var(--ink-2);padding-left:3px}
+.phrase-tools{display:flex;gap:6px;flex:0 0 auto}
+.phrase-btn{min-height:36px;padding:0 11px;border-radius:999px;background:var(--bg-soft);color:var(--ink-2);font-size:calc(12.5px * var(--type-scale, 1));font-weight:500;font-family:inherit;letter-spacing:-.01em}
+.phrase-btn:active{transform:scale(.96)}
+.phrase-list{display:flex;flex-direction:column;gap:8px;margin-top:10px;max-height:52vh;overflow:auto}
+.phrase-item{display:flex;align-items:stretch;gap:6px}
+.phrase-use{flex:1 1 auto;min-width:0;text-align:left;padding:10px 12px;border-radius:14px;background:var(--bg-soft);color:var(--ink);font-family:inherit;display:flex;flex-direction:column;gap:3px}
+.phrase-use b{font-size:calc(13px * var(--type-scale, 1));font-weight:600;color:var(--ink-2)}
+.phrase-use span{font-size:calc(13.5px * var(--type-scale, 1));font-weight:400;line-height:1.5;white-space:pre-wrap;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.phrase-del{flex:0 0 auto;width:40px;border-radius:14px;background:var(--bg-soft);color:var(--ink-3);font-size:14px;font-family:inherit}
 
 </style>
 </head>
@@ -1680,6 +1692,19 @@ html[data-share-pending] #consumerView{display:none !important}
   </div>
 </div>
 
+<!-- 자주 쓰는 문구 보관함 바텀시트 -->
+<div class="sheet-back" id="phraseSheet" hidden aria-hidden="true">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="phraseSheetTitle">
+    <div class="sheet-grip"></div>
+    <div class="sheet-body">
+      <h3 id="phraseSheetTitle">자주 쓰는 문구 불러오기</h3>
+      <p class="sheet-sum">이 기기에 저장된 문구 보관함이에요. 다른 기기에는 따라가지 않아요. 마음에 안 드는 문구는 ✕로 지울 수 있어요.</p>
+      <div id="phraseList" class="phrase-list"></div>
+      <button type="button" class="sheet-close" id="phraseSheetClose">닫기</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -1834,6 +1859,7 @@ function displayQuote(q){
   out.design = normalizeDesign(out.design);
   out.page = normalizePage(out.page);
   out.roomImages = normalizeRoomImages(out.roomImages);
+  out.gradeRoomImages = normalizeGradeRoomImages(out.gradeRoomImages);
   out.beforeImages = normalizeBeforeImages(out.beforeImages);
   out.budgets = normalizeBudgets(out.budgets);
   out.options = normalizeOptions(out.options);
@@ -1974,13 +2000,58 @@ function normalizeBudgets(b){
   });
   return out;
 }
-function gradeTotal(q, level){
-  var base = quoteTotal(q);
+function budgetModeOf(q){
+  if (q && (q.budgetMode === 'compare' || q.budgetMode === 'single')) return q.budgetMode;
+  return (q && q.page && q.page.hero && q.page.hero.showGrade === false) ? 'single' : 'compare';
+}
+function singleGradeOf(q){
+  return (q && (q.singleGrade === 'value' || q.singleGrade === 'recommended' || q.singleGrade === 'premium')) ? q.singleGrade : 'recommended';
+}
+function gradeRateOf(q, level){
   var b = normalizeBudgets(q && q.budgets);
   var lv = b[level] ? level : 'recommended';
-  var rate = b[lv].rate;
-  if (lv === 'recommended' && rate === 100) return base;
+  return b[lv].rate;
+}
+/* 공정 금액 — 등급별 기준 금액(p.amount 또는 단계 합) × 등급 비율, 10만원 단위 반올림.
+   p.gradeOverride = { value: number, premium: number } 가 있으면 그 값을 우선한다. */
+function procAmountForGrade(p, level, q){
+  var base = procAmount(p);
+  if (!base) return 0;
+  var lv = (level === 'value' || level === 'premium' || level === 'recommended') ? level : 'recommended';
+  var rate = gradeRateOf(q, lv);
+  var ov = p && p.gradeOverride && typeof p.gradeOverride === 'object' ? p.gradeOverride : null;
+  if (ov && ov[lv] !== undefined && ov[lv] !== null && ov[lv] !== '' && isFinite(Number(ov[lv])) && Number(ov[lv]) >= 0) return Math.round(Number(ov[lv]));
+  if (rate === 100) return base;
   return Math.round(base * rate / 100 / 10) * 10;
+}
+/* 단계 금액 — 같은 비율, 마지막 단계에서 오차를 보정해 단계 합 = 공정 금액 */
+function stepAmtForGrade(st, p, level, q){
+  var steps = (p && Array.isArray(p.steps)) ? p.steps : [];
+  var lv = (level === 'value' || level === 'premium' || level === 'recommended') ? level : 'recommended';
+  var rate = gradeRateOf(q, lv);
+  var ov = st && st.gradeOverride && typeof st.gradeOverride === 'object' ? st.gradeOverride : null;
+  if (ov && ov[lv] !== undefined && ov[lv] !== null && ov[lv] !== '' && isFinite(Number(ov[lv])) && Number(ov[lv]) >= 0) return Math.round(Number(ov[lv]));
+  if (rate === 100) return Math.max(0, Number(st && st.amount) || 0);
+  var procG = procAmountForGrade(p, lv, q);
+  var idx = steps.indexOf(st);
+  if (idx < 0) return 0;
+  if (idx === steps.length - 1) {
+    var prev = 0;
+    for (var i = 0; i < steps.length - 1; i++) prev += stepAmtForGrade(steps[i], p, lv, q);
+    return Math.max(0, procG - prev);
+  }
+  return Math.round((Number(st.amount) || 0) * rate / 100 / 5) * 5;
+}
+function stepShareForGrade(st, p, level, q){
+  var total = procAmountForGrade(p, level, q);
+  if (!total) return 0;
+  return Math.round(stepAmtForGrade(st, p, level, q) / total * 100);
+}
+/* 등급 총액 = 포함 공정들의 등급별 공정 금액 합 (고적 목록의 합과 항상 일치) */
+function gradeTotal(q, level){
+  if (!q || !Array.isArray(q.processes)) return 0;
+  var lv = normalizeBudgets(q.budgets)[level] ? level : 'recommended';
+  return q.processes.reduce(function(s, p){ return s + (p.included ? procAmountForGrade(p, lv, q) : 0); }, 0);
 }
 
 /* ---------- 실전 추가공사 옵션 ---------- */
@@ -2292,6 +2363,34 @@ function normalizeRoomImages(imgs){
   if (!out.entrance && typeof imgs.entry === 'string' && /^data:image\//i.test(imgs.entry)) out.entrance = imgs.entry;
   return out;
 }
+/* 등급별 공간 사진 — q.gradeRoomImages = { value:{id:src}, recommended:{...}, premium:{...} }.
+   비어 있으면 공통 사진(q.roomImages) → 기본 실사 순으로 내려간다. */
+function defaultGradeRoomImages(){
+  var o = {};
+  BUDGET_ORDER.forEach(function(g){ o[g] = {}; });
+  return o;
+}
+function normalizeGradeRoomImages(g){
+  g = (g && typeof g === 'object') ? g : {};
+  var out = {};
+  BUDGET_ORDER.forEach(function(lv){
+    var src = (g[lv] && typeof g[lv] === 'object') ? g[lv] : {};
+    var m = {};
+    ROOM_KEYS.forEach(function(k){ m[k] = ''; });
+    Object.keys(src).forEach(function(k){
+      var v = src[k];
+      if (ROOM_KEYS.indexOf(k) >= 0 && typeof v === 'string' && /^data:image\//i.test(v)) m[k] = v;
+    });
+    out[lv] = m;
+  });
+  return out;
+}
+function gradeRoomImageRaw(q, id, level){
+  var lv = (level === 'value' || level === 'premium' || level === 'recommended') ? level : '';
+  if (!lv) return '';
+  var gr = normalizeGradeRoomImages(q && q.gradeRoomImages);
+  return (gr[lv] && gr[lv][id]) || '';
+}
 /* ---------- 화면 문구 · 섹션 편집 (관리자에서 전부 바꿈) ---------- */
 var PAGE_DEFAULT = {
   hero: { label:'총 견적 금액', note:'부가세 별도', cue:'아래로 내려 완성될 우리 집을 사진으로 둘러보세요',
@@ -2380,7 +2479,7 @@ function applyConsumerPage(q){
   if (lbl) lbl.innerHTML = esc(h.label) + (h.note ? ' <span>' + esc(h.note) + '</span>' : '');
   var cueText = $('#heroCueText'); if (cueText) cueText.textContent = h.cue;
   var cueWrap = $('#heroCue'); if (cueWrap) cueWrap.hidden = !h.cue;
-  var gb = $('#gradeBox'); if (gb) gb.hidden = !h.showGrade;
+  var gb = $('#gradeBox'); if (gb) gb.hidden = budgetModeOf(q) !== 'compare';
   var gl = $('#gradeLabel');
   if (gl) gl.innerHTML = esc(h.gradeLabel) + (h.gradeHint ? '<span>' + esc(h.gradeHint) + '</span>' : '');
   var opts = normalizeOptions(q && q.options).filter(function(o){ return o.visible !== false; });
@@ -2403,11 +2502,14 @@ function applyConsumerPage(q){
   var alt = $('#ctaAlt'); if (alt && pg.cta.alt) alt.textContent = pg.cta.alt;
   var foot = $('#footBrand'); if (foot) foot.textContent = pg.footBrand || '';
 }
-function roomImageSrc(q, id){
+function roomImageSrc(q, id, level){
+  var gimg = gradeRoomImageRaw(q, id, level);
+  if (gimg) return gimg;
   var imgs = normalizeRoomImages(q && q.roomImages);
   return imgs[id] || DEFAULT_ROOM_IMAGES[id] || '';
 }
-function roomImageIsCustom(q, id){
+function roomImageIsCustom(q, id, level){
+  if (gradeRoomImageRaw(q, id, level)) return true;
   var imgs = normalizeRoomImages(q && q.roomImages);
   return !!imgs[id];
 }
@@ -2718,9 +2820,12 @@ function defaultQuote(){
     end: '2026-02-09',
     periodMode: 'fixed',
     weeks: 5,
+    budgetMode: 'compare',
+    singleGrade: 'recommended',
     design: defaultDesign(),
     page: defaultPage(),
     roomImages: defaultRoomImages(),
+    gradeRoomImages: defaultGradeRoomImages(),
     beforeImages: defaultBeforeImages(),
     rooms: builtinRoomList(),
     budgets: defaultBudgets(),
@@ -2978,6 +3083,8 @@ function parseConsultation(raw){
       end: end,
       periodMode: (start && end) ? 'fixed' : 'tbd',
       weeks: 4,
+      budgetMode: 'compare',
+      singleGrade: 'recommended',
       processes: processes,
       considerations: cons
     },
@@ -3123,8 +3230,12 @@ function normalizeQuote(q){
   out.weeks = (isFinite(wkOut) && wkOut >= 1) ? Math.min(99, wkOut) : 4;
   out.design = normalizeDesign(out.design);
   out.page = normalizePage(out.page);
+  out.budgetMode = (out.budgetMode === 'compare' || out.budgetMode === 'single') ? out.budgetMode : ((out.page && out.page.hero && out.page.hero.showGrade === false) ? 'single' : 'compare');
+  out.singleGrade = singleGradeOf(out);
+  if (out.page && out.page.hero) out.page.hero.showGrade = (out.budgetMode === 'compare');
   out.rooms = normalizeRooms(out.rooms);
   out.roomImages = normalizeRoomImages(out.roomImages);
+  out.gradeRoomImages = normalizeGradeRoomImages(out.gradeRoomImages);
   out.beforeImages = normalizeBeforeImages(out.beforeImages);
   out.budgets = normalizeBudgets(out.budgets);
   out.options = normalizeOptions(out.options);
@@ -3562,22 +3673,24 @@ function renderProcesses(q){
     return;
   }
   var pyeong = pyeongOf(q);
+  var gLvl = state.grade || 'recommended';
   list.innerHTML = inc.map(function(p, i){
     var items = (p.items || []).filter(function(x){ return String(x).trim(); });
     var steps = Array.isArray(p.steps) ? p.steps : [];
     var key = PROCESS_LIB[p.key] ? p.key : 'generic';
-    var amt = procAmount(p);
+    var amt = procAmountForGrade(p, gLvl, q);
     var daysTot = steps.reduce(function(s, x){ return s + (Number(x.days) || 0); }, 0);
     var stepsHtml = steps.length ? (
       '<div class="steps-summary"><span><b>' + steps.length + '단계</b> 세부 공정</span><span>총 <b>' + esc(fmtDays(daysTot)) + '</b></span>' + (pyeong ? '<span>평당 <b>' + (Math.round(amt / pyeong * 10) / 10) + '만원</b></span>' : '') + '</div>'
       + '<div class="steps-list">' + steps.map(function(st, j){
-          var share = stepShare(st, p);
+          var share = stepShareForGrade(st, p, gLvl, q);
+          var stAmt = stepAmtForGrade(st, p, gLvl, q);
           var imgList = stepImages(st);
           var img = imgList[0] || '';
           return '<div class="step-card">'
             + '<div class="step-head"><span class="step-no">STEP ' + (j + 1) + '</span><span class="step-name">' + esc(st.name) + '</span><span class="step-days">' + esc(fmtDays(st.days)) + '</span></div>'
             + (st.desc ? '<p class="step-desc">' + esc(st.desc) + '</p>' : '')
-            + '<div class="step-foot"><span class="step-money"><span class="step-amt">' + fmt(st.amount) + '만원</span><span class="step-share">' + share + '%</span></span>'
+            + '<div class="step-foot"><span class="step-money"><span class="step-amt">' + fmt(stAmt) + '만원</span><span class="step-share">' + share + '%</span></span>'
             + (img ? '<button type="button" class="photo-btn" data-step-photo="' + i + ':' + j + '"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="15" height="12" rx="2.5"/><circle cx="7.2" cy="8.2" r="1.3"/><path d="M3.5 14l4-3.6 3 2.6 2.4-2 3.6 3"/></svg>' + (imgList.length > 1 ? '실사 사진 ' + imgList.length + '장' : '실사 이미지 보기') + '</button>' : '')
             + '</div>'
             + '</div>';
@@ -3662,8 +3775,9 @@ function setComparePos(p){
 }
 function paintRoomPhoto(q, id){
   var R = roomById(q, id) || quoteRooms(q)[0];
-  var src = roomImageSrc(q, id);
-  var custom = roomImageIsCustom(q, id);
+  var gLv = state.grade || 'recommended';
+  var src = roomImageSrc(q, id, gLv);
+  var custom = roomImageIsCustom(q, id, gLv);
   var bsrc = beforeImageSrc(q, id);
   var img = $('#roomPhoto');
   if (img) {
@@ -3686,7 +3800,7 @@ function paintRoomPhoto(q, id){
   [cb, cd, hint, c1, c2].forEach(function(el){ if (el) el.hidden = !hasBefore; });
   if (chip) {
     if (chip.hidden !== hasBefore) chip.hidden = hasBefore;
-    chip.textContent = isAiRoomImage(q, id) ? 'AI 생성 무드 연출 이미지' : (custom ? '관리자 설정 사진' : '무드 연출 이미지');
+    chip.textContent = isAiRoomImage(q, id, gLv) ? 'AI 생성 무드 연출 이미지' : (custom ? '관리자 설정 사진' : '무드 연출 이미지');
   }
   if (hasBefore) setComparePos(state.comparePos);
   else if (frame && frame.style && frame.style.setProperty) frame.style.setProperty('--p', '50%');
@@ -4127,8 +4241,6 @@ function saveChoice(what, val){
   return store.set(consumerChoiceKey(what), JSON.stringify(val));
 }
 function loadConsumerChoices(q){
-  var g = readChoiceJSON(consumerChoiceKey('grade'), 'recommended');
-  state.grade = (typeof g === 'string' && BUDGET_LIB[g]) ? g : 'recommended';
   var visibleOpts = (q.options || []).filter(function(o){ return o.visible !== false; });
   var ids = visibleOpts.map(function(o){ return o.id; });
   var opts = readChoiceJSON(consumerChoiceKey('options'), null);
@@ -4249,9 +4361,18 @@ function updateHeroTotal(q, quick){
   refreshCtaContact();
   return total;
 }
+function syncConsumerGrade(q){
+  if (budgetModeOf(q) === 'single') {
+    state.grade = singleGradeOf(q);
+    return;
+  }
+  var g = readChoiceJSON(consumerChoiceKey('grade'), 'recommended');
+  state.grade = (typeof g === 'string' && BUDGET_LIB[g]) ? g : 'recommended';
+}
 function renderConsumer(){
   var q = displayQuote(state.preview ? state.draft : state.published);
   loadConsumerChoices(q);
+  syncConsumerGrade(q);
   applyConsumerDesign(q);
   $('#heroConcept').textContent = q.concept || '';
   $('#heroConcept').style.display = q.concept ? '' : 'none';
@@ -4286,7 +4407,9 @@ function openSheet(key, proc){
     if (steps.length) {
       wrap.hidden = false;
       ol.innerHTML = steps.map(function(st, i){
-        return '<li><span><b>STEP ' + (i + 1) + '</b> · ' + esc(st.name) + '</span><small>' + esc(fmtDays(st.days)) + ' · ' + fmt(st.amount) + '만원</small></li>';
+        var gLv = state.grade || 'recommended';
+        var gqt = state._q || displayQuote(state.published);
+        return '<li><span><b>STEP ' + (i + 1) + '</b> · ' + esc(st.name) + '</span><small>' + esc(fmtDays(st.days)) + ' · ' + fmt(stepAmtForGrade(st, proc, gLv, gqt)) + '만원</small></li>';
       }).join('');
     } else { wrap.hidden = true; ol.innerHTML = ''; }
   }
@@ -4331,7 +4454,7 @@ function openPhotoSheet(procIdx, stepIdx){
   var tt = $('#photoSheetTitle'); if (tt) tt.textContent = st.name;
   var ds = $('#photoSheetDesc'); if (ds) { ds.textContent = st.desc || ''; ds.style.display = st.desc ? '' : 'none'; }
   var mt = $('#photoSheetMeta');
-  if (mt) mt.innerHTML = '<span>소요 ' + esc(fmtDays(st.days)) + '</span><span>' + fmt(st.amount) + '만원</span><span>공정의 ' + stepShare(st, proc) + '%</span>';
+  if (mt) mt.innerHTML = '<span>소요 ' + esc(fmtDays(st.days)) + '</span><span>' + fmt(stepAmtForGrade(st, proc, state.grade || 'recommended', q)) + '만원</span><span>공정의 ' + stepShareForGrade(st, proc, state.grade || 'recommended', q) + '%</span>';
   paintPhotoSlide();
   var back = $('#photoSheetBack');
   clearTimeout(openPhotoSheet._closeT);
@@ -4443,7 +4566,6 @@ function step0HTML(){
   if (!items.length) items = readQuoteIndex();
   var cards = items.length ? items.map(function(it, qi){
     var badge = '';
-    if (it.isPublic) badge += '<span class="qbadge pub">지금 공개 중</span>';
     if (it.status === 'published') badge += '<span class="qbadge ok">발행됨</span>';
     else badge += '<span class="qbadge draft">임시저장</span>';
     var dateLabel = (it.status === 'published' && it.publishedAt) ? ('발행 ' + fmtStamp(it.publishedAt)) : ('저장 ' + fmtStamp(it.savedAt));
@@ -4452,9 +4574,8 @@ function step0HTML(){
       + '<p class="qcard-spec">' + esc(specLine({ size: it.size, type: it.type })) + '</p>'
       + '<div class="qcard-row"><p class="qcard-total"><strong>' + fmt(it.vat === 'incl' ? Math.round((Number(it.total) || 0) * 1.1) : it.total) + '</strong><span>만원</span><small>' + (it.vat === 'incl' ? '부가세 포함' : '부가세 별도') + '</small></p><p class="qcard-date">' + esc(dateLabel) + '</p></div>'
       + '<div class="qcard-actions">'
-      + '<button type="button" class="qbtn main" data-qact="edit" data-qid="' + esc(it.id) + '">불러와서 고치기</button>'
+      + '<button type="button" class="qbtn main" data-qact="edit" data-qid="' + esc(it.id) + '">수정</button>'
       + (it.shareId ? '<button type="button" class="qbtn" data-qact="copy-link" data-qid="' + esc(it.id) + '">고객 링크 복사</button>' : '')
-      + (it.isPublic ? '<button type="button" class="qbtn" disabled>고객 화면에 공개 중</button>' : '<button type="button" class="qbtn" data-qact="public" data-qid="' + esc(it.id) + '">고객 화면에 공개하기</button>')
       + '<button type="button" class="qbtn danger" data-qact="del" data-qid="' + esc(it.id) + '">삭제</button>'
       + '</div>'
       + '<div class="qconfirm"><span>이 견적서를 삭제할까요? 되돌릴 수 없어요.</span><button type="button" class="qbtn danger" data-qact="del-yes" data-qid="' + esc(it.id) + '">삭제</button><button type="button" class="qbtn" data-qact="del-no" data-qid="' + esc(it.id) + '">취소</button></div>'
@@ -4466,7 +4587,6 @@ function step0HTML(){
     + '<p class="a-lead">현장별 견적서를 차곡차곡 쌓아 두고, 골라서 고치거나 고객 화면에 보여 줄 견적을 바꿀 수 있어요. 지금 <b>' + items.length + '개</b>의 견적서가 보관되어 있어요.</p>'
     + '<button type="button" class="primary-btn new-quote-btn" id="newQuoteBtn">＋ 새 견적 만들기 (상담 정리부터)</button>'
     + '<div class="quote-list" id="quoteList">' + cards + '</div>'
-    + themeCardHTML()
     + '<div class="acard sec-card">'
     + '<h3 class="sec-title-sm">관리자 계정 설정</h3>'
     + '<p class="sec-lead">현재 아이디는 <b>' + esc(auth.id) + '</b>예요 · 로그인 상태는 이 탭을 닫을 때까지만 유지돼요. 바꾼 아이디와 비밀번호는 이 미니앱의 저장소(iqp_admin_auth)에 보관돼요.</p>'
@@ -4606,7 +4726,6 @@ function onListClick(e){
     var id = act.dataset.qid, a = act.dataset.qact;
     if (a === 'del') { var c = act.closest('.qcard'); if (c) c.classList.add('confirming'); return; }
     if (a === 'edit') { actEditQuote(id); return; }
-    if (a === 'public') { actSetPublic(id); return; }
     if (a === 'copy-link') { copyTextToClipboard(shareUrlForEntry(id), '고객 링크를 복사했어요 · 문자나 카톡에 붙여 보내세요'); return; }
     return;
   }
@@ -4991,39 +5110,57 @@ function syncFxChipUI(){
 function designEditorHTML(q){
   var d = normalizeDesign(q && q.design);
   var imgs = normalizeRoomImages(q && q.roomImages);
+  var gimgs = normalizeGradeRoomImages(q && q.gradeRoomImages);
   var bimgs = normalizeBeforeImages(q && q.beforeImages);
   var rooms = quoteRooms(q);
+  var rg = state._roomGradeTab || 'common';
+  if (rg !== 'common' && !BUDGET_LIB[rg]) rg = 'common';
+  var gradeTabs = '<div class="design-chips" data-room-grade-group="1" style="margin-bottom:10px">'
+    + '<button type="button" class="dchip' + (rg === 'common' ? ' is-active' : '') + '" data-room-grade-tab="common" aria-pressed="' + (rg === 'common' ? 'true' : 'false') + '"><span>공통</span><small>모든 등급 기본 사진</small></button>'
+    + BUDGET_ORDER.map(function(k){
+        var on = rg === k;
+        return '<button type="button" class="dchip' + (on ? ' is-active' : '') + '" data-room-grade-tab="' + k + '" aria-pressed="' + (on ? 'true' : 'false') + '"><span>' + esc(BUDGET_LIB[k].name) + '</span><small>그 등급에만 쓰는 사진</small></button>';
+      }).join('')
+    + '</div>';
   var rows = rooms.map(function(R){
     var id = R.id;
-    var custom = !!imgs[id];
-    var src = imgs[id] || DEFAULT_ROOM_IMAGES[id] || '';
+    var gSrc = rg !== 'common' ? (gimgs[rg][id] || '') : '';
+    var custom = rg !== 'common' ? !!gSrc : !!imgs[id];
+    var src = rg !== 'common' ? (gSrc || imgs[id] || DEFAULT_ROOM_IMAGES[id] || '') : (imgs[id] || DEFAULT_ROOM_IMAGES[id] || '');
+    var gradeAttr = rg !== 'common' ? ' data-room-grade="' + rg + '"' : '';
+    var stateText = rg !== 'common'
+      ? (gSrc ? (isAiRoomImage(q, id, rg) ? 'AI 생성 이미지' : '직접 올린 사진') : (imgs[id] ? '공통 사진 사용 중' : '기본 AI 실사 사용 중'))
+      : (isAiRoomImage(q, id) ? 'AI 생성 이미지' : (imgs[id] ? '직접 올린 사진' : (src ? '기본 AI 실사' : '사진을 올려 주세요')));
     var bdef = DEFAULT_BEFORE_IMAGES[id] || '';
     var bcustom = !!bimgs[id];
     var bsrc = bimgs[id] || bdef;
     return '<div class="rm-row" data-room-row="' + id + '">'
       + (src ? '<div class="rm-thumb"><img data-room-thumb="' + id + '" src="' + esc(src) + '" alt="' + esc(R.name) + ' 완성 사진 미리 보기"></div>' : '<div class="rm-thumb is-empty" data-room-thumb-wrap="' + id + '"><span>사진 없음</span></div>')
-      + '<div class="rm-info"><b>' + esc(R.name) + ' · After</b><span class="rm-state" data-room-state="' + id + '">' + (isAiRoomImage(q, id) ? 'AI 생성 이미지' : (custom ? '직접 올린 사진' : (src ? '기본 AI 실사' : '사진을 올려 주세요'))) + '</span></div>'
+      + '<div class="rm-info"><b>' + esc(R.name) + ' · After' + (rg !== 'common' ? ' · ' + esc(BUDGET_LIB[rg].name) : '') + '</b><span class="rm-state" data-room-state="' + id + '">' + stateText + '</span></div>'
       + '<div class="rm-actions">'
-      + '<input type="file" id="roomFile_' + id + '" class="sr-only rm-file" data-room-file="' + id + '" accept="image/*">'
-      + '<label for="roomFile_' + id + '" class="rm-btn">' + (src ? 'After 사진 바꾸기' : 'After 사진 올리기') + '</label>'
-      + '<button type="button" class="rm-btn ghost" data-room-reset="' + id + '"' + (custom ? '' : ' disabled') + '>기본 실사 복원</button>'
+      + '<input type="file" id="roomFile_' + id + '" class="sr-only rm-file" data-room-file="' + id + '"' + gradeAttr + ' accept="image/*">'
+      + '<label for="roomFile_' + id + '" class="rm-btn">' + (custom ? 'After 사진 바꾸기' : 'After 사진 올리기') + '</label>'
+      + '<button type="button" class="rm-btn ghost" data-room-reset="' + id + '"' + gradeAttr + (custom ? '' : ' disabled') + '>' + (rg !== 'common' ? '등급 사진 비우기' : '기본 실사 복원') + '</button>'
       + '<button type="button" class="rm-btn ghost" data-room-del="' + id + '"' + (rooms.length <= 1 ? ' disabled' : '') + '>공간 빼기</button>'
       + '</div>'
-      + '<div class="rm-before-row" data-before-row="' + id + '">'
-      + '<div class="rm-thumb' + (bsrc ? '' : ' is-empty') + '" data-before-thumb-wrap="' + id + '">' + (bsrc ? '<img data-before-thumb="' + id + '" src="' + esc(bsrc) + '" alt="' + esc(R.name) + ' 시공 전 사진 미리 보기">' : '<span>없음</span>') + '</div>'
-      + '<div class="rm-info"><b>Before 시공 전</b><span class="rm-state" data-before-state="' + id + '">' + (bcustom ? '직접 올린 사진' : (bdef ? '기본 Before 실사' : '사진 없음 · 올리면 비교 슬라이더가 생겨요')) + '</span></div>'
-      + '<div class="rm-actions">'
-      + '<input type="file" id="beforeFile_' + id + '" class="sr-only rm-file" data-before-file="' + id + '" accept="image/*">'
-      + '<label for="beforeFile_' + id + '" class="rm-btn">' + (bsrc ? 'Before 사진 바꾸기' : 'Before 사진 올리기') + '</label>'
-      + '<button type="button" class="rm-btn ghost" data-before-reset="' + id + '"' + (bcustom ? '' : ' disabled') + '>' + (bdef ? '기본 Before 복원' : 'Before 사진 빼기') + '</button>'
-      + '</div></div>'
+      + (rg === 'common'
+        ? '<div class="rm-before-row" data-before-row="' + id + '">'
+          + '<div class="rm-thumb' + (bsrc ? '' : ' is-empty') + '" data-before-thumb-wrap="' + id + '">' + (bsrc ? '<img data-before-thumb="' + id + '" src="' + esc(bsrc) + '" alt="' + esc(R.name) + ' 시공 전 사진 미리 보기">' : '<span>없음</span>') + '</div>'
+          + '<div class="rm-info"><b>Before 시공 전</b><span class="rm-state" data-before-state="' + id + '">' + (bcustom ? '직접 올린 사진' : (bdef ? '기본 Before 실사' : '사진 없음 · 올리면 비교 슬라이더가 생겨요')) + '</span></div>'
+          + '<div class="rm-actions">'
+          + '<input type="file" id="beforeFile_' + id + '" class="sr-only rm-file" data-before-file="' + id + '" accept="image/*">'
+          + '<label for="beforeFile_' + id + '" class="rm-btn">' + (bsrc ? 'Before 사진 바꾸기' : 'Before 사진 올리기') + '</label>'
+          + '<button type="button" class="rm-btn ghost" data-before-reset="' + id + '"' + (bcustom ? '' : ' disabled') + '>' + (bdef ? '기본 Before 복원' : 'Before 사진 빼기') + '</button>'
+          + '</div></div>'
+        : '')
       + '</div>';
   }).join('');
   return '<div class="acard design-card" id="designCard">'
     + '<div class="design-head"><h3 class="sec-title-sm">디자인 · Before/After 사진 설정</h3>'
     + '<p class="design-lead">이 견적서에만 쓰는 글꼴, 글자 크기, 여백, 모션과 공간별 실사 사진을 여기서 바로 다듬어 보세요. 공간마다 <b>After 완성 사진</b>과 <b>Before 시공 전 사진</b>을 바꿀 수 있고, Before 사진이 있는 공간은 고객 화면에서 좌우로 밀어 비교하는 슬라이더로 보여요. 발행하거나 임시저장하면 고객 화면에 그대로 적용돼요.</p></div>'
     + '<div class="design-block"><p class="fld-label">공간별 Before / After 사진</p>'
-    + '<p class="design-hint">기본 AI 실사를 그대로 쓰거나, 직접 찍은 사진으로 바꿀 수 있어요. 올린 사진은 가로 최대 1000px JPEG로 자동으로 가지런히 정리돼요.</p>'
+    + '<p class="design-hint">등급 칸에서 사진을 올리면 그 등급 고객에게만 그 사진이 보여요. 비워 두면 공통 사진을 사용해요. 올린 사진은 가로 최대 1000px JPEG로 자동으로 가지런히 정리돼요.</p>'
+    + gradeTabs
     + '<div class="rm-list">' + rows + '</div>'
     + '<div class="room-add"><input type="text" id="roomAddInput" class="room-add-input" placeholder="예) 화장실, 드레스룸, 베란다" maxlength="16" autocomplete="off">'
     + '<button type="button" class="rm-btn room-add-btn" id="roomAddBtn">＋ 공간 추가</button></div>'
@@ -5090,17 +5227,24 @@ function syncDesignPreview(animate){
 function updateRoomRow(id){
   var q = state.draft || {};
   var imgs = normalizeRoomImages(q.roomImages);
+  var gimgs = normalizeGradeRoomImages(q.gradeRoomImages);
   var bimgs = normalizeBeforeImages(q.beforeImages);
+  var rg = state._roomGradeTab || 'common';
+  if (rg !== 'common' && !BUDGET_LIB[rg]) rg = 'common';
   var row = $('[data-room-row="' + id + '"]');
   if (!row) return;
   var RR = roomById(q, id) || { name:'공간' };
-  var after = imgs[id] || DEFAULT_ROOM_IMAGES[id] || '';
+  var gSrc = rg !== 'common' ? (gimgs[rg][id] || '') : '';
+  var customNow = rg !== 'common' ? !!gSrc : !!imgs[id];
+  var after = rg !== 'common' ? (gSrc || imgs[id] || DEFAULT_ROOM_IMAGES[id] || '') : (imgs[id] || DEFAULT_ROOM_IMAGES[id] || '');
   var thumb = $('[data-room-thumb="' + id + '"]', row);
   if (thumb) { thumb.src = after; var tw = $('[data-room-thumb-wrap="' + id + '"]', row); if (tw) tw.classList.toggle('is-empty', !after); }
   var st = $('[data-room-state="' + id + '"]', row);
-  if (st) st.textContent = isAiRoomImage(q, id) ? 'AI 생성 이미지' : (imgs[id] ? '직접 올린 사진' : (after ? '기본 AI 실사' : '사진을 올려 주세요'));
+  if (st) st.textContent = rg !== 'common'
+    ? (gSrc ? (isAiRoomImage(q, id, rg) ? 'AI 생성 이미지' : '직접 올린 사진') : (imgs[id] ? '공통 사진 사용 중' : '기본 AI 실사 사용 중'))
+    : (isAiRoomImage(q, id) ? 'AI 생성 이미지' : (imgs[id] ? '직접 올린 사진' : (after ? '기본 AI 실사' : '사진을 올려 주세요')));
   var btn = $('[data-room-reset="' + id + '"]', row);
-  if (btn) btn.disabled = !imgs[id];
+  if (btn) btn.disabled = !customNow;
   var bdef = DEFAULT_BEFORE_IMAGES[id] || '';
   var bsrc = bimgs[id] || bdef;
   var bwrap = $('[data-before-thumb-wrap="' + id + '"]', row);
@@ -5155,6 +5299,7 @@ function removeQuoteRoom(id){
   var prevBimgs = q.beforeImages ? JSON.parse(JSON.stringify(q.beforeImages)) : null;
   var prevRoomMeta = (q.aiMeta && q.aiMeta.rooms && q.aiMeta.rooms[id]) ? clone(q.aiMeta.rooms[id]) : null;
   if (q.roomImages) delete q.roomImages[id];
+  BUDGET_ORDER.forEach(function(g){ if (q.gradeRoomImages && q.gradeRoomImages[g]) delete q.gradeRoomImages[g][id]; });
   if (q.beforeImages) delete q.beforeImages[id];
   if (q.aiMeta && q.aiMeta.rooms && q.aiMeta.rooms[id]) delete q.aiMeta.rooms[id];
   var ok = applyRoomList(next, R.name + ' 공간을 뺐어요');
@@ -5166,12 +5311,13 @@ function designSummary(q){
   var seasonName = seasonInfo(normalizePage(q && q.page).season).name;
   return [DESIGN_OPTIONS.font[d.font].label, DESIGN_OPTIONS.scale[d.scale].label, DESIGN_OPTIONS.spacing[d.spacing].label, DESIGN_OPTIONS.motion[d.motion].label, '시즌 · ' + seasonName].join(' · ');
 }
-function handleRoomImageFile(id, file, kind){
+function handleRoomImageFile(id, file, kind, grade){
   var RR = roomById(state.draft, id);
   if (!RR) return;
   if (!file || !/^image\//.test(file.type || '')) { showToast('이미지 파일만 올릴 수 있어요'); return; }
   var isBefore = kind === 'before';
-  showToast(RR.name + (isBefore ? ' 시공 전 사진' : ' 사진') + '을 가지런히 정리하고 있어요…');
+  var gLv = (!isBefore && grade && grade !== 'common' && BUDGET_LIB[grade]) ? grade : '';
+  showToast(RR.name + (isBefore ? ' 시공 전 사진' : (gLv ? ' ' + BUDGET_LIB[gLv].name + ' 사진' : ' 사진')) + '을 가지런히 정리하고 있어요…');
   resizeImageFile(file).then(function(res){
     var q = state.draft;
     if (isBefore) {
@@ -5185,6 +5331,19 @@ function handleRoomImageFile(id, file, kind){
       }
       updateRoomRow(id);
       showToast(RR.name + ' Before 사진을 바꿨어요 · ' + res.width + '×' + res.height + ' JPEG');
+      return;
+    }
+    if (gLv) {
+      q.gradeRoomImages = normalizeGradeRoomImages(q.gradeRoomImages);
+      var prevG = q.gradeRoomImages[gLv][id] || '';
+      q.gradeRoomImages[gLv][id] = res.dataUrl;
+      if (!saveDraft()) {
+        q.gradeRoomImages[gLv][id] = prevG;
+        showToast('저장 공간이 부족해 사진을 넣지 못했어요. 더 작은 사진으로 다시 시도해 주세요.');
+        return;
+      }
+      renderAdmin();
+      showToast(RR.name + ' ' + BUDGET_LIB[gLv].name + ' 사진을 바꿨어요 · ' + res.width + '×' + res.height + ' JPEG');
       return;
     }
     q.roomImages = normalizeRoomImages(q.roomImages);
@@ -5459,6 +5618,14 @@ function buildRoomPrompt(R, q, memo){
   bits.push(SUGONGAN_STYLE_EN);
   return clipPrompt(bits.join(', '));
 }
+var GRADE_PROMPT_EN = {
+  value: 'value budget finish: practical basic materials, simple clean surfaces, bright and understated, no luxury detailing',
+  recommended: 'balanced recommended finish: warm oak and clean minimal detailing',
+  premium: 'premium high-end finish: natural wood, engineered stone surfaces, refined hidden indirect lighting and custom detailing'
+};
+function buildGradeRoomPrompt(base, lv){
+  return clipPrompt((base || '') + ', ' + (GRADE_PROMPT_EN[lv] || ''));
+}
 function buildElementPrompt(el, st){
   return clipPrompt(el && el.prompt ? el.prompt : '');
 }
@@ -5510,10 +5677,17 @@ function aiMetaSafe(q){
   if (!m) return { rooms:{}, steps:{} };
   return { rooms: (m.rooms && typeof m.rooms === 'object') ? m.rooms : {}, steps: (m.steps && typeof m.steps === 'object') ? m.steps : {} };
 }
-function isAiRoomImage(q, id){
+function isAiRoomImage(q, id, level){
   var m = aiMetaSafe(q);
   var rec = m.rooms[id];
-  if (!rec || !rec.sig) return false;
+  if (!rec) return false;
+  var gimg = gradeRoomImageRaw(q, id, level);
+  if (gimg) {
+    var gs = rec.gradeSigs || {};
+    var lv = (level === 'value' || level === 'premium' || level === 'recommended') ? level : '';
+    return !!(lv && gs[lv] && imgSig(gimg) === gs[lv]);
+  }
+  if (!rec.sig) return false;
   var imgs = normalizeRoomImages(q && q.roomImages);
   return !!imgs[id] && imgSig(imgs[id]) === rec.sig;
 }
@@ -5558,7 +5732,7 @@ function pruneAiMeta(q){
     var roomIds = {};
     quoteRooms(q).forEach(function(R){ roomIds[R.id] = 1; });
     Object.keys(m.rooms).forEach(function(id){
-      if (!roomIds[id] || !isAiRoomImage(q, id)) delete m.rooms[id];
+      if (!roomIds[id] || (!isAiRoomImage(q, id) && !isAiRoomImage(q, id, 'value') && !isAiRoomImage(q, id, 'recommended') && !isAiRoomImage(q, id, 'premium'))) delete m.rooms[id];
     });
   }
   if (m.steps && typeof m.steps === 'object') {
@@ -5594,25 +5768,36 @@ function findElementStep(q, el, procIdx, usedSteps){
   }
   return null;
 }
-function aiGenPlan(q, memo){
+function aiGenPlan(q, memo, three){
   q = q || {};
   var memoText = String(memo || '');
   var elemText = memoForElements(memoText);
   var rooms = quoteRooms(q);
   var imgs = normalizeRoomImages(q.roomImages);
+  var gimgs = normalizeGradeRoomImages(q.gradeRoomImages);
   var picked = [];
   var byId = {};
   rooms.forEach(function(R){ byId[R.id] = R; });
   ROOM_KEYS.forEach(function(k){ if (byId[k]) picked.push(byId[k]); });
   rooms.forEach(function(R){ if (picked.indexOf(R) < 0) picked.push(R); });
   var roomTasks = [], skipped = [], usedRooms = {};
+  var maxRoomTasks = three ? AI_MAX_ROOMS * 3 : AI_MAX_ROOMS;
   for (var r = 0; r < picked.length; r++) {
     var R = picked[r];
     if (usedRooms[R.id]) continue;
     usedRooms[R.id] = true;
-    if (roomTasks.length >= AI_MAX_ROOMS) { skipped.push(R.name + ' (최대 ' + AI_MAX_ROOMS + '개 공간까지)'); continue; }
+    if (roomTasks.length >= maxRoomTasks) { skipped.push(R.name + ' (최대 ' + AI_MAX_ROOMS + '개 공간까지)'); continue; }
+    var basePrompt = buildRoomPrompt(R, q, memoText);
+    if (three) {
+      for (var gi = 0; gi < BUDGET_ORDER.length; gi++) {
+        var lv = BUDGET_ORDER[gi];
+        if (gimgs[lv] && gimgs[lv][R.id] && !isAiRoomImage(q, R.id, lv)) { skipped.push(R.name + ' · ' + BUDGET_LIB[lv].name + ' (직접 올린 사진 유지)'); continue; }
+        roomTasks.push({ type:'room', id:R.id, grade: lv, label: R.name + ' · ' + BUDGET_LIB[lv].name + ' 무드 연출', prompt: buildGradeRoomPrompt(basePrompt, lv) });
+      }
+      continue;
+    }
     if (imgs[R.id] && !isAiRoomImage(q, R.id)) { skipped.push(R.name + ' (직접 올린 사진 유지)'); continue; }
-    roomTasks.push({ type:'room', id:R.id, label:R.name + ' 무드 연출', prompt: buildRoomPrompt(R, q, memoText) });
+    roomTasks.push({ type:'room', id:R.id, label:R.name + ' 무드 연출', prompt: basePrompt });
   }
   var procIdx = {};
   (q.processes || []).forEach(function(p, i){
@@ -5658,6 +5843,9 @@ function aiGeneratedItems(q){
   var out = [];
   quoteRooms(q).forEach(function(R){
     if (isAiRoomImage(q, R.id)) out.push({ type:'room', id:R.id, src: roomImageSrc(q, R.id), title: R.name, sub:'공간 무드 연출 이미지' });
+    BUDGET_ORDER.forEach(function(lv){
+      if (isAiRoomImage(q, R.id, lv)) out.push({ type:'room', id:R.id, grade: lv, src: roomImageSrc(q, R.id, lv), title: R.name + ' · ' + BUDGET_LIB[lv].name, sub:'등급별 공간 무드 연출 이미지' });
+    });
   });
   (q && q.processes ? q.processes : []).forEach(function(p, i){
     if (!p.included) return;
@@ -5671,11 +5859,12 @@ function aiGeneratedItems(q){
 function aiCardInnerHTML(q){
   q = q || {};
   var src = getAiSource(q);
-  var plan = aiGenPlan(q, src.memo);
+  var plan = aiGenPlan(q, src.memo, !!state._aiThree);
   var busy = !!aiGen.busy;
   var h = '';
   h += '<div class="design-head"><h3 class="sec-title-sm">AI 공간 이미지 · 수공간 무드</h3>';
   h += '<p class="design-lead">상담 메모와 평면도에서 읽은 공간·요소를 바탕으로 <b>수공간(秀工間) 무드</b>의 공간별 <b>무드 연출(After) 이미지</b>와, 상담에 <b>히든 도어</b> 같은 세부 공정이 나오면 그 <b>세부 공정 이미지</b>까지 만들어 드려요. 이미지는 실제 시공과 100% 같지 않은 AI 연출 이미지예요.</p></div>';
+  h += '<label class="opt-edit-def" style="margin:2px 0 10px"><input type="checkbox" data-ai-three="1"' + (state._aiThree ? ' checked' : '') + (busy ? ' disabled' : '') + '> <b>실속·추천·고급 3세트 만들기</b> — 공간마다 등급별 사진 3장(시간이 3배 걸려요)</label>';
   h += '<div class="ai-src">'
     + '<span class="meta-pill' + (src.hasMemo ? ' good' : '') + '">상담 메모 ' + (src.hasMemo ? '연결됨' : '없음 · 견적 내용으로 대체') + '</span>'
     + '<span class="meta-pill' + (src.hasPlan ? ' good' : '') + '">평면도 ' + (src.hasPlan ? esc(src.planName || '올림') : '없음') + '</span>'
@@ -5697,7 +5886,7 @@ function aiCardInnerHTML(q){
   if (items.length) {
     h += '<div class="ai-list" id="aiList">' + items.map(function(it){
       var btn = it.type === 'room'
-        ? '<button type="button" class="ai-item-btn" data-ai-room-reset="' + esc(it.id) + '"' + (busy ? ' disabled' : '') + '>기본으로</button>'
+        ? '<button type="button" class="ai-item-btn" data-ai-room-reset="' + esc(it.id) + '"' + (it.grade ? ' data-ai-grade="' + esc(it.grade) + '"' : '') + (busy ? ' disabled' : '') + '>기본으로</button>'
         : '<button type="button" class="ai-item-btn" data-ai-step-reset="' + it.i + ':' + it.j + ':' + esc(it.id) + '"' + (busy ? ' disabled' : '') + '>기본으로</button>';
       return '<div class="ai-item"><div class="ai-item-img"><img src="' + esc(it.src) + '" alt="' + esc(it.title) + ' AI 생성 이미지"></div>'
         + '<div class="ai-item-meta"><b>' + esc(it.title) + '</b><span>' + esc(it.sub) + '</span></div>' + btn + '</div>';
@@ -5809,6 +5998,28 @@ function applyAiImage(task, dataUrl){
   if (task.type === 'room') {
     var R = roomById(q, task.id);
     if (!R) return Promise.reject(new Error('공간을 찾지 못했어요.'));
+    if (task.grade && BUDGET_LIB[task.grade]) {
+      var lvG = task.grade;
+      q.gradeRoomImages = normalizeGradeRoomImages(q.gradeRoomImages);
+      var prevG = q.gradeRoomImages[lvG][task.id] || '';
+      var metaG = ensureAiMeta(q);
+      var prevMetaG = metaG.rooms[task.id] ? clone(metaG.rooms[task.id]) : null;
+      var atG = new Date().toISOString();
+      q.gradeRoomImages[lvG][task.id] = dataUrl;
+      if (!metaG.rooms[task.id]) metaG.rooms[task.id] = { sig: '', gradeSigs: {} };
+      if (!metaG.rooms[task.id].gradeSigs) metaG.rooms[task.id].gradeSigs = {};
+      metaG.rooms[task.id].gradeSigs[lvG] = imgSig(dataUrl);
+      metaG.updatedAt = atG;
+      if (!saveDraft()) {
+        q.gradeRoomImages[lvG][task.id] = prevG;
+        if (prevMetaG) metaG.rooms[task.id] = prevMetaG; else delete metaG.rooms[task.id];
+        var eG = new Error('저장 공간이 부족해 이미지를 넣지 못했어요.');
+        eG.aiQuota = true;
+        return Promise.reject(eG);
+      }
+      updateRoomRow(task.id);
+      return Promise.resolve();
+    }
     q.roomImages = normalizeRoomImages(q.roomImages);
     var prev = q.roomImages[task.id] || '';
     if (prev && !isAiRoomImage(q, task.id)) return Promise.reject(new Error('직접 올린 사진이 있어 건너뛰었어요.'));
@@ -5904,7 +6115,7 @@ function startAiImageGeneration(){
   if (typeof fetch !== 'function') { showToast('이 환경에서는 AI 이미지를 만들 수 없어요'); return; }
   var q = state.draft || {};
   var src = getAiSource(q);
-  var plan = aiGenPlan(q, src.memo);
+  var plan = aiGenPlan(q, src.memo, !!state._aiThree);
   aiGen.errors = []; aiGen.okCount = 0; aiGen.stop = false; aiGen.done = 0; aiGen.total = plan.tasks.length;
   if (!plan.tasks.length) {
     aiGen.errors.push('만들 대상이 없어요' + (plan.skipped.length ? ' — ' + plan.skipped.join(', ') : ' — 상담 메모에 공간·요소를 적어 주세요.'));
@@ -5941,9 +6152,30 @@ function makeAiStepImageFromSelection(){
   updateAiCardUI();
   window.__aiGenPromise = runAiTasks([task]).then(finishAiGeneration);
 }
-function clearAiRoomImage(id){
+function clearAiRoomImage(id, grade){
   var q = state.draft; if (!q) return;
   var R = roomById(q, id); if (!R) return;
+  if (grade && BUDGET_LIB[grade]) {
+    if (!isAiRoomImage(q, id, grade)) return;
+    q.gradeRoomImages = normalizeGradeRoomImages(q.gradeRoomImages);
+    var prevGi = q.gradeRoomImages[grade][id] || '';
+    var metaGi = ensureAiMeta(q);
+    var prevMetaGi = metaGi.rooms[id] ? clone(metaGi.rooms[id]) : null;
+    q.gradeRoomImages[grade][id] = '';
+    if (metaGi.rooms[id]) {
+      if (metaGi.rooms[id].gradeSigs) delete metaGi.rooms[id].gradeSigs[grade];
+      if (!metaGi.rooms[id].sig && (!metaGi.rooms[id].gradeSigs || !Object.keys(metaGi.rooms[id].gradeSigs).length)) delete metaGi.rooms[id];
+    }
+    if (!saveDraft()) {
+      q.gradeRoomImages[grade][id] = prevGi;
+      if (prevMetaGi) metaGi.rooms[id] = prevMetaGi;
+      showToast('저장 공간이 부족해 되돌리지 못했어요. 잠시 뒤 다시 시도해 주세요');
+      return;
+    }
+    renderAdmin();
+    showToast(R.name + ' ' + BUDGET_LIB[grade].name + ' AI 이미지를 공통 사진으로 되돌렸어요');
+    return;
+  }
   if (!isAiRoomImage(q, id)) return;
   var prev = normalizeRoomImages(q.roomImages)[id] || '';
   var meta = ensureAiMeta(q);
@@ -5992,6 +6224,7 @@ function clearAllAiImages(){
   var items = aiGeneratedItems(q);
   if (!items.length) { showToast('지울 AI 이미지가 없어요'); return; }
   var backupRooms = q.roomImages ? normalizeRoomImages(q.roomImages) : {};
+  var backupGradeRooms = q.gradeRoomImages ? normalizeGradeRoomImages(q.gradeRoomImages) : null;
   var backupMeta = q.aiMeta ? clone(q.aiMeta) : null;
   var backupSteps = [];
   (q.processes || []).forEach(function(p){
@@ -5999,10 +6232,20 @@ function clearAllAiImages(){
   });
   var meta = ensureAiMeta(q);
   items.forEach(function(it){
-    if (it.type === 'room') {
+    if (it.type === 'room' && it.grade && BUDGET_LIB[it.grade]) {
+      q.gradeRoomImages = normalizeGradeRoomImages(q.gradeRoomImages);
+      q.gradeRoomImages[it.grade][it.id] = '';
+      if (meta.rooms[it.id]) {
+        if (meta.rooms[it.id].gradeSigs) delete meta.rooms[it.id].gradeSigs[it.grade];
+        if (!meta.rooms[it.id].sig && (!meta.rooms[it.id].gradeSigs || !Object.keys(meta.rooms[it.id].gradeSigs).length)) delete meta.rooms[it.id];
+      }
+    } else if (it.type === 'room') {
       q.roomImages = normalizeRoomImages(q.roomImages);
       q.roomImages[it.id] = '';
-      delete meta.rooms[it.id];
+      if (meta.rooms[it.id]) {
+        meta.rooms[it.id].sig = '';
+        if (!meta.rooms[it.id].gradeSigs || !Object.keys(meta.rooms[it.id].gradeSigs).length) delete meta.rooms[it.id];
+      }
     } else {
       var found = findStepById(q, it.id) || findStepAt(q, it.i, it.j);
       if (!found) return;
@@ -6018,6 +6261,7 @@ function clearAllAiImages(){
   });
   if (!saveDraft()) {
     q.roomImages = backupRooms;
+    if (backupGradeRooms) q.gradeRoomImages = backupGradeRooms;
     if (backupMeta) q.aiMeta = backupMeta; else delete q.aiMeta;
     var map = {};
     backupSteps.forEach(function(b){ map[b.id] = b; });
@@ -6067,11 +6311,6 @@ function step2HTML(){
     + pageEditorHTML(q)
     + designEditorHTML(q)
     + budgetEditorHTML(q)
-    + optionsEditorHTML(q)
-    + considerationsEditorHTML(q)
-    + '<h3 class="sec-title-sm" style="margin:22px 4px 10px">공정별 세부 단계 편집</h3>'
-    + procGroupsHTML(q)
-    + '<button type="button" class="add-btn" id="addProcBtn">＋ 새 공정 추가</button>'
     + '</div>';
 }
 function procGroupSummary(q, gid){
@@ -6135,19 +6374,174 @@ function syncProcGroupUI(gid){
     if (t) t.checked = !!p.included;
   });
 }
+/* ---------- 자주 쓰는 문구 보관함 (localStorage['iqp_phrase_bank']) ---------- */
+var PHRASE_BANK_KEY = 'iqp_phrase_bank';
+var PHRASE_FIELD_LABELS = {
+  'hero.label': '총액 라벨', 'hero.note': '총액 라벨 배지', 'hero.cue': '아래로 내려 안내 문구',
+  'hero.gradeLabel': '등급 비교 제목', 'hero.gradeHint': '등급 비교 안내',
+  'gallery.title': '공간별 실사 미리 보기 제목', 'gallery.desc': '공간별 실사 미리 보기 설명',
+  'options.title': '추가공사 고르기 제목', 'options.desc': '추가공사 고르기 설명',
+  'processes.title': '공정별 견적 제목', 'processes.desc': '공정별 견적 설명',
+  'cons.title': '함께 고민할 부분 제목', 'cons.desc': '함께 고민할 부분 설명',
+  'timeline.title': '공사 타임라인 제목', 'timeline.desc': '공사 타임라인 설명',
+  'cta.lead': '상담 신청 큰 문구', 'cta.btn': '상담 버튼 글자', 'cta.alt': '문자 문의 글자', 'cta.note': '상담 신청 작은 안내',
+  'footBrand': '맨 아래 브랜드 이름'
+};
+function phraseFieldLabel(path, fallback){ return PHRASE_FIELD_LABELS[path] || fallback || path; }
+var PHRASE_SEED = [
+  { id:'d_hero_label', label:'총액 라벨', text:'총 견적 금액' },
+  { id:'d_hero_note', label:'총액 라벨 배지', text:'부가세 별도' },
+  { id:'d_hero_cue', label:'아래로 내려 안내 문구', text:'아래로 내려 완성될 우리 집을 사진으로 둘러보세요' },
+  { id:'d_hero_cue2', label:'아래로 내려 안내 문구', text:'아래로 내려 공간별 사진을 확인해 보세요' },
+  { id:'d_hero_gradeLabel', label:'등급 비교 제목', text:'예산 맞춤 비교' },
+  { id:'d_hero_gradeHint', label:'등급 비교 안내', text:'탭해서 등급별 총액과 자재 차이를 비교해 보세요' },
+  { id:'d_gallery_title', label:'공간별 실사 미리 보기 제목', text:'완성된 집 미리 보기' },
+  { id:'d_gallery_title2', label:'공간별 실사 미리 보기 제목', text:'공간별 무드 미리 보기' },
+  { id:'d_gallery_title3', label:'공간별 실사 미리 보기 제목', text:'시공 후 공간 미리 보기' },
+  { id:'d_gallery_desc', label:'공간별 실사 미리 보기 설명', text:'공간 이름을 누르면 각 공간의 분위기(무드)를 사진으로 미리 확인할 수 있어요. 사진은 분위기를 확인하기 위한 AI 연출 이미지이고 실제 자재와 디테일은 조금씩 바뀔 수 있으며, 거실과 주방은 좌우로 밀어 시공 전(Before)과 무드(After)를 비교해 볼 수 있어요.' },
+  { id:'d_gallery_desc2', label:'공간별 실사 미리 보기 설명', text:'공간 이름을 누르면 각 공간의 분위기를 사진으로 확인할 수 있어요. 사진은 분위기를 위한 AI 연출 이미지예요.' },
+  { id:'d_gallery_desc3', label:'공간별 실사 미리 보기 설명', text:'공간을 눌러 완성 모습을 둘러보세요. 실제 자재와 디테일은 상담에서 함께 정해요.' },
+  { id:'d_options_title', label:'추가공사 고르기 제목', text:'실전 추가공사 골라 담기' },
+  { id:'d_options_title2', label:'추가공사 고르기 제목', text:'추가공사 골라 담기' },
+  { id:'d_options_title3', label:'추가공사 고르기 제목', text:'필요한 추가공사 고르기' },
+  { id:'d_options_desc', label:'추가공사 고르기 설명', text:'현장에서 자주 묻는 추가공사 항목이에요. 스위치를 켜고 끄면 총 예상 금액이 바로 바뀌어요.' },
+  { id:'d_options_desc2', label:'추가공사 고르기 설명', text:'필요한 추가공사를 켜고 끄면 총 예상 금액이 바로 바뀌어요.' },
+  { id:'d_proc_title', label:'공정별 견적 제목', text:'공정별 견적 살펴보기' },
+  { id:'d_proc_title2', label:'공정별 견적 제목', text:'공정별 금액 살펴보기' },
+  { id:'d_proc_desc', label:'공정별 견적 설명', text:'궁금한 공정을 누르면 단계별 세부 시공 카드가 펀쳐져요. 단계마다 소요 일수·핵심 체크포인트·금액 비중을 볼 수 있고, [실사 이미지 보기]를 누르면 실제 사진도 크게 확인할 수 있어요.' },
+  { id:'d_proc_desc2', label:'공정별 견적 설명', text:'공정을 누르면 단계별 시공 내용과 금액 비중을 확인할 수 있어요.' },
+  { id:'d_cons_title', label:'함께 고민할 부분 제목', text:'함께 더 고민해 볼 부분' },
+  { id:'d_cons_title2', label:'함께 고민할 부분 제목', text:'함께 정해 볼 부분' },
+  { id:'d_cons_desc', label:'함께 고민할 부분 설명', text:'상담에서 아직 정하지 못한 부분을 AI가 골라 두었어요. 신경 쓰이는 항목을 체크해 두면 상담 신청에 함께 담겨요.' },
+  { id:'d_cons_desc2', label:'함께 고민할 부분 설명', text:'아직 정하지 못한 부분을 체크해 두면 상담 신청에 함께 담겨요.' },
+  { id:'d_time_title', label:'공사 타임라인 제목', text:'공사는 이렇게 진행돼요' },
+  { id:'d_time_title2', label:'공사 타임라인 제목', text:'공사 진행 순서' },
+  { id:'d_time_desc', label:'공사 타임라인 설명', text:'주마다 어떤 공정이 이어지는지 가지런히 정리했어요.' },
+  { id:'d_time_desc2', label:'공사 타임라인 설명', text:'공정이 어떤 순서로 진행되는지 주차별로 정리했어요.' },
+  { id:'d_cta_lead', label:'상담 신청 큰 문구', text:'마음에 드셨다면, 이 견적으로\n편하게 상담 이어 가 보세요.' },
+  { id:'d_cta_lead2', label:'상담 신청 큰 문구', text:'궁금한 점은 편하게 상담으로 이어 가 보세요.' },
+  { id:'d_cta_btn', label:'상담 버튼 글자', text:'이 견적으로 상담 시작하기' },
+  { id:'d_cta_alt', label:'문자 문의 글자', text:'문자로 상담 문의하기' },
+  { id:'d_cta_note', label:'상담 신청 작은 안내', text:'부가세는 별도예요\n최종 금액은 현장을 직접 살펴본 뒤 다듬어 드려요.' },
+  { id:'d_cta_note2', label:'상담 신청 작은 안내', text:'부가세는 별도예요' },
+  { id:'d_foot', label:'맨 아래 브랜드 이름', text:'수공간' }
+];
+function phraseBankRaw(){
+  var raw = store.get(PHRASE_BANK_KEY);
+  var obj = null;
+  try { obj = JSON.parse(raw || 'null'); } catch (e) {}
+  var items = (obj && Array.isArray(obj.items)) ? obj.items.filter(function(it){ return it && typeof it.text === 'string' && it.text.trim(); }).map(function(it){
+    return { id: String(it.id || ('p_' + Math.random().toString(36).slice(2, 8))), label: String(it.label || '문구'), text: String(it.text) };
+  }) : [];
+  var removed = (obj && Array.isArray(obj.removed)) ? obj.removed.filter(function(x){ return typeof x === 'string'; }) : [];
+  return { items: items, removed: removed };
+}
+function savePhraseBankRaw(raw){ return store.set(PHRASE_BANK_KEY, JSON.stringify({ version: 1, items: raw.items || [], removed: raw.removed || [] })); }
+function phraseBankList(){
+  var raw = phraseBankRaw();
+  var out = PHRASE_SEED.filter(function(s){ return raw.removed.indexOf(s.id) < 0; }).map(function(s){ return { id:s.id, label:s.label, text:s.text, builtin:true }; });
+  raw.items.forEach(function(it){ out.push({ id:it.id, label:it.label, text:it.text, builtin:false }); });
+  return out;
+}
+function savePhraseFromField(path, label){
+  var el = document.querySelector('[data-page-text="' + path + '"]');
+  var text = el ? String(el.value || '').trim() : '';
+  if (!text) { showToast('멈구 칸이 비어 있어 저장할 수 없어요'); return; }
+  var name = phraseFieldLabel(path, label);
+  var raw = phraseBankRaw();
+  var bank = phraseBankList();
+  var same = bank.filter(function(it){ return (it.label || '') === name; });
+  if (same.length && typeof window.confirm === 'function') {
+    var okDup = window.confirm('"' + name + '" 멈구가 이미 있어요. 지금 멈구로 바꿀까요?');
+    if (!okDup) return;
+  }
+  if (same.length) {
+    same.forEach(function(it){
+      if (it.builtin) { if (raw.removed.indexOf(it.id) < 0) raw.removed.push(it.id); }
+      else raw.items = raw.items.filter(function(x){ return x.id !== it.id; });
+    });
+  }
+  raw.items.unshift({ id: 'p_' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), label: name, text: text });
+  if (!savePhraseBankRaw(raw)) { showToast('저장 공간이 부족해 멈구를 저장하지 못했어요'); return; }
+  showToast('멈구 보관함에 저장했어요 · ' + name);
+}
+function deletePhraseItem(id){
+  var raw = phraseBankRaw();
+  if (String(id).indexOf('d_') === 0) {
+    if (raw.removed.indexOf(id) < 0) raw.removed.push(id);
+  } else {
+    raw.items = raw.items.filter(function(it){ return it.id !== id; });
+  }
+  if (!savePhraseBankRaw(raw)) { showToast('멈구를 지우지 못했어요'); return; }
+  showToast('멈구를 지웠어요');
+}
+var _phraseTarget = { path: '', label: '' };
+function openPhraseSheet(path, label){
+  _phraseTarget = { path: path, label: phraseFieldLabel(path, label) };
+  paintPhraseSheet();
+  var back = $('#phraseSheet');
+  if (!back) return;
+  back.hidden = false;
+  back.setAttribute('aria-hidden', 'false');
+  requestAnimationFrame(function(){ requestAnimationFrame(function(){ back.classList.add('show'); }); });
+  document.body.style.overflow = 'hidden';
+}
+function paintPhraseSheet(){
+  var list = $('#phraseList');
+  var bank = phraseBankList();
+  if (list) {
+    list.innerHTML = bank.length ? bank.map(function(it){
+      return '<div class="phrase-item"><button type="button" class="phrase-use" data-phrase-use="' + esc(it.id) + '"><b>' + esc(it.label || '멈구') + '</b><span>' + esc(it.text) + '</span></button><button type="button" class="phrase-del" data-phrase-del="' + esc(it.id) + '" aria-label="멈구 삭제">✕</button></div>';
+    }).join('') : '<p class="design-hint">저장된 멈구가 없어요. 멈구 칸 옆 [저장]으로 지금 글을 넣어 보세요.</p>';
+  }
+  var ttl = $('#phraseSheetTitle');
+  if (ttl) ttl.textContent = '자주 쓰는 멈구 불러오기' + (_phraseTarget.label ? ' · ' + _phraseTarget.label : '');
+}
+function closePhraseSheet(){
+  var back = $('#phraseSheet');
+  if (!back || back.hidden) return;
+  back.classList.remove('show');
+  back.setAttribute('aria-hidden', 'true');
+  document.body.style.overflow = '';
+  closePhraseSheet._t = setTimeout(function(){ back.hidden = true; }, 420);
+}
+function usePhraseItem(id){
+  var bank = phraseBankList();
+  var it = null;
+  for (var i = 0; i < bank.length; i++) if (bank[i].id === id) it = bank[i];
+  if (!it) return;
+  setPageField(state.draft, _phraseTarget.path, it.text);
+  saveDraft();
+  var el = document.querySelector('[data-page-text="' + _phraseTarget.path + '"]');
+  if (el) el.value = it.text;
+  applyConsumerPage(state.draft);
+  closePhraseSheet();
+  showToast('멈구를 불러왔어요');
+}
+
 function pageEditorHTML(q){
   var pg = normalizePage(q && q.page);
   var h = pg.hero, c = pg.cta;
   function txt(label, path, val, area){
-    if (area) return '<label class="fld slim" style="margin-top:8px"><span>' + label + '</span><textarea class="ta small" rows="2" data-page-text="' + path + '">' + esc(val) + '</textarea></label>';
-    return '<label class="fld slim" style="margin-top:8px"><span>' + label + '</span><input class="inp" data-page-text="' + path + '" value="' + esc(val) + '"></label>';
+    var pLabel = phraseFieldLabel(path, label);
+    var tools = '<span class="phrase-tools"><button type="button" class="phrase-btn" data-phrase-pick="' + path + '" data-phrase-label="' + esc(pLabel) + '">불러오기</button><button type="button" class="phrase-btn" data-phrase-save="' + path + '" data-phrase-label="' + esc(pLabel) + '">저장</button></span>';
+    var head = '<div class="phrase-head"><span>' + label + '</span>' + tools + '</div>';
+    if (area) return '<div class="fld slim phrase-field" style="margin-top:8px">' + head + '<textarea class="ta small" rows="2" data-page-text="' + path + '">' + esc(val) + '</textarea></div>';
+    return '<div class="fld slim phrase-field" style="margin-top:8px">' + head + '<input class="inp" data-page-text="' + path + '" value="' + esc(val) + '"></div>';
   }
-  function secBlock(key, name){
+  function secBlock(key, name, editorHtml, editLabel){
     var s = pg[key];
+    var openSec = state._openSec || (state._openSec = {});
+    var opened = !!openSec[key];
+    var toggleHtml = editorHtml
+      ? '<div style="margin-top:10px"><button type="button" class="add-btn" data-sec-toggle="' + key + '" data-label-open="' + esc(editLabel) + '" data-label-close="' + esc(editLabel) + ' 접기" aria-expanded="' + (opened ? 'true' : 'false') + '">' + esc(opened ? editLabel + ' 접기' : editLabel) + '</button></div>'
+        + '<div class="sec-edit-panel" data-sec-panel="' + key + '"' + (opened ? '' : ' hidden') + ' style="margin-top:10px">' + editorHtml + '</div>'
+      : '';
     return '<div class="page-edit-sec" style="margin-top:14px;padding-top:12px;border-top:1px solid #E7E2D8">'
       + '<label class="opt-edit-def"><input type="checkbox" data-page-show="' + key + '"' + (s.show ? ' checked' : '') + '> <b>' + name + '</b> 섹션 보여주기</label>'
       + txt('제목', key + '.title', s.title)
       + txt('설명 (비우면 설명 줄이 빠져요, 줄바꿈은 공백으로 보여요)', key + '.desc', s.desc, true)
+      + toggleHtml
       + '</div>';
   }
   return '<div class="acard design-card" id="pageCard">'
@@ -6158,13 +6552,12 @@ function pageEditorHTML(q){
     + txt('총액 라벨 옆 작은 배지 (비우면 빠져요)', 'hero.note', h.note)
     + '<label class="opt-edit-def" style="margin-top:10px"><input type="checkbox" data-page-vat="1"' + (pg.vat === 'incl' ? ' checked' : '') + '> <b>부가세 포함</b> 견적으로 표시 (체크하면 총액에 부가세 10%를 더해요)</label>'
     + txt('아래로 내려 안내 문구 (비우면 빠져요)', 'hero.cue', h.cue)
-    + '<label class="opt-edit-def" style="margin-top:10px"><input type="checkbox" data-page-grade="1"' + (h.showGrade ? ' checked' : '') + '> <b>예산 맞춤 비교</b> 상자 보여주기</label>'
     + txt('등급 비교 제목', 'hero.gradeLabel', h.gradeLabel)
     + txt('등급 비교 안내', 'hero.gradeHint', h.gradeHint)
     + secBlock('gallery', '공간별 실사 미리 보기')
-    + secBlock('options', '추가공사 고르기')
-    + secBlock('processes', '공정별 견적')
-    + secBlock('cons', '함께 고민할 부분')
+    + secBlock('options', '추가공사 고르기', optionsEditorHTML(q), '추가공사 다듬기')
+    + secBlock('processes', '공정별 견적', '<div id="procGroupsWrap">' + procGroupsHTML(q) + '<button type="button" class="add-btn" id="addProcBtn">＋ 새 공정 추가</button></div>', '공정 · 단계 다듬기')
+    + secBlock('cons', '함께 고민할 부분', considerationsEditorHTML(q), '고민 항목 다듬기')
     + secBlock('timeline', '공사 타임라인')
     + '<div class="page-edit-sec" style="margin-top:14px;padding-top:12px;border-top:1px solid #E7E2D8">'
     + '<label class="opt-edit-def"><input type="checkbox" data-page-show="cta"' + (c.show ? ' checked' : '') + '> <b>상담 신청 칸</b> 섹션 보여주기</label>'
@@ -6179,6 +6572,8 @@ function pageEditorHTML(q){
 }
 function budgetEditorHTML(q){
   var b = normalizeBudgets(q && q.budgets);
+  var mode = budgetModeOf(q);
+  var sg = singleGradeOf(q);
   var rows = BUDGET_ORDER.map(function(k){
     var B = BUDGET_LIB[k];
     return '<div class="grade-row" data-grade-row="' + k + '">'
@@ -6187,10 +6582,19 @@ function budgetEditorHTML(q){
       + '<label class="fld slim"><span>자재·구성 차이 (한 줄에 하나)</span><textarea class="ta small grade-mat-inp" data-grade-mat="' + k + '">' + esc((b[k].materials || []).join('\n')) + '</textarea></label>'
       + '</div>';
   }).join('');
+  var singleChips = '<div class="design-chips" id="singleGradeChips" data-single-grade-group="1"' + (mode === 'single' ? '' : ' hidden') + '>'
+    + BUDGET_ORDER.map(function(k){
+        var on = k === sg;
+        return '<button type="button" class="dchip' + (on ? ' is-active' : '') + '" data-single-grade="' + k + '" aria-pressed="' + (on ? 'true' : 'false') + '"><span>' + esc(BUDGET_LIB[k].name) + '</span><small>' + esc(BUDGET_LIB[k].desc) + '</small></button>';
+      }).join('')
+    + '</div>';
   return '<div class="acard design-card" id="budgetCard">'
     + '<div class="design-head"><h3 class="sec-title-sm">예산 맞춤 3단계 (실속안 · 추천안 · 고급안)</h3>'
-    + '<p class="design-lead">고객이 한 번의 탭으로 등급별 총액과 자재 차이를 비교할 수 있어요. 기준 비율(%)은 추천안 총액(100%)에 대한 비율이에요. 예: 86% → 실속안, 116% → 고급안. 자재 차이는 고객 화면에 그대로 보여요.</p></div>'
-    + '<div class="grade-edit">' + rows + '</div></div>';
+    + '<p class="design-lead">고객이 한 번의 탭으로 등급별 총액과 자재 차이를 비교할 수 있어요. 기준 비율(%)은 추천안 총액(100%)에 대한 비율이에요. 예: 86% → 실속안, 116% → 고급안. 끄면 아래에서 고른 등급 하나로만 견적서를 보여 드려요.</p></div>'
+    + '<label class="opt-edit-def" style="margin:0 0 10px"><input type="checkbox" data-budget-compare="1"' + (mode === 'compare' ? ' checked' : '') + '> <b>예산 맞춤형</b> · 고객이 실속안·추천안·고급안 중 고르기</label>'
+    + '<p class="design-hint" id="budgetSingleHint"' + (mode === 'single' ? '' : ' hidden') + '>예산 맞춤형 끔 — 아래에서 고른 등급 하나로만 견적서를 보여 드려요.</p>'
+    + singleChips
+    + '<div class="grade-edit" id="budgetGradeRows" style="margin-top:12px">' + rows + '</div></div>';
 }
 function optionsEditorHTML(q){
   var opts = normalizeOptions(q && q.options);
@@ -6207,9 +6611,7 @@ function optionsEditorHTML(q){
       + '<button type="button" class="del-btn" style="margin-left:auto" data-opt-del="' + i + '">빼기</button>'
       + '</div></div>';
   }).join('');
-  return '<div class="acard design-card" id="optionsCard">'
-    + '<div class="design-head"><h3 class="sec-title-sm">실전 추가공사 토글 카드</h3>'
-    + '<p class="design-lead">현장에서 자주 묻는 추가공사 옵션이에요. 이름·설명·금액과 고객 화면 기본 켜짐 여부를 여기서 정할 수 있고, 빼기로 항목을 삭제할 수 있어요.</p></div>'
+  return '<div id="optionsCard">'
     + (rows || '<p class="design-hint">추가공사 항목이 없어요. 아래 버튼으로 추가해 보세요.</p>')
     + '<button type="button" class="add-btn" id="addOptionBtn" data-opt-add="1">＋ 추가공사 항목 추가</button>'
     + '</div>';
@@ -6225,15 +6627,32 @@ function considerationsEditorHTML(q){
       + '<label class="fld slim" style="margin-top:8px"><span>도움이 되는 한마디</span><input class="inp cons-edit-hint" data-cons-hint="' + i + '" value="' + esc(c.hint || '') + '"></label>'
       + '</div>';
   }).join('');
-  return '<div class="acard design-card" id="consCard">'
-    + '<div class="design-head"><h3 class="sec-title-sm">함께 더 고민해 볼 부분 (체크리스트)</h3>'
-    + '<p class="design-lead">상담 내용에서 AI가 자동으로 골라 둔 고민 포인트예요. 문구를 고치거나 항목을 더하고 뺄 수 있어요.</p></div>'
+  return '<div id="consCard">'
     + (rows || '<p class="design-hint">아직 고민 포인트가 없어요. 아래 버튼으로 추가해 보세요.</p>')
     + '<button type="button" class="add-btn" id="addConsBtn" data-cons-add="1">＋ 고민 항목 추가</button>'
     + '</div>';
 }
 function fieldHTML(label, key, val, type){
   return '<label class="fld"><span>' + label + '</span><input class="inp" type="' + type + '" data-bind="' + key + '" value="' + esc(val != null ? val : '') + '"></label>';
+}
+
+function gradeAmtNoteText(p, q){
+  return '추천 ' + fmt(procAmountForGrade(p, 'recommended', q)) + ' · 실속 ' + fmt(procAmountForGrade(p, 'value', q)) + ' · 고급 ' + fmt(procAmountForGrade(p, 'premium', q)) + '만원';
+}
+function stepGradeNoteText(st, p, q){
+  return '실속 ' + fmt(stepAmtForGrade(st, p, 'value', q)) + ' · 고급 ' + fmt(stepAmtForGrade(st, p, 'premium', q)) + '만원';
+}
+function updateGradeNotes(i){
+  var q = state.draft; var p = q && q.processes ? q.processes[i] : null; if (!p) return;
+  var note = $('[data-proc-grade-note="' + i + '"]');
+  if (note) note.textContent = gradeAmtNoteText(p, q);
+  (p.steps || []).forEach(function(st, j){
+    var n = $('[data-step-grade-note="' + i + ':' + j + '"]');
+    if (n) n.textContent = stepGradeNoteText(st, p, q);
+  });
+}
+function updateAllGradeNotes(){
+  (state.draft.processes || []).forEach(function(p, i){ updateGradeNotes(i); });
 }
 
 function editCardHTML(p, i){
@@ -6270,6 +6689,7 @@ function editCardHTML(p, i){
       + '<div class="se-days-wrap"><input class="inp se-days-inp" type="number" inputmode="decimal" min="0" step="0.5" data-step-days="' + i + ':' + j + '" value="' + (Number(st.days) || 0) + '" aria-label="소요 일수"><span>일</span></div>'
       + '<div class="se-amt-wrap"><input class="inp se-amt-inp" type="number" inputmode="numeric" min="0" step="1" data-step-amt="' + i + ':' + j + '" value="' + (Number(st.amount) || 0) + '" aria-label="단계 금액 만원"><span>만원</span></div>'
       + '</div>'
+      + '<p class="design-hint" style="margin-top:4px" data-step-grade-note="' + i + ':' + j + '">' + esc(stepGradeNoteText(st, p, state.draft || {})) + '</p>'
       + '<label class="fld slim se-desc"><span>설명 · 핵심 체크포인트</span><input class="inp" data-step-desc="' + i + ':' + j + '" value="' + esc(st.desc || '') + '"></label>'
       + '<div class="se-actions">'
       + '<input type="file" class="sr-only" id="stepFile_' + i + '_' + j + '" data-step-file="' + i + ':' + j + '" accept="image/*" multiple>'
@@ -6293,6 +6713,7 @@ function editCardHTML(p, i){
         : '<div class="amt-wrap"><input class="inp amt-inp" type="number" inputmode="numeric" min="0" step="1" data-amt="' + i + '" value="' + (Number(p.amount) || 0) + '" aria-label="금액 만원"><span>만원</span></div>')
     + (p.custom ? '<button type="button" class="del-btn" data-del="' + i + '">삭제</button>' : '')
     + '</div>'
+    + '<p class="design-hint" style="margin-top:2px" data-proc-grade-note="' + i + '">' + esc(gradeAmtNoteText(p, state.draft || {})) + '</p>'
     + '<label class="fld slim"><span>한 줄 소개</span><input class="inp" data-sum="' + i + '" value="' + esc(p.summary || '') + '"></label>'
     + stepsBlock
     + '<details class="more-edit" data-more="' + i + '"><summary>세부 내역과 시공 방식 고치기</summary>'
@@ -6435,6 +6856,16 @@ function onStep2Input(e){
     applyConsumerPage(q);
     return;
   }
+  if (d.budgetCompare !== undefined) {
+    q.budgetMode = t.checked ? 'compare' : 'single';
+    q.singleGrade = singleGradeOf(q);
+    q.page = normalizePage(q.page);
+    q.page.hero.showGrade = (q.budgetMode === 'compare');
+    saveDraft();
+    renderAdmin();
+    showToast(t.checked ? '예산 맞춤형을 켰어요 · 고객이 3등급을 비교해요' : '예산 맞춤형을 껐어요 · ' + BUDGET_LIB[q.singleGrade].name + ' 하나로만 보여 드려요');
+    return;
+  }
   if (d.pageVat !== undefined) {
     var inclV = !!t.checked;
     setPageField(q, 'vat', inclV ? 'incl' : 'excl');
@@ -6459,6 +6890,7 @@ function onStep2Input(e){
     q.processes[i0].amount = Math.max(0, Math.round(isFinite(v0) ? v0 : 0));
     syncProcGroupUI(procGroupOf(q.processes[i0]));
     updateAdminTotals();
+    updateGradeNotes(i0);
     saveDraft();
     return;
   }
@@ -6522,6 +6954,7 @@ function onStep2Input(e){
       if (pD.steps.length) pD.amount = stepSum(pD.steps);
       updateProcAmtUI(e2[0]);
       updateAdminTotals();
+      updateGradeNotes(e2[0]);
       saveDraft();
     }
     return;
@@ -6533,6 +6966,7 @@ function onStep2Input(e){
     var fallback = BUDGET_LIB[d.gradeRate] ? BUDGET_LIB[d.gradeRate].rate : 100;
     q.budgets[d.gradeRate].rate = clamp(Math.round(isFinite(rv) && rv > 0 ? rv : fallback), 40, 250);
     saveDraft();
+    updateAllGradeNotes();
     return;
   }
   if (d.gradeMat !== undefined) {
@@ -6598,7 +7032,7 @@ function onStep2Click(e){
   var aiClearAll = e.target.closest('#aiClearAllBtn');
   if (aiClearAll) { clearAllAiImages(); return; }
   var aiRoomReset = e.target.closest('[data-ai-room-reset]');
-  if (aiRoomReset) { clearAiRoomImage(aiRoomReset.dataset.aiRoomReset); return; }
+  if (aiRoomReset) { clearAiRoomImage(aiRoomReset.dataset.aiRoomReset, aiRoomReset.dataset.aiGrade || ''); return; }
   var aiStepReset = e.target.closest('[data-ai-step-reset]');
   if (aiStepReset) {
     var ar = String(aiStepReset.dataset.aiStepReset || '').split(':');
@@ -6616,6 +7050,14 @@ function onStep2Click(e){
     if (!saveDraft()) { showToast('저장 공간이 부족해 공사 기간 방식을 바꾸지 못했어요'); return; }
     syncPeriodModeUI();
     showToast(pmMode === 'tbd' ? '공사 기간을 상의 후 결정으로 바꿨어요 · 예상 주수를 적어 주세요' : '공사 기간을 날짜로 정하는 방식으로 바꿨어요');
+    return;
+  }
+  var sgb = e.target.closest('[data-single-grade]');
+  if (sgb) {
+    state.draft.singleGrade = singleGradeOf({ singleGrade: sgb.dataset.singleGrade });
+    if (!saveDraft()) { showToast('저장 공간이 부족해 등급을 바꾸지 못했어요'); return; }
+    renderAdmin();
+    showToast(BUDGET_LIB[state.draft.singleGrade].name + ' 하나로만 보여 드려요');
     return;
   }
   var gbtn = e.target.closest('[data-group-toggle]');
@@ -6666,10 +7108,28 @@ function onStep2Click(e){
     }
     return;
   }
+  var rgt = e.target.closest('[data-room-grade-tab]');
+  if (rgt) {
+    state._roomGradeTab = rgt.dataset.roomGradeTab || 'common';
+    renderAdmin();
+    return;
+  }
   var reset = e.target.closest('[data-room-reset]');
   if (reset) {
     var rid = reset.dataset.roomReset;
+    var rgrade = reset.dataset.roomGrade || 'common';
     var RRr = roomById(state.draft, rid);
+    if (RRr && rgrade !== 'common' && BUDGET_LIB[rgrade]) {
+      state.draft.gradeRoomImages = normalizeGradeRoomImages(state.draft.gradeRoomImages);
+      state.draft.gradeRoomImages[rgrade][rid] = '';
+      if (!saveDraft()) {
+        showToast('저장 공간이 부족해 되돌리지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+        return;
+      }
+      renderAdmin();
+      showToast(RRr.name + ' ' + BUDGET_LIB[rgrade].name + ' 사진을 비웠어요 · 공통 사진으로 보여요');
+      return;
+    }
     if (RRr) {
       state.draft.roomImages = normalizeRoomImages(state.draft.roomImages);
       state.draft.roomImages[rid] = '';
@@ -6903,10 +7363,11 @@ function onStep2Change(e){
   var t = e.target;
   var d = (t && t.dataset) || {};
   if (d.aiStepPick !== undefined) { state._aiStepPick = String(t.value || ''); return; }
+  if (d.aiThree !== undefined) { state._aiThree = !!t.checked; updateAiCardUI(); return; }
   if (d.roomFile !== undefined) {
     var id = d.roomFile;
     var f = t.files && t.files[0];
-    if (id && f) handleRoomImageFile(id, f, 'after');
+    if (id && f) handleRoomImageFile(id, f, 'after', d.roomGrade || 'common');
     return;
   }
   if (d.beforeFile !== undefined) {
@@ -6926,7 +7387,10 @@ function onStep2Change(e){
 function step3HTML(){
   var q = state.draft;
   var inc = q.processes.filter(function(p){ return p.included; });
-  var total = quoteTotal(q);
+  var bm = budgetModeOf(q);
+  var baseGrade = bm === 'single' ? singleGradeOf(q) : 'recommended';
+  var baseName = BUDGET_LIB[baseGrade].name;
+  var total = gradeTotal(q, baseGrade);
   var editing = state.editingId ? findQuoteEntry(state.editingId) : null;
   var budgets = normalizeBudgets(q.budgets);
   var opts = normalizeOptions(q.options);
@@ -6945,12 +7409,12 @@ function step3HTML(){
     + '<p class="c-meta">' + esc(specLine(q)) + (q.concept ? ' · ' + esc(q.concept) : '') + '</p>'
     + '<p class="c-period">' + esc(periodText(q)) + '</p>'
     + '<p class="c-design" id="step3DesignSummary">디자인 설정 · ' + esc(designSummary(q)) + '</p>'
-    + '<p class="c-design">예산 등급 · ' + BUDGET_ORDER.map(function(k){ return esc(BUDGET_LIB[k].name) + ' ' + budgets[k].rate + '% (' + fmt(gradeTotal(q, k)) + '만원)'; }).join(' · ') + '</p>'
+    + '<p class="c-design">' + (bm === 'single' ? '예산 등급 · ' + esc(baseName) + ' 하나로만 보여 주기 (' + budgets[baseGrade].rate + '%)' : '예산 등급 · ' + BUDGET_ORDER.map(function(k){ return esc(BUDGET_LIB[k].name) + ' ' + budgets[k].rate + '% (' + fmt(gradeTotal(q, k)) + '만원)'; }).join(' · ')) + '</p>'
     + '<p class="c-design">세부 공정 단계 · ' + stepCount + '단계 · 추가공사 옵션 ' + opts.length + '개' + (defOn ? ' (기본 켜짐 ' + defOn + '개)' : '') + ' · 고민 포인트 ' + cons.length + '개</p>'
-    + '<div class="c-total"><span>총 견적 금액 · 추천안 기준</span><strong>' + fmt(total) + '</strong><em>만원</em><small>부가세 별도</small></div>'
+    + '<div class="c-total"><span>총 견적 금액 · ' + esc(baseName) + ' 기준</span><strong>' + fmt(total) + '</strong><em>만원</em><small>' + (vatIncluded(q) ? '부가세 포함' : '부가세 별도') + '</small></div>'
     + '<ul class="c-list">' + inc.map(function(p){
         var stc = (p.steps || []).length;
-        return '<li><b>' + esc(p.name) + (stc ? ' <span style="font-weight:400;color:var(--ink-3);font-size:calc(13px * var(--type-scale, 1))">' + stc + '단계</span>' : '') + '</b><span class="num">' + fmt(procAmount(p)) + '만원</span></li>';
+        return '<li><b>' + esc(p.name) + (stc ? ' <span style="font-weight:400;color:var(--ink-3);font-size:calc(13px * var(--type-scale, 1))">' + stc + '단계</span>' : '') + '</b><span class="num">' + fmt(procAmountForGrade(p, baseGrade, q)) + '만원</span></li>';
       }).join('') + '</ul>'
     + '<p class="c-count">포함한 공정 ' + inc.length + '개' + (q.processes.length > inc.length ? ' · 제외 ' + (q.processes.length - inc.length) + '개' : '') + '</p>'
     + '</div>'
@@ -7370,15 +7834,17 @@ function bindCompare(){
 
 function onConsumerClick(e){
   var gb = e.target.closest('[data-grade]');
-  if (gb) {
-    var g = gb.dataset.grade;
-    if (BUDGET_LIB[g]) {
+  if (b) {
+    var g = b.dataset.grade;
+    if (BUDGET_LIB[g] && budgetModeOf(displayQuote(state.published)) === 'compare') {
       state.grade = g;
       saveChoice('grade', g);
       var q = displayQuote(state.published);
       renderGradeSwitch(q);
       updateHeroTotal(q, true);
-      showToast(BUDGET_LIB[g].name + '으로 바꿨어요');
+      renderProcesses(q);
+      selectRoom(state.room, { silent: true });
+      showToast(BUDGET_LIB[g].name + ' 기준으로 바꿨어요');
     }
     return;
   }
@@ -7523,6 +7989,21 @@ function bindStaticEvents(){
     sess.remove(SESS_JUSTPUB);
     updateBanner();
   });
+  var phClose = $('#phraseSheetClose');
+  if (phClose) phClose.addEventListener('click', closePhraseSheet);
+  var phBack = $('#phraseSheet');
+  if (phBack) {
+    phBack.addEventListener('click', function(e){
+      if (e.target === phBack) { closePhraseSheet(); return; }
+      var use = e.target.closest('[data-phrase-use]');
+      if (use) { usePhraseItem(use.dataset.phraseUse); return; }
+      var delP = e.target.closest('[data-phrase-del]');
+      if (delP) { deletePhraseItem(delP.dataset.phraseDel); paintPhraseSheet(); return; }
+    });
+  }
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'Escape') closePhraseSheet();
+  });
   var clb = $('#copyLinkBtn');
   if (clb) clb.addEventListener('click', function(){
     copyTextToClipboard(currentPublishedShareUrl(), '고객 링크를 복사했어요 · 문자나 카톡에 붙여 보내세요');
@@ -7545,6 +8026,21 @@ function bindStaticEvents(){
       if (tp) { selectTheme(tp.dataset.themePick); return; }
       var sp = e.target.closest && e.target.closest('[data-page-season]');
       if (sp) { selectSeasonTheme(sp.dataset.pageSeason); return; }
+      var stb = e.target.closest && e.target.closest('[data-sec-toggle]');
+      if (stb) {
+        var sk = stb.dataset.secToggle;
+        var openSec = state._openSec || (state._openSec = {});
+        openSec[sk] = !openSec[sk];
+        var pnl = $('[data-sec-panel="' + sk + '"]');
+        if (pnl) pnl.hidden = !openSec[sk];
+        stb.setAttribute('aria-expanded', openSec[sk] ? 'true' : 'false');
+        stb.textContent = openSec[sk] ? (stb.dataset.labelClose || '접기') : (stb.dataset.labelOpen || '다듬기');
+        return;
+      }
+      var ppick = e.target.closest && e.target.closest('[data-phrase-pick]');
+      if (ppick) { openPhraseSheet(ppick.dataset.phrasePick, ppick.dataset.phraseLabel || ''); return; }
+      var psave = e.target.closest && e.target.closest('[data-phrase-save]');
+      if (psave) { savePhraseFromField(psave.dataset.phraseSave, psave.dataset.phraseLabel || ''); return; }
       if (state.step === 0) { onListClick(e); return; }
       if (state.step === 2) { onStep2Click(e); return; }
     });
