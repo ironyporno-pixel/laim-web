@@ -138,7 +138,7 @@ h1,h2,h3,h4,p,dl,dd{margin:0}
 
 .block{padding:36px 0 4px}
 .sec-head{margin:0 4px 20px}
-.sec-title{font-family:var(--sans);font-size:calc(17px * var(--type-scale, 1));font-weight:600;letter-spacing:-.02em;line-height:1.35}
+.sec-title{font-family:var(--sans);font-size:calc(22px * var(--type-scale, 1));font-weight:600;letter-spacing:-.02em;line-height:1.35}
 .sec-desc{font-size:calc(16px * var(--type-scale, 1));font-weight:400;letter-spacing:-.005em;color:var(--ink-2);margin-top:10px;line-height:1.72}
 
 /* ---------- 공간별 실사 인테리어 갤러리 ---------- */
@@ -422,6 +422,7 @@ input[type=date]{text-align:left;min-width:0}
 .quote-list{display:grid;gap:12px;margin-top:14px}
 .qcard{background:var(--card);border-radius:24px;padding:18px 18px 16px;box-shadow:var(--shadow);position:relative;transition:box-shadow .45s var(--ease),transform .35s var(--ease)}
 .qcard.is-public{box-shadow:var(--shadow-lift)}
+.qcard-note{margin:8px 0 0;font-size:calc(14.5px * var(--type-scale, 1));line-height:1.65;color:var(--ink-2);word-break:keep-all;white-space:pre-wrap}
 .qcard-top{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;justify-content:space-between}
 .qcard-site{font-family:var(--sans);font-size:calc(20px * var(--type-scale, 1));font-weight:500;letter-spacing:-.02em;line-height:1.4;min-width:0;flex:1 1 170px}
 .qcard-spec{font-size:calc(15px * var(--type-scale, 1));font-weight:400;letter-spacing:.005em;color:var(--ink-2);margin-top:3px}
@@ -801,6 +802,11 @@ input[type=date]{text-align:left;min-width:0}
 .cons-note{display:block;width:100%;min-height:112px;resize:vertical;background:var(--card);border:1px solid transparent;border-radius:22px;padding:16px 18px;box-shadow:var(--shadow);font-family:inherit;font-size:calc(16px * var(--type-scale, 1));line-height:1.6;letter-spacing:-.01em;color:var(--ink)}
 .cons-note::placeholder{color:var(--ink-3)}
 .cons-note:focus{outline:none;box-shadow:var(--shadow-lift)}
+.cons-send{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;margin-top:12px;border-radius:999px;background:var(--ink);color:var(--bg);font-family:inherit;font-size:calc(16px * var(--type-scale, 1));font-weight:600;letter-spacing:-.01em;transition:transform .25s var(--ease),opacity .25s var(--ease)}
+.cons-send:active{transform:scale(.975)}
+.cons-send:disabled{opacity:.55}
+.cons-sent{margin:10px 6px 0;font-size:calc(14px * var(--type-scale, 1));color:var(--bronze-ink);text-align:center;line-height:1.55}
+.cons-send[hidden],.cons-sent[hidden]{display:none}
 .cons-count b{font-weight:500;color:var(--bronze-ink)}
 .cta-summary{margin:0 0 18px;font-size:calc(15px * var(--type-scale, 1));font-weight:400;color:var(--ink-2);line-height:1.6;background:var(--card);border-radius:18px;padding:13px 16px;box-shadow:var(--shadow)}
 .cta-summary b{font-weight:500;color:var(--ink)}
@@ -1144,7 +1150,7 @@ html[data-theme="mono"],.theme-preview[data-theme="mono"]{
 #consumerView[data-theme="gallery"] .publish-banner:not([hidden]) + .hero{padding-top:34px}
 #consumerView[data-theme="gallery"] .block{padding:calc(78px * var(--sp-scale,1)) 0 4px}
 #consumerView[data-theme="gallery"] .sec-head{margin:0 2px calc(28px * var(--sp-scale,1))}
-#consumerView[data-theme="gallery"] .sec-title{font-family:var(--display);font-size:calc(18px * var(--type-scale,1));font-weight:600;letter-spacing:-.025em;line-height:1.28}
+#consumerView[data-theme="gallery"] .sec-title{font-family:var(--display);font-size:calc(22px * var(--type-scale,1));font-weight:600;letter-spacing:-.025em;line-height:1.28}
 #consumerView[data-theme="gallery"] .hero-concept{color:var(--ink-3);letter-spacing:.34em;font-size:calc(12.5px * var(--type-scale,1))}
 #consumerView[data-theme="gallery"] .hero-site{font-size:calc(16px * var(--type-scale,1));line-height:1.35;letter-spacing:-.02em;font-weight:500}
 #consumerView[data-theme="gallery"] .hero-customer{font-size:calc(clamp(24px,6.6vw,34px) * var(--type-scale,1));line-height:1.22;letter-spacing:-.04em;font-weight:600}
@@ -1776,10 +1782,12 @@ html[data-share-pending] #consumerView{display:none !important}
   <section class="block reveal" id="consBlock">
     <div class="sec-head">
       <h2 class="sec-title" id="consTitle">함께 더 고민해 볼 부분</h2>
-      <p class="sec-desc" id="consDesc">추가로 함께 고민해 볼 부분이 있으시면 아래에 편하게 적어 주세요. 적어 주신 내용은 상담 신청에 함께 담겨요.</p>
+      <p class="sec-desc" id="consDesc">추가로 함께 고민해 볼 부분이 있으시다면 아래에 편하게 적어 주세요. 적어 주신 내용을 반영하도록 하겠습니다.</p>
     </div>
     <div class="cons-list" id="consList" hidden></div>
     <textarea class="cons-note" id="consNote" rows="4" maxlength="500" placeholder="추가로 함께 고민해 볼 부분을 편하게 적어 주세요."></textarea>
+    <button type="button" class="cons-send" id="consSendBtn" hidden>상담 신청 보내기</button>
+    <p class="cons-sent" id="consSent" hidden role="status">상담 신청이 접수됐어요. 수공간에서 확인하고 연락드릴게요.</p>
     <p class="cons-count" id="consCount"></p>
   </section>
 
@@ -2644,7 +2652,7 @@ var PAGE_DEFAULT = {
   gallery: { show:true, title:'완성된 집 미리 보기', desc:'' },
   options: { show:true, title:'실전 추가공사 골라 담기', desc:'현장에서 자주 묻는 추가공사 항목이에요. 스위치를 켜고 끄면 총 예상 금액이 바로 바뀌어요.' },
   processes: { show:true, title:'공정 세부 내역', desc:'궁금한 공정을 누르면 단계별 세부 시공 카드가 펼쳐져요. 단계마다 소요 일수·핵심 체크포인트·금액 비중을 볼 수 있고, [실사 이미지 보기]를 누르면 실제 사진도 크게 확인할 수 있어요.' },
-  cons: { show:true, title:'함께 더 고민해 볼 부분', desc:'추가로 함께 고민해 볼 부분이 있으시면 아래에 편하게 적어 주세요. 적어 주신 내용은 상담 신청에 함께 담겨요.' },
+  cons: { show:true, title:'함께 더 고민해 볼 부분', desc:'추가로 함께 고민해 볼 부분이 있으시다면 아래에 편하게 적어 주세요. 적어 주신 내용을 반영하도록 하겠습니다.' },
   timeline: { show:true, title:'공사는 이렇게 진행돼요', desc:'주마다 어떤 공정이 이어지는지 가지런히 정리했어요.' },
   cta: { show:true, lead:'마음에 드셨다면, 이 견적으로\n편하게 상담 이어 가 보세요.', btn:'', alt:'', note:'부가세는 별도예요\n최종 금액은 현장을 직접 살펴본 뒤 다듬어 드려요.' },
   footBrand: '수공간',
@@ -2703,7 +2711,13 @@ function normalizePage(pg){
     note: c.note == null ? PAGE_DEFAULT.cta.note : String(c.note)
   };
   out.footBrand = pg.footBrand == null ? PAGE_DEFAULT.footBrand : String(pg.footBrand);
-  if (out.cons.desc === '상담에서 아직 정하지 못한 부분을 AI가 골라 두었어요. 신경 쓰이는 항목을 체크해 두면 상담 신청에 함께 담겨요.') out.cons.desc = PAGE_DEFAULT.cons.desc;
+  var oldConsDesc = [
+    '상담에서 아직 정하지 못한 부분을 AI가 골라 두었어요. 신경 쓰이는 항목을 체크해 두면 상담 신청에 함께 담겨요.',
+    '추가로 함께 고민해 볼 부분이 있으시면 아래에 편하게 적어 주세요. 적어 주신 내용은 상담 신청에 함께 담겨요.',
+    '추가로 함께 고민해 볼 부분이 있으시다면 아래에 편하게 적어 주세요. 적어 주신 내용은 상담 신청에 함께 담겨요.',
+    '추가로 함께 고민해 볼 부분이 있으시다면 아래에 편하게 적어 주세요. 적어 주신 내용을 반영할게요.'
+  ];
+  if (oldConsDesc.indexOf(out.cons.desc) >= 0) out.cons.desc = PAGE_DEFAULT.cons.desc;
   out.season = seasonInfo(String(pg.season || 'none')).id;
   out.vat = String(pg.vat || '') === 'incl' ? 'incl' : 'excl';
   return out;
@@ -3930,6 +3944,8 @@ var state = {
   grade: 'recommended',
   enabledOptions: [],
   consNote: '',
+  consSent: false,
+  quoteRequests: null,
   checks: {},
   comparePos: 55,
   openProc: -1,
@@ -5325,10 +5341,54 @@ function renderOptions(q){
 function renderConsiderations(q){
   var note = $('#consNote');
   var countEl = $('#consCount');
+  var sendBtn = $('#consSendBtn');
+  var sentEl = $('#consSent');
   if (!note) return;
   var val = String(state.consNote || '');
   if (document.activeElement !== note && note.value !== val) note.value = val;
-  if (countEl) countEl.textContent = val.trim() ? '적어 주신 내용은 상담 신청에 함께 담겨요.' : '';
+  if (sendBtn) {
+    sendBtn.hidden = !(state.shareMode && state.shareInfo && state.shareInfo.id);
+    sendBtn.textContent = state.consSent ? '상담 신청 보냈어요 · 다시 보내기' : '상담 신청 보내기';
+  }
+  if (sentEl) sentEl.hidden = !state.consSent;
+  if (countEl) countEl.textContent = '';
+}
+function sendConsultRequest(){
+  var btn = $('#consSendBtn');
+  if (!state.shareMode || !state.shareInfo || !state.shareInfo.id) { showToast('공유 링크에서만 상담 신청을 보낼 수 있어요'); return; }
+  if (btn && btn.disabled) return;
+  var q = displayQuote(state.published);
+  var enabled = consumerEnabledList(q);
+  var payload = {
+    id: state.shareInfo.id,
+    note: String(state.consNote || '').trim(),
+    grade: state.grade,
+    gradeName: gradeName(q, state.grade),
+    options: enabled.map(function(id){ var o = optionById(q, id); return o ? { id: id, name: o.name, amount: o.amount } : { id: id }; }),
+    total: withVat(q, finalTotal(q, state.grade, enabled)),
+    summary: consumerSummaryLine(q)
+  };
+  if (btn) { btn.disabled = true; btn.textContent = '보내는 중…'; }
+  fetch('/api/quote/request', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+    body: JSON.stringify(payload)
+  }).then(function(r){
+    return r.json().catch(function(){ return null; }).then(function(d){ return { ok: r.ok, data: d }; });
+  }).then(function(res){
+    if (btn) btn.disabled = false;
+    if (res.ok && res.data && res.data.ok) {
+      state.consSent = true;
+      renderConsiderations(q);
+      showToast(res.data.updated ? '상담 신청 내용을 최신으로 바꿨어요' : '상담 신청을 보냈어요 · 수공간에서 확인할게요');
+    } else {
+      if (btn) btn.textContent = state.consSent ? '상담 신청 보냈어요 · 다시 보내기' : '상담 신청 보내기';
+      showToast((res.data && res.data.error) || '상담 신청을 보내지 못했어요 · 잠시 후 다시 시도해 주세요');
+    }
+  }, function(){
+    if (btn) { btn.disabled = false; btn.textContent = state.consSent ? '상담 신청 보냈어요 · 다시 보내기' : '상담 신청 보내기'; }
+    showToast('인터넷 연결을 확인하고 다시 시도해 주세요');
+  });
 }
 function updateHeroTotal(q, quick){
   var gradeAmt = gradeTotal(q, state.grade);
@@ -5540,7 +5600,7 @@ function renderAdmin(){
   }).join('');
   var body = $('#adminStepBody');
   if (body) {
-    if (state.step === 0) { body.innerHTML = step0HTML(); }
+    if (state.step === 0) { body.innerHTML = step0HTML(); loadQuoteRequests(); }
     else if (state.step === 1) { body.innerHTML = step1HTML(); bindStep1(); }
     else if (state.step === 2) { body.innerHTML = step2HTML(); bindStep2(); syncDesignPreview(false); }
     else if (state.step === 4) {
@@ -5566,6 +5626,41 @@ function renderAdmin(){
 }
 
 /* ---------- STEP 0: 저장된 견적서 목록(보관함) ---------- */
+/* ---------- STEP 0: 고객이 보낸 상담 신청 ---------- */
+function requestListHTML(){
+  var list = state.quoteRequests;
+  if (list === 'loading' || list == null) return '<div class="acard empty-card"><p class="empty-desc">불러오는 중…</p></div>';
+  if (state.reqErr) return '<div class="acard empty-card"><p class="empty-desc">' + esc(state.reqErr) + '</p></div>';
+  if (!list.length) return '<div class="acard empty-card"><p class="empty-title">아직 고객 상담 신청이 없어요</p><p class="empty-desc">고객이 견적서 링크에서 상담 신청을 보내면 여기에 쌓여요.</p></div>';
+  return list.map(function(r, i){
+    var opts = (r.options || []).map(function(o){ return esc(o.name) + ' +' + fmt(o.amount) + '만원'; }).join(', ');
+    return '<article class="qcard" style="--i:' + i + '">'
+      + '<div class="qcard-top"><h3 class="qcard-site">' + esc(siteLine({ site: r.site, unit: r.unit })) + '</h3><span class="qbadge ok">상담 신청</span></div>'
+      + (r.customer ? '<p class="qcard-spec">' + esc(r.customer) + '</p>' : '')
+      + '<div class="qcard-row"><p class="qcard-total"><strong>' + fmt(r.total) + '</strong><span>만원</span>' + (r.gradeName ? '<small>' + esc(r.gradeName) + '</small>' : '') + '</p><p class="qcard-date">' + esc(fmtStamp(r.updatedAt)) + '</p></div>'
+      + (opts ? '<p class="qcard-spec">추가공사 · ' + opts + '</p>' : '')
+      + (r.note ? '<p class="qcard-note">' + esc(r.note) + '</p>' : '')
+      + '</article>';
+  }).join('');
+}
+function loadQuoteRequests(){
+  if (state.quoteRequests === 'loading') return;
+  state.quoteRequests = 'loading';
+  state.reqErr = '';
+  var el = $('#reqList');
+  if (el) el.innerHTML = requestListHTML();
+  qadminFetch('/requests', 'GET').then(function(r){
+    if (r.status === 401) { handleAdminExpired(r.data && r.data.error); return; }
+    if (!r.ok) {
+      state.reqErr = (r.data && r.data.error) || '고객 상담 신청을 불러오지 못했어요.';
+      state.quoteRequests = [];
+    } else {
+      state.quoteRequests = Array.isArray(r.data.requests) ? r.data.requests : [];
+    }
+    var box = $('#reqList');
+    if (box) box.innerHTML = requestListHTML();
+  });
+}
 function step0HTML(){
   var items = state.quotes && state.quotes.length !== undefined ? state.quotes : readQuoteIndex();
   if (!items.length) items = readQuoteIndex();
@@ -5588,7 +5683,10 @@ function step0HTML(){
       + '</article>';
   }).join('') : '<div class="acard empty-card"><p class="empty-title">아직 저장된 견적서가 없어요</p><p class="empty-desc">[＋ 새 견적]으로 상담 내용을 정리하면 여기에 차곡차곡 쌓여요.</p></div>';
   return '<div class="step-panel" data-step="0">'
-    + '<h2 class="a-title">저장된 견적서</h2>'
+    + '<h2 class="a-title">고객 상담 신청</h2>'
+    + '<p class="a-lead">고객이 보낸 견적서 링크에서 「상담 신청 보내기」를 눌러 남긴 내용이에요.</p>'
+    + '<div class="quote-list" id="reqList">' + requestListHTML() + '</div>'
+    + '<h2 class="a-title" style="margin-top:28px">저장된 견적서</h2>'
     + '<p class="a-lead"> 고치거나 고객 화면에 보여 줄 견적을 바꿀 수 있어요. 지금 <b>' + items.length + '개</b>의 견적서가 보관되어 있어요.</p>'
     + '<button type="button" class="primary-btn new-quote-btn" id="newQuoteBtn">＋ 새 견적 만들기 (상담 정리부터)</button>'
     + '<div class="quote-list" id="quoteList">' + cards + '</div>'
@@ -7719,7 +7817,7 @@ var PHRASE_SEED = [
   { id:'d_proc_desc2', label:'공정별 견적 설명', text:'공정을 누르면 단계별 시공 내용과 금액 비중을 확인할 수 있어요.' },
   { id:'d_cons_title', label:'함께 고민할 부분 제목', text:'함께 더 고민해 볼 부분' },
   { id:'d_cons_title2', label:'함께 고민할 부분 제목', text:'함께 정해 볼 부분' },
-  { id:'d_cons_desc', label:'함께 고민할 부분 설명', text:'추가로 함께 고민해 볼 부분이 있으시면 아래에 편하게 적어 주세요. 적어 주신 내용은 상담 신청에 함께 담겨요.' },
+  { id:'d_cons_desc', label:'함께 고민할 부분 설명', text:'추가로 함께 고민해 볼 부분이 있으시다면 아래에 편하게 적어 주세요. 적어 주신 내용을 반영하도록 하겠습니다.' },
   { id:'d_cons_desc2', label:'함께 고민할 부분 설명', text:'아직 정하지 못한 부분을 체크해 두면 상담 신청에 함께 담겨요.' },
   { id:'d_time_title', label:'공사 타임라인 제목', text:'공사는 이렇게 진행돼요' },
   { id:'d_time_title2', label:'공사 타임라인 제목', text:'공사 진행 순서' },
@@ -9540,9 +9638,12 @@ function bindStaticEvents(){
   if (consNoteEl) consNoteEl.addEventListener('input', function(){
     state.consNote = consNoteEl.value;
     saveChoice('consNote', state.consNote);
-    var cc = $('#consCount');
-    if (cc) cc.textContent = consNoteEl.value.trim() ? '적어 주신 내용은 상담 신청에 함께 담겨요.' : '';
+    state.consSent = false;
+    var sb = $('#consSendBtn'); if (sb) sb.textContent = '상담 신청 보내기';
+    var se = $('#consSent'); if (se) se.hidden = true;
   });
+  var consSendEl = $('#consSendBtn');
+  if (consSendEl) consSendEl.addEventListener('click', sendConsultRequest);
   window.addEventListener('scroll', onMotionScroll, { passive: true });
   window.addEventListener('resize', onMotionScroll, { passive: true });
   document.addEventListener('visibilitychange', function(){
