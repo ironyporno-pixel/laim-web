@@ -1,6 +1,6 @@
 import { isAdminUser } from '../_lib/admin';
 import { getUserById, requireUser } from '../_lib/auth';
-import { DONG_NAMES, PROCESSES, ROLES } from '../_lib/domain';
+import { ACCOUNT_TYPES, DONG_NAMES, PROCESSES, ROLES } from '../_lib/domain';
 import { badRequest, json, readJson, vEnum, vInt, vStr } from '../_lib/http';
 import { toProfile } from '../_lib/repo';
 import type { PagesContext, UserRow } from '../_lib/types';
@@ -50,6 +50,11 @@ export const onRequestPatch = async ({ request, env }: PagesContext): Promise<Re
     const role = vEnum(body.role, '역할', ROLES);
     sets.push('role = ?');
     bind.push(role);
+  }
+  if (body.accountType !== undefined) {
+    const accountType = vEnum(body.accountType, '회원 유형', ACCOUNT_TYPES);
+    sets.push('account_type = ?');
+    bind.push(accountType);
   }
   if (body.careerYears !== undefined) {
     const years = vInt(body.careerYears, '경력 연수', { min: 0, max: 60 });

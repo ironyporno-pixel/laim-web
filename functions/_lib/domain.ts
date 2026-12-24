@@ -2,11 +2,11 @@
 
 export const PROCESSES = [
   '목공', '전기', '타일', '도배', '설비', '철거', '필름', '페인트',
-  '마루', '장판', '가구', '창호', '금속', '방수', '에어컨', '양중', '청소', '폐기물', '설계', '디자인', '기타',
+  '마루', '장판', '가구', '창호', '금속', '방수', '미장', '에어컨', '양중', '청소', '폐기물', '보양', '유리', '설계', '디자인', '기타',
 ] as const;
 
 export const ROLES = ['반장/팀', '기공', '준기공', '조공', '인부'] as const;
-export const ACCOUNT_TYPES = ['작업자', '인테리어 업체', '건축가·설계자', '디자이너', '발주자', '기타'] as const;
+export const ACCOUNT_TYPES = ['작업자', '인테리어 업체', '건축업체', '건축가·설계자', '디자이너', '발주자', '기타'] as const;
 export const PAY_TYPES = ['일당', '도급', '팀', '협의'] as const;
 
 export const REVIEW_TAGS = [
@@ -68,10 +68,13 @@ export const PROCESS_IMAGE: Record<string, string> = {
   창호: 'sub-film-door',
   금속: 'sub-mok-door',
   방수: 'sub-plumb-leak',
+  미장: 'sub-paper-hapji',
   에어컨: 'sub-elec-panel',
   양중: 'sub-demo-waste',
   청소: 'sub-demo-full',
   폐기물: 'sub-demo-waste',
+  보양: 'sub-demo-full',
+  유리: 'sub-film-door',
   설계: 'sub-mok-kitchen',
   디자인: 'sub-film-kitchen',
 };
