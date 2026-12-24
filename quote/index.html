@@ -1259,6 +1259,34 @@ html[data-theme="mono"] .sheet-close{border:1px solid var(--line)}
   .theme-tile:hover{transform:translateY(-1px)}
 }
 
+/* ---------- 8) 관리자 — AI 공간 이미지 자동 생성 카드 ---------- */
+.ai-src{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.ai-card .design-lead b{font-weight:500;color:var(--ink)}
+.ai-targets{margin-top:12px;font-size:calc(13.5px * var(--type-scale, 1));font-weight:400;color:var(--ink-2);line-height:1.62;background:var(--bg-soft);border-radius:16px;padding:12px 14px}
+.ai-targets b{font-weight:500;color:var(--ink)}
+.ai-targets .ai-tchip{display:inline-flex;align-items:center;margin:5px 6px 0 0;padding:4px 10px;border-radius:999px;background:var(--card);font-size:calc(12.5px * var(--type-scale, 1));color:var(--ink-2);line-height:1.4}
+.ai-card .primary-btn{margin-top:14px}
+.ai-card .primary-btn[disabled],.ai-card .ghost-btn[disabled],.ai-card .ai-select-btn[disabled]{opacity:.5;pointer-events:none}
+.ai-prog{margin-top:12px;padding:0 2px}
+.ai-errs{margin-top:10px;font-size:calc(13.5px * var(--type-scale, 1));font-weight:400;color:var(--err);line-height:1.58}
+.ai-errs b{font-weight:500}
+.ai-errs ul{margin:4px 0 0;padding-left:18px}
+.ai-list{display:grid;gap:8px;margin-top:12px}
+.ai-item{display:grid;grid-template-columns:68px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--card-2);border-radius:16px;padding:10px}
+.ai-item-img{width:68px;height:51px;border-radius:12px;overflow:hidden;background:var(--stage-b);flex:0 0 auto}
+.ai-item-img img{display:block;width:100%;height:100%;object-fit:cover}
+.ai-item-meta{min-width:0}
+.ai-item-meta b{display:block;font-size:calc(14.5px * var(--type-scale, 1));font-weight:500;color:var(--ink);line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-item-meta span{display:block;font-size:calc(12.5px * var(--type-scale, 1));font-weight:400;color:var(--ink-3);margin-top:2px}
+.ai-item-btn{min-height:44px;padding:0 12px;border-radius:999px;background:var(--bg-soft);color:var(--ink-2);font-size:calc(13px * var(--type-scale, 1));font-weight:500;white-space:nowrap;transition:transform .25s var(--ease)}
+.ai-item-btn:active{transform:scale(.96)}
+.ai-select-row{display:flex;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid rgba(128,112,92,.18)}
+.ai-select{flex:1 1 auto;min-width:0;min-height:48px;border:0;border-radius:14px;background:var(--bg-soft);padding:0 12px;font-size:calc(14px * var(--type-scale, 1));font-weight:400;color:var(--ink)}
+.ai-select-btn{flex:0 0 auto;min-height:48px;padding:0 14px;border-radius:999px;background:var(--bronze-tint);color:var(--bronze-ink);font-size:calc(13.5px * var(--type-scale, 1));font-weight:500;white-space:nowrap;transition:transform .25s var(--ease)}
+.ai-select-btn:active{transform:scale(.96)}
+.ai-card .ghost-btn{margin-top:10px}
+.ai-note{font-size:calc(13px * var(--type-scale, 1));font-weight:400;color:var(--ink-3);line-height:1.58;margin-top:10px}
+
 </style>
 </head>
 <body data-mode="consumer">
@@ -3378,7 +3406,7 @@ function paintRoomPhoto(q, id){
   [cb, cd, hint, c1, c2].forEach(function(el){ if (el) el.hidden = !hasBefore; });
   if (chip) {
     if (chip.hidden !== hasBefore) chip.hidden = hasBefore;
-    chip.textContent = custom ? '관리자 설정 사진' : '무드 연출 이미지';
+    chip.textContent = isAiRoomImage(q, id) ? 'AI 생성 무드 연출 이미지' : (custom ? '관리자 설정 사진' : '무드 연출 이미지');
   }
   if (hasBefore) setComparePos(state.comparePos);
   else if (frame && frame.style && frame.style.setProperty) frame.style.setProperty('--p', '50%');
@@ -4284,6 +4312,11 @@ function step1HTML(){
 
 function step1StoreRead(){ try{ return JSON.parse(localStorage.getItem('iqp_step1') || '{}') || {}; }catch(e){ return {}; } }
 function step1StoreWrite(o){ try{ localStorage.setItem('iqp_step1', JSON.stringify(o || {})); return true; }catch(e){ return false; } }
+function syncStep1TextStore(){
+  var ta = $('#consultText');
+  if (!ta) return;
+  var o = step1StoreRead(); o.text = ta.value; step1StoreWrite(o);
+}
 function showPlanPrev(name, src, note){
   var prev = $('#planPrev'), thumb = $('#planThumb'), meta = $('#planMeta');
   if (!prev || !thumb) return;
@@ -4302,6 +4335,7 @@ function bindStep1(){
       var i = +chip.dataset.sample;
       var ta = $('#consultText');
       ta.value = SAMPLE_TEXTS[i].text;
+      syncStep1TextStore();
       $$('.sample-chip', body).forEach(function(c){ c.classList.remove('is-active'); });
       chip.classList.add('is-active');
       var note = $('#sampleNote');
@@ -4391,7 +4425,7 @@ function handlePlanFile(file){
     var j = o.j || {};
     if (!o.r.ok || !j.ok) throw new Error(j.error || '도면을 읽지 못했어요.');
     var ta = $('#consultText');
-    if (ta) ta.value = memoJoin(ta.value, j.memo);
+    if (ta) { ta.value = memoJoin(ta.value, j.memo); syncStep1TextStore(); }
     if (prog) prog.hidden = true;
     if (meta) meta.innerHTML = '<span class="meta-pill">' + esc(file.name || '도면 이미지') + '</span><span class="meta-pill">상담 메모에 넣었어요</span>';
     var note = $('#sampleNote');
@@ -4464,7 +4498,7 @@ function transcribeMemoBlob(blob){
     var text = j.transcript || j.memo || '';
     if (!text) throw new Error('음성이 거의 들리지 않았어요. 다시 말씀해 주세요.');
     var ta = $('#consultText');
-    if (ta) ta.value = memoJoin(ta.value, text);
+    if (ta) { ta.value = memoJoin(ta.value, text); syncStep1TextStore(); }
     if (note) note.textContent = '말씀하신 내용을 상담 메모에 받아 적었어요. 틀린 부분은 고치시면 돼요.';
   }).catch(function(e){
     if (note) note.textContent = (e && e.message) ? e.message : '음성을 글로 바꾸지 못했어요.';
@@ -4481,6 +4515,7 @@ function analyzeConsultText(txt){
   if (err) err.hidden = true;
   state.draft = normalizeQuote(res.quote);
   state.analysis = res.meta;
+  try { var s1x = step1StoreRead(); s1x.text = String(txt || ''); step1StoreWrite(s1x); } catch (e0) {}
   state.editingId = null;
   sess.remove(SESS_EDIT);
   saveDraft();
@@ -4556,7 +4591,7 @@ function handleAudioFile(file){
     var text = j.memo || j.transcript || '';
     if (!text) throw new Error(j.note || '음성이 거의 들리지 않았어요. 다시 녹음해 주세요.');
     var ta = $('#consultText');
-    if (ta) ta.value = text;
+    if (ta) { ta.value = text; syncStep1TextStore(); }
     window.__lastTranscript = j.transcript || '';
     prog.hidden = true;
     if (window.__lastTranscript && j.memo) {
@@ -4594,7 +4629,7 @@ function designEditorHTML(q){
     var bsrc = bimgs[id] || bdef;
     return '<div class="rm-row" data-room-row="' + id + '">'
       + (src ? '<div class="rm-thumb"><img data-room-thumb="' + id + '" src="' + esc(src) + '" alt="' + esc(R.name) + ' 완성 사진 미리 보기"></div>' : '<div class="rm-thumb is-empty" data-room-thumb-wrap="' + id + '"><span>사진 없음</span></div>')
-      + '<div class="rm-info"><b>' + esc(R.name) + ' · After</b><span class="rm-state" data-room-state="' + id + '">' + (custom ? '직접 올린 사진' : (src ? '기본 AI 실사' : '사진을 올려 주세요')) + '</span></div>'
+      + '<div class="rm-info"><b>' + esc(R.name) + ' · After</b><span class="rm-state" data-room-state="' + id + '">' + (isAiRoomImage(q, id) ? 'AI 생성 이미지' : (custom ? '직접 올린 사진' : (src ? '기본 AI 실사' : '사진을 올려 주세요'))) + '</span></div>'
       + '<div class="rm-actions">'
       + '<input type="file" id="roomFile_' + id + '" class="sr-only rm-file" data-room-file="' + id + '" accept="image/*">'
       + '<label for="roomFile_' + id + '" class="rm-btn">' + (src ? 'After 사진 바꾸기' : 'After 사진 올리기') + '</label>'
@@ -4664,7 +4699,7 @@ function updateRoomRow(id){
   var thumb = $('[data-room-thumb="' + id + '"]', row);
   if (thumb) { thumb.src = after; var tw = $('[data-room-thumb-wrap="' + id + '"]', row); if (tw) tw.classList.toggle('is-empty', !after); }
   var st = $('[data-room-state="' + id + '"]', row);
-  if (st) st.textContent = imgs[id] ? '직접 올린 사진' : (after ? '기본 AI 실사' : '사진을 올려 주세요');
+  if (st) st.textContent = isAiRoomImage(q, id) ? 'AI 생성 이미지' : (imgs[id] ? '직접 올린 사진' : (after ? '기본 AI 실사' : '사진을 올려 주세요'));
   var btn = $('[data-room-reset="' + id + '"]', row);
   if (btn) btn.disabled = !imgs[id];
   var bdef = DEFAULT_BEFORE_IMAGES[id] || '';
@@ -4719,10 +4754,12 @@ function removeQuoteRoom(id){
   var q = state.draft;
   var prevImgs = q.roomImages ? JSON.parse(JSON.stringify(q.roomImages)) : null;
   var prevBimgs = q.beforeImages ? JSON.parse(JSON.stringify(q.beforeImages)) : null;
+  var prevRoomMeta = (q.aiMeta && q.aiMeta.rooms && q.aiMeta.rooms[id]) ? clone(q.aiMeta.rooms[id]) : null;
   if (q.roomImages) delete q.roomImages[id];
   if (q.beforeImages) delete q.beforeImages[id];
+  if (q.aiMeta && q.aiMeta.rooms && q.aiMeta.rooms[id]) delete q.aiMeta.rooms[id];
   var ok = applyRoomList(next, R.name + ' 공간을 뺐어요');
-  if (!ok) { q.roomImages = prevImgs; q.beforeImages = prevBimgs; }
+  if (!ok) { q.roomImages = prevImgs; q.beforeImages = prevBimgs; if (prevRoomMeta && q.aiMeta && q.aiMeta.rooms) q.aiMeta.rooms[id] = prevRoomMeta; }
   if (ok && state.room === id) state.room = next[0].id;
 }
 function designSummary(q){
@@ -4752,13 +4789,17 @@ function handleRoomImageFile(id, file, kind){
     }
     q.roomImages = normalizeRoomImages(q.roomImages);
     var prev = q.roomImages[id];
+    var prevAiRec = (q.aiMeta && q.aiMeta.rooms && q.aiMeta.rooms[id]) ? clone(q.aiMeta.rooms[id]) : null;
     q.roomImages[id] = res.dataUrl;
+    if (q.aiMeta && q.aiMeta.rooms && q.aiMeta.rooms[id]) delete q.aiMeta.rooms[id];
     if (!saveDraft()) {
       q.roomImages[id] = prev;
+      if (prevAiRec && q.aiMeta && q.aiMeta.rooms) q.aiMeta.rooms[id] = prevAiRec;
       showToast('저장 공간이 부족해 사진을 넣지 못했어요. 더 작은 사진으로 다시 시도해 주세요.');
       return;
     }
     updateRoomRow(id);
+    updateAiCardUI();
     showToast(RR.name + ' After 사진을 바꿨어요 · ' + res.width + '×' + res.height + ' JPEG');
   }).catch(function(){
     showToast('사진을 읽지 못했어요. 다른 이미지로 다시 시도해 주세요.');
@@ -4787,7 +4828,7 @@ function updateStepImageUI(i, j){
     }).join('');
   }
   var stEl = $('[data-step-img-state="' + i + ':' + j + '"]', row);
-  if (stEl) stEl.textContent = customCount ? ('직접 올린 사진 ' + customCount + '장') + (imgList.length > customCount ? ' · 기본 1장' : '') : (img ? '기본 실사 사진' : '사진 없음');
+  if (stEl) stEl.textContent = stepImgStateText(state.draft || {}, st);
   var reset = $('[data-step-img-reset="' + i + ':' + j + '"]', row);
   if (reset) reset.disabled = !custom;
   var fi = $('#stepFile_' + i + '_' + j);
@@ -4869,6 +4910,725 @@ function resizeImageFile(file){
   });
 }
 
+/* ---------- AI 공간 이미지 자동 생성 (수공간 무드) ---------- */
+var SUGONGAN_STYLE_EN = 'warm beige greige monochrome, microcement matte walls and seamless floor, handleless flush hidden door, soft 2700K indirect cove lighting, hidden downlights, rounded arch corner, sheer linen curtain, minimal stone vase, uncluttered, soft diffused daylight, editorial interior photography, no text, no people';
+var AI_MAX_ROOMS = 5;
+var AI_MAX_STEPS = 3;
+var AI_IMG_MAXW = 720;
+var AI_IMG_QUALITY = 0.68;
+var AI_IMG_MAXCHARS = 80000;
+var AI_TIMEOUT_MS = 120000;
+
+var aiGen = { busy:false, done:0, total:0, label:'', errors:[], okCount:0, stop:false };
+
+var KO_EN_KEYS = [
+  [/히든\s*도어|히든도어/, 'handleless flush hidden door'],
+  [/플러시\s*도어/, 'handleless flush hidden door'],
+  [/무몰딩|걸레받이/, 'flush baseboard shadow gap'],
+  [/우물\s*천장|커튼\s*박스/, 'recessed tray ceiling'],
+  [/간접\s*(등|조명|라인)|코브\s*(등|조명)/, 'hidden 2700K indirect cove lighting'],
+  [/매립\s*(등|다운라이트)|다운라이트/, 'recessed hidden downlights'],
+  [/아치|곡선|라운드/, 'rounded arch corner curves'],
+  [/헤링본/, 'herringbone oak floor'],
+  [/강마루|마루/, 'oak plank flooring'],
+  [/포세린|포셀린|대형\s*타일/, 'large-format porcelain tiles'],
+  [/타일/, 'matte porcelain tiles'],
+  [/인조대리석|대리석/, 'soft stone countertop'],
+  [/테라조/, 'terrazzo floor'],
+  [/월넛/, 'walnut wood'],
+  [/오크/, 'light oak wood'],
+  [/원목/, 'natural wood'],
+  [/무광\s*화이트|매트\s*화이트/, 'matte white finish'],
+  [/베이지/, 'warm beige'],
+  [/그레이지/, 'greige'],
+  [/마이크로시멘트/, 'microcement walls and seamless floor'],
+  [/린넨|커튼/, 'sheer linen curtain'],
+  [/스톤/, 'minimal stone vase'],
+  [/우드/, 'warm wood'],
+  [/웜|따뜻/, 'warm tone'],
+  [/미니멀/, 'minimal uncluttered'],
+  [/내추럴/, 'natural materials'],
+  [/모던/, 'modern minimal'],
+  [/화이트/, 'soft white'],
+  [/블랙|검정/, 'black accent']
+];
+function moodKeywordsEn(text){
+  var t = String(text || '');
+  var out = [], seen = {};
+  for (var i = 0; i < KO_EN_KEYS.length; i++) {
+    var pair = KO_EN_KEYS[i];
+    if (pair[0].test(t) && !seen[pair[1]]) { seen[pair[1]] = 1; out.push(pair[1]); }
+    if (out.length >= 10) break;
+  }
+  return out.join(', ');
+}
+
+var ROOM_SCENE_EN = {
+  living: 'wide calm living room interior, low linen sofa, low walnut media wall, rounded arch corner, wide window with sheer linen curtain, minimal stone vase, empty floor',
+  kitchen: 'open minimal kitchen and dining area, handleless light oak cabinets, soft stone island countertop, under-cabinet warm lighting, glass pendant lamp, microcement walls and seamless floor',
+  bedroom: 'calm bedroom, low platform bed, floor-to-ceiling matte white built-in wardrobe flush with the wall, herringbone oak floor, walnut headboard wall, curtain box cove lighting, sheer linen curtain',
+  bathroom: 'hotel-like minimal bathroom, frameless curbless walk-in shower booth, large-format beige porcelain tiles, wall-hung oak vanity, backlit round mirror, warm cove lighting',
+  entrance: 'minimal entryway, terrazzo floor, matte white handleless built-in shoe cabinet with mirror, oak open shelf, hidden warm sensor light, flush hidden door'
+};
+function roomSceneEn(R){
+  var id = String((R && R.id) || '').toLowerCase();
+  var name = String((R && R.name) || '');
+  var key = id + ' ' + name;
+  if (ROOM_SCENE_EN[id]) return ROOM_SCENE_EN[id];
+  if (/거실|living/i.test(key)) return ROOM_SCENE_EN.living;
+  if (/주방|다이닝|식당|kitchen/i.test(key)) return ROOM_SCENE_EN.kitchen;
+  if (/안방|침실|아이방|키즈|서재|bedroom|study|kids/i.test(key)) return ROOM_SCENE_EN.bedroom;
+  if (/욕실|화장실|bath/i.test(key)) return ROOM_SCENE_EN.bathroom;
+  if (/현관|entry|entrance/i.test(key)) return ROOM_SCENE_EN.entrance;
+  if (/드레스룸|의류실|closet|dress/i.test(key)) return 'walk-in closet interior, floor-to-ceiling built-in wardrobe with handleless matte doors flush with wall, warm beige greige finish, open oak shelf with soft 2700K strip light, herringbone oak floor, minimal';
+  if (/베란다|발코니|balcony/i.test(key)) return 'bright enclosed balcony space, large slim-frame windows, sheer linen curtain, built-in oak bench cabinet, warm beige microcement walls and seamless floor, minimal';
+  if (/세탁|다용도|laundry/i.test(key)) return 'minimal laundry utility room, handleless matte white built-in cabinets, soft stone countertop, warm beige microcement walls, seamless floor, soft daylight';
+  if (/화장대|파우더|powder/i.test(key)) return 'small minimal powder room, wall-hung oak vanity, backlit round mirror, warm beige microcement walls, matte porcelain floor tiles, soft warm light';
+  var kw = moodKeywordsEn(name);
+  return 'minimal interior room' + (kw ? ', ' + kw : ', clean empty space');
+}
+
+var AI_ELEMENTS = [
+  { id:'hidden_door', label:'히든 도어', re:/히든\s*도어|히든도어|숨은\s*문|플러시\s*도어/i, procKeys:['carpentry'], stepRe:/히든\s*도어|숨은\s*문|플러시\s*도어/,
+    prompt:'architectural detail of a seamless handleless flush hidden door integrated into a smooth microcement wall, door panel completely flush with the wall, no door frame, no handle, thin shadow gap outline, warm beige greige finish, soft 2700K indirect cove lighting, soft diffused daylight, editorial interior photography, no text, no people' },
+  { id:'cove_ceiling', label:'우물천장', re:/우물\s*천장|커튼\s*박스/, procKeys:['carpentry'], stepRe:/우물천장|커튼박스/,
+    prompt:'minimal living room ceiling detail with a recessed tray ceiling and hidden warm 2700K cove lighting, curtain box with sheer linen curtain, smooth microcement ceiling, rounded arch corner, warm beige greige monochrome, soft diffused daylight, editorial interior photography, no text, no people' },
+  { id:'cove_light', label:'간접 조명', re:/간접\s*(등|조명|라인)|코브\s*(등|조명)|매립\s*(등|다운라이트)|다운라이트/, procKeys:['electric'], stepRe:/간접등|매립등|조명기구|간접조명|다운라이트/,
+    prompt:'ceiling detail of a recessed cove with a hidden linear LED strip emitting soft 2700K warm indirect light, smooth microcement ceiling with rounded arch curve, hidden downlights with no visible fixtures, warm beige greige interior, editorial interior photography, no text, no people' },
+  { id:'herringbone', label:'헤링본 마루', re:/헤링본/, procKeys:['floor'], stepRe:/헤링본/,
+    prompt:'close-up of natural oak herringbone wood flooring with matte oil finish, meeting a smooth microcement wall with a flush shadow gap baseboard, warm beige greige interior, soft diffused daylight, editorial interior photography, no text, no people' },
+  { id:'shower', label:'무장애 샤워부스', re:/샤워\s*부스|무장애\s*샤워|프레임리스\s*(샤워|도어)/, procKeys:['tile'], stepRe:/샤워/,
+    prompt:'hotel-like minimal bathroom with a frameless curbless walk-in shower booth, large-format beige porcelain tiles, matte brushed metal fixtures, backlit round mirror, hidden linear cove lighting 3000K, warm beige greige monochrome, editorial interior photography, no text, no people' },
+  { id:'porcelain', label:'대형 포세린 타일', re:/포세린|포셀린|대형\s*타일/, procKeys:['tile'], stepRe:/포세린|포셀린|타일/,
+    prompt:'bathroom wall detail with large-format beige porcelain tiles, minimal fine grout lines, matte stone texture, wall-hung oak vanity, warm 3000K downlight, quiet spa atmosphere, editorial interior photography, no text, no people' },
+  { id:'island', label:'아일랜드 주방', re:/아일랜드/, procKeys:['kitchen'], stepRe:/아일랜드|상판|가조립|빌트인/,
+    prompt:'open minimal kitchen with a handleless light oak island, soft stone countertop, integrated sink and induction cooktop, under-cabinet warm 3000K lighting, microcement walls and seamless floor, sheer linen curtain, warm beige greige monochrome, editorial interior photography, no text, no people' },
+  { id:'builtin', label:'붙박이장', re:/붙박이장|드레스룸|신발장/, procKeys:['kitchen','carpentry'], stepRe:/붙박이장|신발장|드레스룸/,
+    prompt:'floor-to-ceiling built-in wardrobe with handleless matte doors flush with the wall, warm beige greige finish, open oak niche with soft 2700K strip light, herringbone oak floor, minimal calm bedroom, editorial interior photography, no text, no people' },
+  { id:'entrance', label:'현관', re:/중문|현관/, procKeys:['wallpaper','demo'], stepRe:/현관|필름|중문/,
+    prompt:'minimal entryway with a slim pivot glass door, terrazzo floor, matte white handleless built-in shoe cabinet with mirror, oak open shelf, hidden warm sensor light 3000K, warm beige greige walls, editorial interior photography, no text, no people' },
+  { id:'window', label:'이중창 창호', re:/이중창|샷시|로이유리|창호/, procKeys:['window'], stepRe:/이중창|샷시|창호/,
+    prompt:'minimal living room with a large slim-frame double-glazed window, sheer linen curtain, soft diffused daylight, warm beige greige microcement walls and seamless floor, rounded arch corner, editorial interior photography, no text, no people' },
+  { id:'flush_baseboard', label:'무몰딩 걸레받이', re:/무몰딩|걸레받이/, procKeys:['carpentry','floor'], stepRe:/걸레받이|무몰딩/,
+    prompt:'close-up architectural detail of a seamless flush baseboard with a fine shadow gap between microcement wall and seamless floor, no molding, warm beige greige monochrome, soft diffused daylight, editorial interior photography, no text, no people' },
+  { id:'arch', label:'곡선 아치', re:/아치|곡선|라운드\s*(벽|코너|기둥)/, procKeys:['carpentry'], stepRe:/곡선|아치/,
+    prompt:'minimal interior with a soft rounded arch corner and curved plaster wall, warm beige greige microcement finish, hidden 2700K indirect cove lighting, sheer linen curtain, soft diffused daylight, editorial interior photography, no text, no people' },
+  { id:'bathtub', label:'욕조', re:/욕조/, procKeys:['tile'], stepRe:/욕조/,
+    prompt:'minimal bathroom with a freestanding oval bathtub set in a warm beige microcement alcove, large-format porcelain tiles, soft diffused daylight, quiet spa hotel atmosphere, editorial interior photography, no text, no people' }
+];
+
+var PROCESS_SCENE_EN = {
+  demo: 'minimal interior renovation detail, protected floor covering, clean empty room, smooth microcement walls, soft diffused daylight, warm beige greige',
+  window: 'minimal interior with a large slim-frame double-glazed window, sheer linen curtain, soft diffused daylight, warm beige greige microcement walls',
+  plumbing: 'minimal bathroom plumbing detail, wall-mounted brushed fixtures, smooth microcement wall, warm 3000K lighting, clean spa atmosphere',
+  carpentry: 'minimal interior carpentry detail, flush wall panel and built-in cabinet frame, light oak wood, microcement wall, warm beige greige',
+  electric: 'minimal interior lighting detail, warm 2700K recessed downlights and hidden cove light, smooth microcement ceiling',
+  tile: 'minimal bathroom with large-format beige porcelain tiles, fine grout lines, warm spa-like light, matte finish',
+  wallpaper: 'minimal interior wall finish detail, matte microcement-look wall, handleless flush hidden door, warm beige greige',
+  floor: 'minimal interior floor detail, seamless microcement and oak wood flooring with flush shadow gap baseboard, warm beige greige',
+  kitchen: 'minimal handleless kitchen with light oak cabinets and soft stone countertop, warm under-cabinet lighting, microcement walls',
+  generic: 'minimal warm interior detail, microcement walls and seamless floor, soft 2700K lighting, warm beige greige monochrome'
+};
+
+function clipPrompt(p){
+  return String(p || '').replace(/\s+/g, ' ').trim().slice(0, 860);
+}
+function memoForElements(memo){
+  var lines = String(memo || '').split(/\n+/);
+  var keep = [];
+  lines.forEach(function(l){
+    if (/^\s*고민\s*[:：]/.test(l)) return;
+    keep.push(l);
+  });
+  return keep.join('\n');
+}
+function memoForRoom(memo, R){
+  var lines = String(memo || '').split(/\n+/);
+  var rel = [];
+  lines.forEach(function(l){
+    if (/^\s*고민\s*[:：]/.test(l)) return;
+    if (R && R.name && l.indexOf(R.name) >= 0) rel.push(l);
+    else if (/컨셉|분위기|스타일|톤|웜|미니멀|모던|내추럴/i.test(l)) rel.push(l);
+  });
+  return rel.join(' ').slice(0, 500);
+}
+function buildRoomPrompt(R, q, memo){
+  var bits = [roomSceneEn(R)];
+  var kw = moodKeywordsEn([R && R.finish, R && R.light, R && R.point, q && q.concept, memoForRoom(memo, R)].join(' '));
+  if (kw) bits.push(kw);
+  bits.push(SUGONGAN_STYLE_EN);
+  return clipPrompt(bits.join(', '));
+}
+function buildElementPrompt(el, st){
+  return clipPrompt(el && el.prompt ? el.prompt : '');
+}
+function buildStepPromptGeneric(p, st, memo){
+  var scene = PROCESS_SCENE_EN[(p && p.key) || 'generic'] || PROCESS_SCENE_EN.generic;
+  var kw = moodKeywordsEn([st && st.name, st && st.desc, p && p.summary].join(' '));
+  var bits = [scene];
+  if (kw) bits.push(kw);
+  bits.push(SUGONGAN_STYLE_EN);
+  return clipPrompt(bits.join(', '));
+}
+function buildMemoFromDraft(q){
+  var lines = [];
+  if (!q) return '';
+  if (q.site || q.unit) lines.push('현장: ' + [q.site, q.unit].filter(function(x){ return !!x; }).join(' '));
+  if (q.size) lines.push('평형: ' + q.size);
+  if (q.concept) lines.push('컨셉: ' + q.concept);
+  quoteRooms(q).forEach(function(R){
+    var bits = [R.desc, R.finish, R.light, R.point].filter(function(x){ return !!x; }).join(' ');
+    lines.push(R.name + (bits ? ': ' + bits : ''));
+  });
+  return lines.join('\n');
+}
+function getAiSource(q){
+  var s1 = step1StoreRead();
+  var rawMemo = String(s1.text || '').trim();
+  var planNote = String(s1.planNote || '').trim();
+  var memo = rawMemo;
+  var fromDraft = false;
+  if (!memo) { memo = buildMemoFromDraft(q); fromDraft = true; }
+  if (planNote) memo = memo ? (memo + '\n' + planNote) : planNote;
+  return { memo: memo, rawMemo: rawMemo, hasMemo: !!rawMemo, hasPlan: !!s1.planData, planName: String(s1.planName || ''), fromDraft: fromDraft };
+}
+
+/* AI 생성 이미지 메타 (q.aiMeta) — data URL 원문 대신 짧은 서명(sig)만 저장 */
+function imgSig(url){
+  var s = String(url || '');
+  if (!s) return '';
+  return s.length + ':' + s.slice(-28);
+}
+function ensureAiMeta(q){
+  if (!q.aiMeta || typeof q.aiMeta !== 'object') q.aiMeta = {};
+  if (!q.aiMeta.rooms || typeof q.aiMeta.rooms !== 'object') q.aiMeta.rooms = {};
+  if (!q.aiMeta.steps || typeof q.aiMeta.steps !== 'object') q.aiMeta.steps = {};
+  return q.aiMeta;
+}
+function aiMetaSafe(q){
+  var m = (q && q.aiMeta && typeof q.aiMeta === 'object') ? q.aiMeta : null;
+  if (!m) return { rooms:{}, steps:{} };
+  return { rooms: (m.rooms && typeof m.rooms === 'object') ? m.rooms : {}, steps: (m.steps && typeof m.steps === 'object') ? m.steps : {} };
+}
+function isAiRoomImage(q, id){
+  var m = aiMetaSafe(q);
+  var rec = m.rooms[id];
+  if (!rec || !rec.sig) return false;
+  var imgs = normalizeRoomImages(q && q.roomImages);
+  return !!imgs[id] && imgSig(imgs[id]) === rec.sig;
+}
+function aiStepImageSrc(q, st){
+  if (!st) return '';
+  var m = aiMetaSafe(q);
+  var rec = m.steps[st.id];
+  if (!rec || !rec.sig) return '';
+  var list = stepImages(st);
+  for (var i = 0; i < list.length; i++) if (imgSig(list[i]) === rec.sig) return list[i];
+  return '';
+}
+function isAiStepImage(q, st){ return !!aiStepImageSrc(q, st); }
+function aiStepImageCount(q, st){
+  var m = aiMetaSafe(q);
+  var rec = m.steps[st && st.id];
+  if (!rec || !rec.sig) return 0;
+  var list = stepImages(st || {});
+  var n = 0;
+  for (var i = 0; i < list.length; i++) if (imgSig(list[i]) === rec.sig) n++;
+  return n;
+}
+function findStepById(q, id){
+  var ps = (q && q.processes) || [];
+  for (var i = 0; i < ps.length; i++) {
+    var steps = ps[i].steps || [];
+    for (var j = 0; j < steps.length; j++) {
+      if (steps[j].id === id) return { i:i, j:j, p:ps[i], st:steps[j] };
+    }
+  }
+  return null;
+}
+function findStepAt(q, i, j){
+  var p = q && q.processes ? q.processes[i] : null;
+  var st = p && p.steps ? p.steps[j] : null;
+  return st ? { i:i, j:j, p:p, st:st } : null;
+}
+function pruneAiMeta(q){
+  if (!q || !q.aiMeta || typeof q.aiMeta !== 'object') return;
+  var m = q.aiMeta;
+  if (m.rooms && typeof m.rooms === 'object') {
+    var roomIds = {};
+    quoteRooms(q).forEach(function(R){ roomIds[R.id] = 1; });
+    Object.keys(m.rooms).forEach(function(id){
+      if (!roomIds[id] || !isAiRoomImage(q, id)) delete m.rooms[id];
+    });
+  }
+  if (m.steps && typeof m.steps === 'object') {
+    var stepMap = {};
+    (q.processes || []).forEach(function(p){ (p.steps || []).forEach(function(st){ stepMap[st.id] = st; }); });
+    Object.keys(m.steps).forEach(function(id){
+      var st = stepMap[id];
+      if (!st || !isAiStepImage(q, st)) delete m.steps[id];
+    });
+  }
+  if (!Object.keys(m.rooms || {}).length && !Object.keys(m.steps || {}).length) {
+    try { delete q.aiMeta; } catch (e) { q.aiMeta = undefined; }
+  }
+}
+
+function findElementStep(q, el, procIdx, usedSteps){
+  var keys = el.procKeys || (el.procKey ? [el.procKey] : []);
+  for (var pass = 0; pass < 2; pass++) {
+    for (var k = 0; k < keys.length; k++) {
+      var list = procIdx[keys[k]] || [];
+      for (var a = 0; a < list.length; a++) {
+        var ref = list[a];
+        var steps = ref.p.steps || [];
+        for (var j = 0; j < steps.length; j++) {
+          var st = steps[j];
+          var key = ref.i + ':' + j;
+          if (usedSteps[key]) continue;
+          var text = pass === 0 ? String(st.name || '') : (String(st.name || '') + ' ' + String(st.desc || ''));
+          if (el.stepRe.test(text)) return { i: ref.i, j: j, p: ref.p, st: st, key: key };
+        }
+      }
+    }
+  }
+  return null;
+}
+function aiGenPlan(q, memo){
+  q = q || {};
+  var memoText = String(memo || '');
+  var elemText = memoForElements(memoText);
+  var rooms = quoteRooms(q);
+  var imgs = normalizeRoomImages(q.roomImages);
+  var picked = [];
+  var byId = {};
+  rooms.forEach(function(R){ byId[R.id] = R; });
+  ROOM_KEYS.forEach(function(k){ if (byId[k]) picked.push(byId[k]); });
+  rooms.forEach(function(R){ if (picked.indexOf(R) < 0) picked.push(R); });
+  var roomTasks = [], skipped = [], usedRooms = {};
+  for (var r = 0; r < picked.length; r++) {
+    var R = picked[r];
+    if (usedRooms[R.id]) continue;
+    usedRooms[R.id] = true;
+    if (roomTasks.length >= AI_MAX_ROOMS) { skipped.push(R.name + ' (최대 ' + AI_MAX_ROOMS + '개 공간까지)'); continue; }
+    if (imgs[R.id] && !isAiRoomImage(q, R.id)) { skipped.push(R.name + ' (직접 올린 사진 유지)'); continue; }
+    roomTasks.push({ type:'room', id:R.id, label:R.name + ' 무드 연출', prompt: buildRoomPrompt(R, q, memoText) });
+  }
+  var procIdx = {};
+  (q.processes || []).forEach(function(p, i){
+    if (!p.included) return;
+    if (!procIdx[p.key]) procIdx[p.key] = [];
+    procIdx[p.key].push({ p:p, i:i });
+  });
+  var found = [];
+  AI_ELEMENTS.forEach(function(el, ei){
+    if (!el.re.test(elemText)) return;
+    var pos = elemText.search(el.re);
+    found.push({ el: el, pos: pos < 0 ? 99999 : pos, order: ei });
+  });
+  found.sort(function(a, b){ return (a.pos - b.pos) || (a.order - b.order); });
+  var stepTasks = [], usedSteps = {}, usedElems = {};
+  found.forEach(function(f){
+    if (stepTasks.length >= AI_MAX_STEPS) return;
+    if (usedElems[f.el.id]) return;
+    var target = findElementStep(q, f.el, procIdx, usedSteps);
+    if (!target) { skipped.push(f.el.label + ' (맞는 세부 공정 없음)'); return; }
+    usedElems[f.el.id] = true;
+    usedSteps[target.key] = true;
+    stepTasks.push({ type:'step', i: target.i, j: target.j, stepId: target.st.id, procKey: target.p.key, label: target.p.name + ' › ' + target.st.name, elem: f.el.id, prompt: buildElementPrompt(f.el, target.st) });
+  });
+  return { rooms: roomTasks, steps: stepTasks, tasks: roomTasks.concat(stepTasks), skipped: skipped };
+}
+
+function stepImgStateText(q, st){
+  var imgList = stepImages(st);
+  var img = imgList[0] || '';
+  var customCount = 0;
+  (Array.isArray(st && st.images) ? st.images : []).forEach(function(x){ if (/^data:image\//i.test(String(x || ''))) customCount++; });
+  var aiCount = aiStepImageCount(q, st);
+  if (aiCount) {
+    var uploaded = customCount - aiCount;
+    var baseCount = imgList.length - customCount;
+    return 'AI 생성 사진 ' + aiCount + '장' + (uploaded > 0 ? ' · 직접 올린 ' + uploaded + '장' : '') + (baseCount > 0 ? ' · 기본 ' + baseCount + '장' : '');
+  }
+  return customCount ? ('직접 올린 사진 ' + customCount + '장') + (imgList.length > customCount ? ' · 기본 ' + (imgList.length - customCount) + '장' : '') : (img ? '기본 실사 사진' : '사진 없음');
+}
+
+function aiGeneratedItems(q){
+  var out = [];
+  quoteRooms(q).forEach(function(R){
+    if (isAiRoomImage(q, R.id)) out.push({ type:'room', id:R.id, src: roomImageSrc(q, R.id), title: R.name, sub:'공간 무드 연출 이미지' });
+  });
+  (q && q.processes ? q.processes : []).forEach(function(p, i){
+    if (!p.included) return;
+    (p.steps || []).forEach(function(st, j){
+      var src = aiStepImageSrc(q, st);
+      if (src) out.push({ type:'step', i:i, j:j, id: st.id, src: src, title: p.name + ' › ' + st.name, sub:'세부 공정 실사 이미지' });
+    });
+  });
+  return out;
+}
+function aiCardInnerHTML(q){
+  q = q || {};
+  var src = getAiSource(q);
+  var plan = aiGenPlan(q, src.memo);
+  var busy = !!aiGen.busy;
+  var h = '';
+  h += '<div class="design-head"><h3 class="sec-title-sm">AI 공간 이미지 · 수공간 무드</h3>';
+  h += '<p class="design-lead">상담 메모와 평면도에서 읽은 공간·요소를 바탕으로 <b>수공간(秀工間) 무드</b>의 공간별 <b>무드 연출(After) 이미지</b>와, 상담에 <b>히든 도어</b> 같은 세부 공정이 나오면 그 <b>세부 공정 이미지</b>까지 만들어 드려요. 이미지는 실제 시공과 100% 같지 않은 AI 연출 이미지예요.</p></div>';
+  h += '<div class="ai-src">'
+    + '<span class="meta-pill' + (src.hasMemo ? ' good' : '') + '">상담 메모 ' + (src.hasMemo ? '연결됨' : '없음 · 견적 내용으로 대체') + '</span>'
+    + '<span class="meta-pill' + (src.hasPlan ? ' good' : '') + '">평면도 ' + (src.hasPlan ? esc(src.planName || '올림') : '없음') + '</span>'
+    + '</div>';
+  if (plan.tasks.length) {
+    h += '<div class="ai-targets"><b>만들 이미지 ' + plan.tasks.length + '장</b>' + plan.tasks.map(function(t){ return '<span class="ai-tchip">' + esc(t.label) + '</span>'; }).join('')
+      + (plan.skipped.length ? '<br><span style="color:var(--ink-3)">건너뜀: ' + esc(plan.skipped.join(', ')) + '</span>' : '')
+      + '</div>';
+  } else {
+    h += '<div class="ai-targets">지금 만들 수 있는 대상이 없어요. ' + (plan.skipped.length ? esc(plan.skipped.join(', ')) : '상담 메모에 공간·요소를 적어 주시거나, 공간 After 사진을 비워 주세요.') + '</div>';
+  }
+  h += '<button type="button" class="primary-btn" id="aiGenBtn"' + (busy ? ' disabled' : '') + '>' + (busy ? 'AI 이미지를 만들고 있어요…' : '수공간 무드로 AI 이미지 만들기') + '</button>';
+  var pct = aiGen.total ? Math.round(aiGen.done / aiGen.total * 100) : 0;
+  h += '<div class="audio-prog ai-prog" id="aiProg"' + (busy ? '' : ' hidden') + '><div class="prog-track"><div class="prog-fill" id="aiProgFill" style="width:' + pct + '%"></div></div><p class="prog-label" id="aiProgLabel">' + esc(aiGen.label || 'AI 이미지를 만들고 있어요…') + '</p></div>';
+  if (aiGen.errors && aiGen.errors.length) {
+    h += '<div class="ai-errs" id="aiErrs"><b>만들지 못한 이미지 · 이전 사진은 그대로 두었어요</b><ul>' + aiGen.errors.map(function(e){ return '<li>' + esc(e) + '</li>'; }).join('') + '</ul></div>';
+  }
+  var items = aiGeneratedItems(q);
+  if (items.length) {
+    h += '<div class="ai-list" id="aiList">' + items.map(function(it){
+      var btn = it.type === 'room'
+        ? '<button type="button" class="ai-item-btn" data-ai-room-reset="' + esc(it.id) + '"' + (busy ? ' disabled' : '') + '>기본으로</button>'
+        : '<button type="button" class="ai-item-btn" data-ai-step-reset="' + it.i + ':' + it.j + ':' + esc(it.id) + '"' + (busy ? ' disabled' : '') + '>기본으로</button>';
+      return '<div class="ai-item"><div class="ai-item-img"><img src="' + esc(it.src) + '" alt="' + esc(it.title) + ' AI 생성 이미지"></div>'
+        + '<div class="ai-item-meta"><b>' + esc(it.title) + '</b><span>' + esc(it.sub) + '</span></div>' + btn + '</div>';
+    }).join('') + '</div>';
+    h += '<button type="button" class="ghost-btn" id="aiClearAllBtn"' + (busy ? ' disabled' : '') + '>AI 생성 이미지 모두 지우기</button>';
+  }
+  var stepOpts = [];
+  (q.processes || []).forEach(function(p, i){
+    if (!p.included) return;
+    (p.steps || []).forEach(function(st, j){
+      stepOpts.push({ v: i + ':' + j, label: p.name + ' › ' + st.name });
+    });
+  });
+  if (stepOpts.length) {
+    var curSel = (state && state._aiStepPick) ? String(state._aiStepPick) : '';
+    var hasSel = stepOpts.some(function(o){ return o.v === curSel; });
+    if (!hasSel) curSel = '';
+    h += '<div class="ai-select-row"><select class="ai-select" id="aiStepPick" data-ai-step-pick="1" aria-label="AI 이미지로 만들 세부 공정 단계 선택"' + (busy ? ' disabled' : '') + '>'
+      + '<option value="">세부 공정 단계 고르기…</option>'
+      + stepOpts.map(function(o){ return '<option value="' + esc(o.v) + '"' + (o.v === curSel ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join('')
+      + '</select><button type="button" class="ai-select-btn" id="aiMakeStepBtn"' + (busy ? ' disabled' : '') + '>이 단계 이미지 만들기</button></div>';
+    h += '<p class="ai-note">상담 메모에 나오지 않은 세부 공정 사진이 필요하면, 여기서 고른 단계에 맞춰 AI 이미지를 만들어 그 단계 사진으로 넣어 드려요.</p>';
+  }
+  return h;
+}
+function aiCardHTML(q){
+  return '<div class="acard design-card ai-card" id="aiImageCard">' + aiCardInnerHTML(q) + '</div>';
+}
+function updateAiCardUI(){
+  var card = $('#aiImageCard');
+  if (!card) return;
+  card.innerHTML = aiCardInnerHTML(state.draft || {});
+}
+function updateAiProgressUI(){
+  var prog = $('#aiProg');
+  if (prog) prog.hidden = !aiGen.busy;
+  var fill = $('#aiProgFill');
+  if (fill) fill.style.width = (aiGen.total ? Math.round(aiGen.done / aiGen.total * 100) : 0) + '%';
+  var lab = $('#aiProgLabel');
+  if (lab) lab.textContent = aiGen.label || 'AI 이미지를 만들고 있어요…';
+  var btn = $('#aiGenBtn');
+  if (btn) { btn.disabled = !!aiGen.busy; if (aiGen.busy) btn.textContent = 'AI 이미지를 만들고 있어요…'; }
+}
+
+function requestAiImage(prompt){
+  return new Promise(function(resolve, reject){
+    var ctrl = null, timer = null, finished = false;
+    var opts = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: clipPrompt(prompt).slice(0, 900) }) };
+    if (typeof AbortController === 'function') { try { ctrl = new AbortController(); opts.signal = ctrl.signal; } catch (e) { ctrl = null; } }
+    function fail(err){
+      if (finished) return;
+      finished = true; clearTimeout(timer);
+      reject(err instanceof Error ? err : new Error(String(err || '이미지를 만들지 못했어요.')));
+    }
+    function ok(v){
+      if (finished) return;
+      finished = true; clearTimeout(timer);
+      resolve(v);
+    }
+    if (ctrl) timer = setTimeout(function(){ try { ctrl.abort(); } catch (e) {} fail(new Error('시간이 오래 걸려 멈췄어요. 다시 시도해 주세요.')); }, AI_TIMEOUT_MS);
+    fetch('/api/quote/render', opts).then(function(r){
+      return r.text().then(function(t){ return { status: r.status, text: t }; });
+    }).then(function(o){
+      var j = null;
+      try { j = JSON.parse(o.text); } catch (e) {}
+      if (!j) throw new Error('이미지 생성 응답을 읽지 못했어요. (' + o.status + ')');
+      if (!j.ok || !j.image) throw new Error(j.error || 'AI 이미지를 만들지 못했어요.');
+      ok(j.image);
+    }).catch(function(err){ fail(err); });
+  });
+}
+function shrinkAiImage(dataUrl){
+  return new Promise(function(resolve, reject){
+    var img = new Image();
+    img.onload = function(){
+      try {
+        var ow = img.naturalWidth || img.width || 1;
+        var oh = img.naturalHeight || img.height || 1;
+        var maxW = AI_IMG_MAXW, quality = AI_IMG_QUALITY, tries = 0;
+        var dims = calcResizeDims(ow, oh, maxW);
+        var canvas = document.createElement('canvas');
+        var c2d = canvas.getContext ? canvas.getContext('2d') : null;
+        if (!c2d) { reject(new Error('이 브라우저에서는 이미지를 줄일 수 없어요.')); return; }
+        function draw(){
+          canvas.width = dims.width; canvas.height = dims.height;
+          c2d.fillStyle = '#F4F1EA';
+          c2d.fillRect(0, 0, dims.width, dims.height);
+          c2d.drawImage(img, 0, 0, dims.width, dims.height);
+          return canvas.toDataURL('image/jpeg', quality);
+        }
+        var out = draw();
+        while (out.length > AI_IMG_MAXCHARS && tries < 5) {
+          tries++;
+          quality = Math.max(0.46, quality - 0.05);
+          if (tries >= 2) maxW = Math.max(480, Math.round(maxW * 0.85));
+          dims = calcResizeDims(ow, oh, maxW);
+          out = draw();
+        }
+        resolve(out);
+      } catch (err) { reject(err); }
+    };
+    img.onerror = function(){ reject(new Error('생성된 이미지를 열지 못했어요.')); };
+    img.src = dataUrl;
+  });
+}
+function applyAiImage(task, dataUrl){
+  var q = state.draft;
+  if (!q) return Promise.reject(new Error('견적 초안이 없어요.'));
+  if (task.type === 'room') {
+    var R = roomById(q, task.id);
+    if (!R) return Promise.reject(new Error('공간을 찾지 못했어요.'));
+    q.roomImages = normalizeRoomImages(q.roomImages);
+    var prev = q.roomImages[task.id] || '';
+    if (prev && !isAiRoomImage(q, task.id)) return Promise.reject(new Error('직접 올린 사진이 있어 건너뛰었어요.'));
+    var meta = ensureAiMeta(q);
+    var prevMeta = meta.rooms[task.id] ? clone(meta.rooms[task.id]) : null;
+    var at = new Date().toISOString();
+    q.roomImages[task.id] = dataUrl;
+    meta.rooms[task.id] = { sig: imgSig(dataUrl), at: at };
+    meta.updatedAt = at;
+    if (!saveDraft()) {
+      q.roomImages[task.id] = prev;
+      if (prevMeta) meta.rooms[task.id] = prevMeta; else delete meta.rooms[task.id];
+      var e1 = new Error('저장 공간이 부족해 이미지를 넣지 못했어요.');
+      e1.aiQuota = true;
+      return Promise.reject(e1);
+    }
+    updateRoomRow(task.id);
+    return Promise.resolve();
+  }
+  if (task.type === 'step') {
+    var found = findStepById(q, task.stepId) || findStepAt(q, task.i, task.j);
+    if (!found) return Promise.reject(new Error('세부 공정 단계를 찾지 못했어요.'));
+    var st = found.st;
+    var prevImages = Array.isArray(st.images) ? st.images.slice() : [];
+    var prevImage = st.image || '';
+    var meta2 = ensureAiMeta(q);
+    var prevStepMeta = meta2.steps[st.id] ? clone(meta2.steps[st.id]) : null;
+    var oldSig = prevStepMeta && prevStepMeta.sig ? prevStepMeta.sig : '';
+    var cur = stepImages(st);
+    var rest = cur.filter(function(x){ return !(oldSig && imgSig(x) === oldSig); });
+    var hasUpload = rest.some(function(x){ return /^data:image\//i.test(x); });
+    var next = hasUpload ? rest.concat([dataUrl]) : [dataUrl].concat(rest);
+    var uniq = [];
+    next.forEach(function(x){ if (x && uniq.indexOf(x) < 0) uniq.push(x); });
+    st.images = uniq.slice(0, 12);
+    st.image = st.images[0] || st.defImg || '';
+    var at2 = new Date().toISOString();
+    meta2.steps[st.id] = { sig: imgSig(dataUrl), at: at2 };
+    meta2.updatedAt = at2;
+    if (!saveDraft()) {
+      st.images = prevImages; st.image = prevImage;
+      if (prevStepMeta) meta2.steps[st.id] = prevStepMeta; else delete meta2.steps[st.id];
+      var e2 = new Error('저장 공간이 부족해 이미지를 넣지 못했어요.');
+      e2.aiQuota = true;
+      return Promise.reject(e2);
+    }
+    updateStepImageUI(found.i, found.j);
+    return Promise.resolve();
+  }
+  return Promise.reject(new Error('알 수 없는 이미지 대상이에요.'));
+}
+function runAiTasks(tasks){
+  return new Promise(function(resolve){
+    var idx = 0;
+    function stepNext(){
+      if (idx >= tasks.length) { resolve(); return; }
+      var task = tasks[idx];
+      aiGen.done = idx;
+      aiGen.label = (idx + 1) + ' / ' + tasks.length + ' · ' + task.label + ' 이미지 만드는 중… 잠시 걸릴 수 있어요';
+      updateAiProgressUI();
+      requestAiImage(task.prompt).then(function(dataUrl){
+        return shrinkAiImage(dataUrl);
+      }).then(function(small){
+        return applyAiImage(task, small);
+      }).then(function(){
+        aiGen.okCount++;
+      }).catch(function(err){
+        var msg = (err && err.message) ? err.message : '이미지를 만들지 못했어요.';
+        aiGen.errors.push(task.label + ' — ' + msg);
+        if (err && err.aiQuota) aiGen.stop = true;
+      }).then(function(){
+        idx++;
+        aiGen.done = idx;
+        updateAiCardUI();
+        if (aiGen.stop) { resolve(); return; }
+        stepNext();
+      });
+    }
+    stepNext();
+  });
+}
+function finishAiGeneration(){
+  aiGen.busy = false;
+  aiGen.label = '';
+  updateAiCardUI();
+  var okN = aiGen.okCount, failN = aiGen.errors.length;
+  if (okN && failN) showToast('AI 이미지 ' + okN + '장을 만들었어요 · ' + failN + '장은 실패해 이전 사진을 유지했어요');
+  else if (okN) showToast('AI 이미지 ' + okN + '장을 만들었어요 · 아래 미리 보기에서 확인해 보세요');
+  else if (failN) showToast('AI 이미지를 만들지 못했어요 · 이전 사진은 그대로 두었어요');
+}
+function startAiImageGeneration(){
+  if (aiGen.busy) { showToast('지금 AI 이미지를 만들고 있어요. 조금만 기다려 주세요'); return; }
+  if (typeof fetch !== 'function') { showToast('이 환경에서는 AI 이미지를 만들 수 없어요'); return; }
+  var q = state.draft || {};
+  var src = getAiSource(q);
+  var plan = aiGenPlan(q, src.memo);
+  aiGen.errors = []; aiGen.okCount = 0; aiGen.stop = false; aiGen.done = 0; aiGen.total = plan.tasks.length;
+  if (!plan.tasks.length) {
+    aiGen.errors.push('만들 대상이 없어요' + (plan.skipped.length ? ' — ' + plan.skipped.join(', ') : ' — 상담 메모에 공간·요소를 적어 주세요.'));
+    updateAiCardUI();
+    showToast('만들 AI 이미지 대상이 없어요');
+    return;
+  }
+  aiGen.busy = true;
+  aiGen.label = '준비 중…';
+  updateAiCardUI();
+  window.__aiGenPromise = runAiTasks(plan.tasks).then(finishAiGeneration);
+}
+function makeAiStepImageFromSelection(){
+  if (aiGen.busy) { showToast('지금 AI 이미지를 만들고 있어요. 조금만 기다려 주세요'); return; }
+  if (typeof fetch !== 'function') { showToast('이 환경에서는 AI 이미지를 만들 수 없어요'); return; }
+  var sel = $('#aiStepPick');
+  var val = sel ? String(sel.value || '') : String(state._aiStepPick || '');
+  state._aiStepPick = val;
+  if (!val) { showToast('이미지를 만들 세부 공정 단계를 골라 주세요'); return; }
+  var pair = parsePair(val);
+  var q = state.draft || {};
+  var p = q.processes ? q.processes[pair[0]] : null;
+  var st = p && p.steps ? p.steps[pair[1]] : null;
+  if (!p || !st) { showToast('선택한 세부 공정 단계를 찾지 못했어요'); return; }
+  var src = getAiSource(q);
+  var elem = null;
+  for (var k = 0; k < AI_ELEMENTS.length; k++) {
+    if (AI_ELEMENTS[k].stepRe.test(String(st.name || '') + ' ' + String(st.desc || ''))) { elem = AI_ELEMENTS[k]; break; }
+  }
+  var prompt = elem ? buildElementPrompt(elem, st) : buildStepPromptGeneric(p, st, src.memo);
+  var task = { type:'step', i:pair[0], j:pair[1], stepId: st.id, procKey: p.key, label: p.name + ' › ' + st.name, elem: elem ? elem.id : '', prompt: prompt };
+  aiGen.errors = []; aiGen.okCount = 0; aiGen.stop = false; aiGen.done = 0; aiGen.total = 1; aiGen.busy = true;
+  aiGen.label = '1 / 1 · ' + task.label + ' 이미지 만드는 중… 잠시 걸릴 수 있어요';
+  updateAiCardUI();
+  window.__aiGenPromise = runAiTasks([task]).then(finishAiGeneration);
+}
+function clearAiRoomImage(id){
+  var q = state.draft; if (!q) return;
+  var R = roomById(q, id); if (!R) return;
+  if (!isAiRoomImage(q, id)) return;
+  var prev = normalizeRoomImages(q.roomImages)[id] || '';
+  var meta = ensureAiMeta(q);
+  var prevMeta = meta.rooms[id] ? clone(meta.rooms[id]) : null;
+  q.roomImages = normalizeRoomImages(q.roomImages);
+  q.roomImages[id] = '';
+  delete meta.rooms[id];
+  if (!saveDraft()) {
+    q.roomImages[id] = prev;
+    if (prevMeta) meta.rooms[id] = prevMeta;
+    showToast('저장 공간이 부족해 되돌리지 못했어요. 잠시 뒤 다시 시도해 주세요');
+    return;
+  }
+  updateRoomRow(id);
+  updateAiCardUI();
+  showToast(R.name + ' AI 이미지를 기본 사진으로 되돌렸어요');
+}
+function clearAiStepImage(i, j, stepId){
+  var q = state.draft; if (!q) return;
+  var found = (stepId && findStepById(q, stepId)) || findStepAt(q, i, j);
+  if (!found) return;
+  var p = found.p, st = found.st;
+  var meta = ensureAiMeta(q);
+  var rec = meta.steps[st.id];
+  if (!rec) return;
+  var prevImages = Array.isArray(st.images) ? st.images.slice() : [];
+  var prevImage = st.image || '';
+  var cur = stepImages(st);
+  var rest = cur.filter(function(x){ return imgSig(x) !== rec.sig; });
+  var uploads = rest.filter(function(x){ return /^data:image\//i.test(x); });
+  st.images = uploads.length ? uploads : rest;
+  st.image = st.images[0] || st.defImg || '';
+  delete meta.steps[st.id];
+  if (!saveDraft()) {
+    st.images = prevImages; st.image = prevImage; meta.steps[st.id] = rec;
+    showToast('저장 공간이 부족해 되돌리지 못했어요. 잠시 뒤 다시 시도해 주세요');
+    return;
+  }
+  updateStepImageUI(found.i, found.j);
+  updateAiCardUI();
+  showToast(p.name + ' › ' + st.name + ' AI 이미지를 기본 사진으로 되돌렸어요');
+}
+function clearAllAiImages(){
+  if (aiGen.busy) { showToast('이미지를 만드는 중에는 지울 수 없어요'); return; }
+  var q = state.draft; if (!q) return;
+  var items = aiGeneratedItems(q);
+  if (!items.length) { showToast('지울 AI 이미지가 없어요'); return; }
+  var backupRooms = q.roomImages ? normalizeRoomImages(q.roomImages) : {};
+  var backupMeta = q.aiMeta ? clone(q.aiMeta) : null;
+  var backupSteps = [];
+  (q.processes || []).forEach(function(p){
+    (p.steps || []).forEach(function(st){ backupSteps.push({ id: st.id, images: Array.isArray(st.images) ? st.images.slice() : [], image: st.image || '' }); });
+  });
+  var meta = ensureAiMeta(q);
+  items.forEach(function(it){
+    if (it.type === 'room') {
+      q.roomImages = normalizeRoomImages(q.roomImages);
+      q.roomImages[it.id] = '';
+      delete meta.rooms[it.id];
+    } else {
+      var found = findStepById(q, it.id) || findStepAt(q, it.i, it.j);
+      if (!found) return;
+      var st = found.st;
+      var rec = meta.steps[st.id];
+      var cur = stepImages(st);
+      var rest = rec ? cur.filter(function(x){ return imgSig(x) !== rec.sig; }) : cur;
+      var uploads = rest.filter(function(x){ return /^data:image\//i.test(x); });
+      st.images = uploads.length ? uploads : rest;
+      st.image = st.images[0] || st.defImg || '';
+      delete meta.steps[st.id];
+    }
+  });
+  if (!saveDraft()) {
+    q.roomImages = backupRooms;
+    if (backupMeta) q.aiMeta = backupMeta; else delete q.aiMeta;
+    var map = {};
+    backupSteps.forEach(function(b){ map[b.id] = b; });
+    (q.processes || []).forEach(function(p){ (p.steps || []).forEach(function(st){ var b = map[st.id]; if (b) { st.images = b.images; st.image = b.image; } }); });
+    showToast('저장 공간이 부족해 지우지 못했어요');
+    return;
+  }
+  renderAdmin();
+  showToast('AI 생성 이미지 ' + items.length + '장을 모두 기본 사진으로 되돌렸어요');
+}
+
 function step2HTML(){
   var q = state.draft;
   var note = '';
@@ -4881,6 +5641,7 @@ function step2HTML(){
     + '<h2 class="a-title">견적 다듬기</h2>'
     + '<p class="a-lead">현장 정보와 공정별 금액을 편하게 다듬어 보세요. 각 공정 안의 <b>세부 공정 단계</b>는 AI가 상담 내용에 맞춰 먼저 세팅해 두었어요. 단계의 이름·설명·소요 일수·금액을 고치거나 단계를 더하고 뺄 수 있고, 단계마다 <b>실사 사진</b>도 직접 올려 바꿀 수 있어요. 포함한 공정의 총액은 실시간으로 다시 계산돼요.</p>'
     + note
+    + aiCardHTML(q)
     + '<div class="acard info-card"><div class="field-grid">'
     + fieldHTML('현장명', 'site', q.site, 'text')
     + fieldHTML('동/호수', 'unit', q.unit, 'text')
@@ -5110,7 +5871,7 @@ function editCardHTML(p, i){
       + '<input type="file" class="sr-only" id="stepFile_' + i + '_' + j + '" data-step-file="' + i + ':' + j + '" accept="image/*" multiple>'
       + '<label for="stepFile_' + i + '_' + j + '" class="se-act" data-step-add-lbl="' + i + ':' + j + '">' + (imgList.length ? '실사 사진 더 넣기' : '실사 사진 올리기') + '</label>'
       + '<button type="button" class="se-act ghost" data-step-img-reset="' + i + ':' + j + '"' + (customImg ? '' : ' disabled') + '>기본 사진 복원</button>'
-      + '<span class="rm-state" data-step-img-state="' + i + ':' + j + '" style="margin-top:0">' + (customCount ? ('직접 올린 사진 ' + customCount + '장') + (imgList.length > customCount ? ' · 기본 1장' : '') : (img ? '기본 실사 사진' : '사진 없음')) + '</span>'
+      + '<span class="rm-state" data-step-img-state="' + i + ':' + j + '" style="margin-top:0">' + stepImgStateText(state.draft || {}, st) + '</span>'
       + '</div></div>';
   }).join('');
   var stepsBlock = '<div class="ecard-steps" data-steps-box="' + i + '">'
@@ -5188,6 +5949,7 @@ function q_clean(){
     p.steps.forEach(function(st){ st.name = String(st.name || '단계').trim() || '단계'; });
     p.amount = p.steps.length ? stepSum(p.steps) : Math.max(0, Math.round(Number(p.amount) || 0));
   });
+  pruneAiMeta(q);
   saveDraft();
 }
 function parsePair(v){
@@ -5391,6 +6153,20 @@ function onStep2Input(e){
 }
 
 function onStep2Click(e){
+  var aiGenBtn = e.target.closest('#aiGenBtn');
+  if (aiGenBtn) { startAiImageGeneration(); return; }
+  var aiStepBtn = e.target.closest('#aiMakeStepBtn');
+  if (aiStepBtn) { makeAiStepImageFromSelection(); return; }
+  var aiClearAll = e.target.closest('#aiClearAllBtn');
+  if (aiClearAll) { clearAllAiImages(); return; }
+  var aiRoomReset = e.target.closest('[data-ai-room-reset]');
+  if (aiRoomReset) { clearAiRoomImage(aiRoomReset.dataset.aiRoomReset); return; }
+  var aiStepReset = e.target.closest('[data-ai-step-reset]');
+  if (aiStepReset) {
+    var ar = String(aiStepReset.dataset.aiStepReset || '').split(':');
+    clearAiStepImage(+ar[0], +ar[1], ar[2] || '');
+    return;
+  }
   var spick = e.target.closest('[data-page-season]');
   if (spick) {
     var sid = spick.dataset.pageSeason;
@@ -5441,11 +6217,15 @@ function onStep2Click(e){
     if (RRr) {
       state.draft.roomImages = normalizeRoomImages(state.draft.roomImages);
       state.draft.roomImages[rid] = '';
+      var rPrevMeta = (state.draft.aiMeta && state.draft.aiMeta.rooms && state.draft.aiMeta.rooms[rid]) ? clone(state.draft.aiMeta.rooms[rid]) : null;
+      if (state.draft.aiMeta && state.draft.aiMeta.rooms && state.draft.aiMeta.rooms[rid]) delete state.draft.aiMeta.rooms[rid];
       if (!saveDraft()) {
+        if (rPrevMeta && state.draft.aiMeta && state.draft.aiMeta.rooms) state.draft.aiMeta.rooms[rid] = rPrevMeta;
         showToast('저장 공간이 부족해 되돌리지 못했어요. 잠시 뒤 다시 시도해 주세요.');
         return;
       }
       updateRoomRow(rid);
+      updateAiCardUI();
       showToast(RRr.name + ' After 사진을 기본 AI 실사로 되돌렸어요');
     }
     return;
@@ -5536,8 +6316,10 @@ function onStep2Click(e){
     var lib = PROCESS_LIB[pg.key];
     if (!lib || !lib.steps) { showToast('이 공정은 AI 기본 단계가 없어요'); return; }
     if (!(Number(pg.amount) > 0)) pg.amount = lib.steps.reduce(function(s, x){ return s + x.amount; }, 0);
+    var oldStepIds = (pg.steps || []).map(function(x){ return x && x.id; });
     pg.steps = makeSteps(pg.key, pg.amount);
     pg.amount = stepSum(pg.steps);
+    if (state.draft.aiMeta && state.draft.aiMeta.steps) oldStepIds.forEach(function(id){ if (id) delete state.draft.aiMeta.steps[id]; });
     saveDraft();
     renderAdmin();
     showToast(pg.name + ' 공정에 AI 기본 세부 단계 ' + pg.steps.length + '개를 채웠어요');
@@ -5549,8 +6331,10 @@ function onStep2Click(e){
     var pd = state.draft.processes[sp[0]];
     if (!pd || !pd.steps || !pd.steps[sp[1]]) return;
     var oldSum = stepSum(pd.steps);
+    var delStepId = pd.steps[sp[1]].id;
     pd.steps.splice(sp[1], 1);
     pd.amount = pd.steps.length ? stepSum(pd.steps) : oldSum;
+    if (state.draft.aiMeta && state.draft.aiMeta.steps && delStepId) delete state.draft.aiMeta.steps[delStepId];
     saveDraft();
     renderAdmin();
     showToast('세부 단계를 뺐어요');
@@ -5562,10 +6346,19 @@ function onStep2Click(e){
     var pr = state.draft.processes[rp[0]];
     var sr = (pr && pr.steps) ? pr.steps[rp[1]] : null;
     if (sr) {
+      var sPrevImages = Array.isArray(sr.images) ? sr.images.slice() : [];
+      var sPrevImage = sr.image || '';
+      var sPrevMeta = (state.draft.aiMeta && state.draft.aiMeta.steps && state.draft.aiMeta.steps[sr.id]) ? clone(state.draft.aiMeta.steps[sr.id]) : null;
       sr.images = [];
       sr.image = sr.defImg || '';
-      if (!saveDraft()) { showToast('저장 공간이 부족해 되돌리지 못했어요. 잠시 뒤 다시 시도해 주세요.'); return; }
+      if (state.draft.aiMeta && state.draft.aiMeta.steps && state.draft.aiMeta.steps[sr.id]) delete state.draft.aiMeta.steps[sr.id];
+      if (!saveDraft()) {
+        sr.images = sPrevImages; sr.image = sPrevImage;
+        if (sPrevMeta && state.draft.aiMeta && state.draft.aiMeta.steps) state.draft.aiMeta.steps[sr.id] = sPrevMeta;
+        showToast('저장 공간이 부족해 되돌리지 못했어요. 잠시 뒤 다시 시도해 주세요.'); return;
+      }
       updateStepImageUI(rp[0], rp[1]);
+      updateAiCardUI();
       showToast(sr.defImg ? '기본 실사 사진으로 되돌렸어요' : '사진을 비웠어요');
     }
     return;
@@ -5577,13 +6370,25 @@ function onStep2Click(e){
     var dpr = state.draft.processes[dpi];
     var dst = (dpr && dpr.steps) ? dpr.steps[dpj] : null;
     if (dst) {
+      var dPrevImages = Array.isArray(dst.images) ? dst.images.slice() : [];
+      var dPrevImage = dst.image || '';
+      var dPrevMeta = (state.draft.aiMeta && state.draft.aiMeta.steps && state.draft.aiMeta.steps[dst.id]) ? clone(state.draft.aiMeta.steps[dst.id]) : null;
       var dl = stepImages(dst);
       dl.splice(dpk, 1);
       var stillCustom = dl.filter(function(x){ return /^data:image\//i.test(x); });
       dst.images = stillCustom;
       dst.image = stillCustom[0] || dst.defImg || '';
-      if (!saveDraft()) { showToast('사진을 빼지 못했어요. 잠시 뒤 다시 시도해 주세요.'); return; }
+      if (dPrevMeta && state.draft.aiMeta && state.draft.aiMeta.steps) {
+        var sigStill = stillCustom.some(function(x){ return imgSig(x) === dPrevMeta.sig; });
+        if (!sigStill) delete state.draft.aiMeta.steps[dst.id];
+      }
+      if (!saveDraft()) {
+        dst.images = dPrevImages; dst.image = dPrevImage;
+        if (dPrevMeta && state.draft.aiMeta && state.draft.aiMeta.steps) state.draft.aiMeta.steps[dst.id] = dPrevMeta;
+        showToast('사진을 빼지 못했어요. 잠시 뒤 다시 시도해 주세요.'); return;
+      }
       updateStepImageUI(dpi, dpj);
+      updateAiCardUI();
       showToast('사진 한 장을 뺐어요');
     }
     return;
@@ -5641,6 +6446,7 @@ function onStep2Click(e){
 function onStep2Change(e){
   var t = e.target;
   var d = (t && t.dataset) || {};
+  if (d.aiStepPick !== undefined) { state._aiStepPick = String(t.value || ''); return; }
   if (d.roomFile !== undefined) {
     var id = d.roomFile;
     var f = t.files && t.files[0];
