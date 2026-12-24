@@ -1978,7 +1978,7 @@ var CTA_NOTE_EXCL = '부가세는 별도예요';
 var CTA_NOTE_INCL = '이 금액은 부가세가 포함된 견적이에요.';
 var SEASONS = [
   { id:'none', name:'없음', fx:'' },
-  { id:'xmas', name:'크리스마스', fx:'snow' },
+  { id:'xmas', name:'크리스마스', fx:'santa' },
   { id:'newyear', name:'설날', fx:'gold' },
   { id:'spring', name:'봄 벚꽃', fx:'petal' },
   { id:'summer', name:'여름 반딧불', fx:'firefly' },
@@ -3370,7 +3370,7 @@ var seasonAnim = { raf:0, fx:'', parts:[], w:0, h:0, dpr:1, t:0 };
 function seasonRand(a, b){ return a + Math.random() * (b - a); }
 function seasonMakePart(fx, w, h, fromTop){
   var p = { x: seasonRand(-20, w + 20), y: fromTop ? seasonRand(-h * 0.4, -10) : seasonRand(0, h) };
-  if (fx === 'snow') {
+  if (fx === 'snow' || fx === 'santa') {
     var big = Math.random() < 0.22;
     p.r = big ? seasonRand(2.6, 4.6) : seasonRand(0.9, 2.1);
     p.vy = big ? seasonRand(0.14, 0.3) : seasonRand(0.28, 0.74);
@@ -3407,6 +3407,117 @@ function seasonResize(){
   var ctx = cv.getContext && cv.getContext('2d');
   if (ctx && ctx.setTransform) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
+function seasonStars(w, h){
+  if (seasonAnim.stars && seasonAnim.starW === w && seasonAnim.starH === h) return seasonAnim.stars;
+  var n = Math.max(6, Math.min(14, Math.round(w / 40)));
+  var out = [];
+  for (var i = 0; i < n; i++) {
+    out.push({ x: seasonRand(0.06, 0.94) * w, y: seasonRand(0.03, 0.34) * h, r: seasonRand(1.1, 2.2), ph: seasonRand(0, 6.2832), sp: seasonRand(0.7, 1.7) });
+  }
+  seasonAnim.stars = out; seasonAnim.starW = w; seasonAnim.starH = h;
+  return out;
+}
+function drawStar(ctx, x, y, r, a){
+  ctx.beginPath();
+  ctx.moveTo(x, y - r);
+  ctx.quadraticCurveTo(x + r * 0.18, y - r * 0.18, x + r, y);
+  ctx.quadraticCurveTo(x + r * 0.18, y + r * 0.18, x, y + r);
+  ctx.quadraticCurveTo(x - r * 0.18, y + r * 0.18, x - r, y);
+  ctx.quadraticCurveTo(x - r * 0.18, y - r * 0.18, x, y - r);
+  ctx.fillStyle = 'rgba(246,232,192,' + a + ')';
+  ctx.fill();
+}
+function drawSantaScene(ctx, w, h, dt){
+  /* 별 반짝임 */
+  var stars = seasonStars(w, h);
+  for (var s = 0; s < stars.length; s++) {
+    var st = stars[s];
+    st.ph += 0.02 * st.sp * dt;
+    var sa = 0.25 + 0.55 * Math.max(0, Math.sin(st.ph));
+    drawStar(ctx, st.x, st.y, st.r * 2.1, sa * 0.85);
+    ctx.beginPath();
+    ctx.fillStyle = 'rgba(255,252,240,' + Math.min(1, sa + 0.15) + ')';
+    ctx.arc(st.x, st.y, st.r * 0.55, 0, 6.2832); ctx.fill();
+  }
+  /* 산타 썰매 실루엣 — 오른쪽으로 천천히 지나가고 위아래로 살짝 흔들린다 */
+  seasonAnim.sleighT = (seasonAnim.sleighT || 0) + dt;
+  var period = 1400;
+  var prog = (seasonAnim.sleighT % period) / period;
+  var dir = seasonAnim.sleighDir || 1;
+  var span = w + 260;
+  var sx = dir > 0 ? (-130 + prog * span) : (w + 130 - prog * span);
+  var sy = h * 0.13 + Math.sin(prog * 6.2832 * 2) * 7;
+  var sc = Math.max(0.62, Math.min(1.0, w / 430));
+  ctx.save();
+  ctx.translate(sx, sy);
+  ctx.scale(sc * dir, sc);
+  ctx.globalAlpha = 0.72;
+  /* 썰매 줄 (고삐) */
+  ctx.strokeStyle = 'rgba(46,38,34,0.5)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(26, -6);
+  ctx.quadraticCurveTo(52, -2, 74, -10);
+  ctx.stroke();
+  /* 순록 두 마리 (앞쪽 실루엇) */
+  var deer = [74, 104];
+  for (var d2 = 0; d2 < deer.length; d2++) {
+    var dx = deer[d2];
+    ctx.fillStyle = 'rgba(44,36,32,0.62)';
+    ctx.beginPath();
+    ctx.ellipse(dx, -12, 13, 6.4, -0.06, 0, 6.2832); ctx.fill();          /* 몸통 */
+    ctx.beginPath();                                                       /* 목·머리 */
+    ctx.moveTo(dx + 9, -15);
+    ctx.lineTo(dx + 15, -25);
+    ctx.lineTo(dx + 20, -24);
+    ctx.lineTo(dx + 16, -14);
+    ctx.closePath(); ctx.fill();
+    /* */
+    ctx.strokeStyle = 'rgba(44,36,32,0.62)'; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(dx + 17, -25); ctx.lineTo(dx + 21, -32);
+    ctx.moveTo(dx + 19, -28); ctx.lineTo(dx + 24, -30);
+    ctx.stroke();
+    /* 다리 */
+    ctx.beginPath();
+    ctx.moveTo(dx - 8, -7); ctx.lineTo(dx - 9, 2);
+    ctx.moveTo(dx - 3, -7); ctx.lineTo(dx - 2, 2);
+    ctx.moveTo(dx + 5, -7); ctx.lineTo(dx + 6, 2);
+    ctx.moveTo(dx + 9, -7); ctx.lineTo(dx + 11, 2);
+    ctx.stroke();
+  }
+  /* 썰매 몸체 */
+  ctx.fillStyle = 'rgba(40,32,30,0.72)';
+  ctx.beginPath();
+  ctx.moveTo(-26, -4);
+  ctx.lineTo(6, -4);
+  ctx.quadraticCurveTo(22, -4, 24, -18);
+  ctx.lineTo(20, -20);
+  ctx.quadraticCurveTo(18, -8, 4, -8);
+  ctx.lineTo(-24, -8);
+  ctx.quadraticCurveTo(-32, -8, -34, -1);
+  ctx.closePath(); ctx.fill();
+  /* 썰매 안 산타 (앉은 모자 촉) */
+  ctx.beginPath();
+  ctx.arc(2, -20, 5.2, 0, 6.2832); ctx.fill();                       /* 머리 */
+  ctx.beginPath();                                                    /* 빨간 모자 */
+  ctx.moveTo(-3.4, -22.4);
+  ctx.quadraticCurveTo(2, -32, 8.4, -23.6);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(168,62,58,0.8)'; ctx.fill();
+  ctx.beginPath();                                                    /* 모자 방울 */
+  ctx.arc(8.8, -23.4, 1.7, 0, 6.2832);
+  ctx.fillStyle = 'rgba(244,240,228,0.9)'; ctx.fill();
+  /* 썰매 발판 곡선 */
+  ctx.strokeStyle = 'rgba(40,32,30,0.6)'; ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-32, 0);
+  ctx.quadraticCurveTo(-10, 4, 22, 0);
+  ctx.stroke();
+  /* 모자 촉 뒤로 지나는 눈 솜 */
+  ctx.restore();
+  ctx.globalAlpha = 1;
+}
 function seasonStep(now){
   var cv = $('#seasonFx');
   var ctx = cv && cv.getContext ? cv.getContext('2d') : null;
@@ -3421,7 +3532,7 @@ function seasonStep(now){
   var i = 0;
   while (i < parts.length) {
     var p = parts[i];
-    if (fx === 'snow') {
+    if (fx === 'snow' || fx === 'santa') {
       p.ph += 0.012 * p.sp * dt;
       p.y += p.vy * dt; p.x += Math.sin(p.ph) * p.amp * 0.35 * dt;
       if (p.y - p.r > h + 8) { parts[i] = seasonMakePart(fx, w, h, true); continue; }
@@ -3479,6 +3590,7 @@ function seasonStep(now){
     }
     i++;
   }
+  if (fx === 'santa') drawSantaScene(ctx, w, h, dt);
   seasonAnim.raf = requestAnimationFrame(seasonStep);
 }
 function startSeasonFx(fx){
@@ -3502,6 +3614,8 @@ function startSeasonFx(fx){
   seasonAnim.parts = parts;
   seasonAnim.fx = fx;
   seasonAnim.t = 0;
+  seasonAnim.sleighT = 0;
+  seasonAnim.stars = null;
   seasonAnim.raf = requestAnimationFrame(seasonStep);
 }
 var _seasonOnResize = null;
