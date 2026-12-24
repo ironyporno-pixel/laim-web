@@ -141,9 +141,13 @@ h1,h2,h3,h4,p,dl,dd{margin:0}
 #consumerView[data-motion="fade"] .photo-frame.is-entering{animation:photoFade .82s ease both}
 #consumerView[data-motion="slide"] .photo-frame.is-entering{animation:photoSlide .62s var(--ease) both}
 #consumerView[data-motion="off"] .photo-frame.is-entering{animation:none}
-@keyframes photoRise{from{opacity:0;transform:translateY(18px) scale(1.028)}to{opacity:1;transform:none}}
+@keyframes photoRise{from{opacity:0;transform:translateY(18px) scale(1.038);filter:blur(4px)}to{opacity:1;transform:none;filter:blur(0)}}
 @keyframes photoFade{from{opacity:0}to{opacity:1}}
 @keyframes photoSlide{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
+/* 완성된 집 미리 보기 — 제목만 남기고 부가 설명·스와이프 안내 숨김 + 사진 모션 진입 */
+#galleryDesc,#galleryNote,#compareHint{display:none !important}
+#galleryBlock .sec-head{margin-bottom:14px}
+#galleryBlock.in .photo-frame{animation:photoRise .72s var(--ease) both}
 .room-tabs{display:flex;gap:8px;padding:16px 4px 2px;overflow-x:auto;scrollbar-width:none;min-width:0}
 .room-tabs::-webkit-scrollbar{display:none}
 .rtab{flex:0 0 auto;min-height:46px;padding:0 18px;border-radius:999px;background:var(--bg-soft);color:var(--ink-2);font-size:calc(15px * var(--type-scale, 1));font-weight:500;letter-spacing:.005em;transition:background .35s var(--ease),color .35s var(--ease),transform .3s var(--ease),box-shadow .35s var(--ease)}
@@ -1657,7 +1661,7 @@ html[data-share-pending] #consumerView{display:none !important}
   <section class="block reveal" id="galleryBlock">
     <div class="sec-head">
       <h2 class="sec-title" id="galleryTitle">완성된 집 미리 보기</h2>
-      <p class="sec-desc" id="galleryDesc">공간 이름을 누르면 각 공간의 분위기(무드)를 사진으로 미리 확인할 수 있어요. 사진은 분위기를 확인하기 위한 AI 연출 이미지이고 실제 자재와 디테일은 조금씩 바뀔 수 있으며, 거실과 주방은 좌우로 밀어 시공 전(Before)과 무드(After)를 비교해 볼 수 있어요.</p>
+      <p class="sec-desc" id="galleryDesc" hidden></p>
     </div>
     <div class="gallery-card">
       <div class="photo-stage">
@@ -1676,12 +1680,12 @@ html[data-share-pending] #consumerView{display:none !important}
             <span class="photo-count" id="photoCount">01 / 05</span>
           </div>
         </div>
-        <p class="compare-hint" id="compareHint" hidden>사진을 좌우로 밀어 <b>Before 시공 전</b>과 <b>After 완성</b>을 비교해 보세요.</p>
+        <p class="compare-hint" id="compareHint" hidden></p>
       </div>
       <div class="room-tabs" id="roomTabs" role="group" aria-label="공간별 실사 미리 보기"></div>
       <div class="mood" id="mood" aria-live="polite"></div>
     </div>
-    <p class="gallery-note" id="galleryNote">사진은 공간의 분위기를 확인하기 위한 AI 연출 이미지예요. 실제 자재와 시공 디테일은 상담과 철거 후 현장 상태에 따라 조금씩 바뀌어 정해질 수 있고, AI로 만든 이미지라 실제와 100% 똑같지는 않아요.</p>
+    <p class="gallery-note" id="galleryNote" hidden></p>
   </section>
 
   <!-- 실전 추가공사 토글 -->
@@ -2558,7 +2562,7 @@ function gradeRoomImageRaw(q, id, level){
 var PAGE_DEFAULT = {
   hero: { label:'총 견적 금액', note:'부가세 별도', cue:'아래로 내려 완성될 우리 집을 사진으로 둘러보세요',
           showGrade:true, gradeLabel:'예산 맞춤 비교', gradeHint:'탭해서 등급별 총액과 자재 차이를 비교해 보세요' },
-  gallery: { show:true, title:'완성된 집 미리 보기', desc:'공간 이름을 누르면 각 공간의 분위기(무드)를 사진으로 미리 확인할 수 있어요. 사진은 분위기를 확인하기 위한 AI 연출 이미지이고 실제 자재와 디테일은 조금씩 바뀔 수 있으며, 거실과 주방은 좌우로 밀어 시공 전(Before)과 무드(After)를 비교해 볼 수 있어요.' },
+  gallery: { show:true, title:'완성된 집 미리 보기', desc:'' },
   options: { show:true, title:'실전 추가공사 골라 담기', desc:'현장에서 자주 묻는 추가공사 항목이에요. 스위치를 켜고 끄면 총 예상 금액이 바로 바뀌어요.' },
   processes: { show:true, title:'공정별 견적 살펴보기', desc:'궁금한 공정을 누르면 단계별 세부 시공 카드가 펼쳐져요. 단계마다 소요 일수·핵심 체크포인트·금액 비중을 볼 수 있고, [실사 이미지 보기]를 누르면 실제 사진도 크게 확인할 수 있어요.' },
   cons: { show:true, title:'함께 더 고민해 볼 부분', desc:'상담에서 아직 정하지 못한 부분을 AI가 골라 두었어요. 신경 쓰이는 항목을 체크해 두면 상담 신청에 함께 담겨요.' },
@@ -4557,7 +4561,8 @@ function paintRoomPhoto(q, id){
   var hasBefore = !!bsrc;
   if (frame && frame.classList) frame.classList.toggle('has-compare', hasBefore);
   var cb = $('#compareBefore'), cd = $('#compareDivider'), hint = $('#compareHint'), c1 = $('#compareChipBefore'), c2 = $('#compareChipAfter'), chip = $('#photoChip');
-  [cb, cd, hint, c1, c2].forEach(function(el){ if (el) el.hidden = !hasBefore; });
+  [cb, cd, c1, c2].forEach(function(el){ if (el) el.hidden = !hasBefore; });
+  if (hint) hint.hidden = true;
   if (chip) {
     if (chip.hidden !== hasBefore) chip.hidden = hasBefore;
     chip.textContent = isAiRoomImage(q, id, gLv) ? 'AI 생성 무드 연출 이미지' : (custom ? '관리자 설정 사진' : '무드 연출 이미지');
