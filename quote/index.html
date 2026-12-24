@@ -313,6 +313,12 @@ input[type=date]{text-align:left;min-width:0}
 .ab-count{font-size:calc(12.5px * var(--type-scale, 1)) !important;font-weight:400;letter-spacing:.005em;color:var(--ink-3)}
 .next-btn{flex:0 0 auto;min-height:54px;padding:0 24px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:calc(16px * var(--type-scale, 1));font-weight:500;letter-spacing:.005em;white-space:nowrap;transition:transform .25s var(--ease),box-shadow .4s var(--ease)}
 .next-btn:active{transform:scale(.97)}
+.preview-btn{flex:0 0 auto;min-height:54px;padding:0 18px;border-radius:999px;background:var(--bg-soft);color:var(--ink);font-size:calc(15.5px * var(--type-scale, 1));font-weight:500;letter-spacing:.005em;white-space:nowrap;transition:transform .25s var(--ease)}
+.preview-btn:active{transform:scale(.97)}
+.preview-bar{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:6px;background:var(--ink);color:var(--bg);border-radius:999px;padding:5px 5px 5px 16px;box-shadow:var(--shadow-lift);white-space:nowrap;max-width:calc(100vw - 16px)}
+.preview-bar span{font-size:calc(13.5px * var(--type-scale, 1));font-weight:400;letter-spacing:.005em;padding-right:4px}
+.preview-bar button{min-height:44px;padding:0 14px;border-radius:999px;background:var(--bg);color:var(--ink);font-size:calc(13.5px * var(--type-scale, 1));font-weight:500;letter-spacing:.005em}
+.preview-bar button:active{transform:scale(.95)}
 
 .confirm-card{padding:24px}
 .c-site{font-family:var(--sans);font-size:calc(24px * var(--type-scale, 1));font-weight:500;letter-spacing:-.02em;line-height:1.36}
@@ -515,6 +521,18 @@ input[type=date]{text-align:left;min-width:0}
 .design-preview[data-motion="off"] .dp-sample.dp-play{animation:none}
 .c-design{margin-top:10px;font-size:calc(14px * var(--type-scale, 1));font-weight:400;color:var(--ink-2);line-height:1.6;background:var(--bg-soft);border-radius:14px;padding:10px 12px}
 
+@media (max-width:480px){
+.admin-bottom-in{flex-wrap:wrap;gap:8px}
+.ab-total{flex:1 1 100%;display:flex;align-items:baseline;flex-wrap:nowrap;gap:6px;overflow:hidden}
+.ab-total span{display:inline;white-space:nowrap}
+.ab-total span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ab-total strong{font-size:calc(21px * var(--type-scale, 1));flex:0 0 auto}
+.ab-total em{flex:0 0 auto;font-size:calc(13px * var(--type-scale, 1))}
+.ab-count{display:none !important}
+.preview-btn,.next-btn{flex:1 1 0;min-width:0;min-height:50px;padding:0 10px}
+.next-btn{flex:1.35 1 0}
+#adminView{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
+}
 @media (min-width:700px){
 #consumerView{padding-left:28px;padding-right:28px}
 .step-tab{padding:0 18px}
@@ -1140,6 +1158,10 @@ html[data-theme="mono"] .sheet-close{border:1px solid var(--line)}
      ============================================================ -->
 <main id="consumerView">
   <canvas class="season-fx" id="seasonFx" aria-hidden="true"></canvas>
+  <div class="preview-bar" id="previewBar" hidden role="status">
+    <span>미리 보기 중 · 아직 발행 전이에요</span>
+    <button type="button" id="previewBackBtn">편집으로</button>
+  </div>
   <div id="publishBanner" class="publish-banner" hidden role="status">
     <strong>견적서를 발행했어요</strong> — 우측 상단 ⋯ 메뉴 → 공유에서 보기 전용 링크를 켜면 고객님께 바로 보내 드릴 수 있어요.
     <button type="button" id="bannerClose" aria-label="안내 닫기">✕</button>
@@ -1289,6 +1311,7 @@ html[data-theme="mono"] .sheet-close{border:1px solid var(--line)}
         <strong id="adminTotal">6,320</strong><em>만원</em>
         <span class="ab-count" id="adminCount">9개 공정 포함 · 추천안 기준</span>
       </div>
+      <button type="button" class="preview-btn" id="previewDraftBtn">미리 보기</button>
       <button type="button" class="next-btn" id="nextStepBtn">최종 확인으로 →</button>
     </div>
   </div>
@@ -3562,7 +3585,7 @@ function updateHeroTotal(q, quick){
   return total;
 }
 function renderConsumer(){
-  var q = displayQuote(state.published);
+  var q = displayQuote(state.preview ? state.draft : state.published);
   loadConsumerChoices(q);
   applyConsumerDesign(q);
   $('#heroConcept').textContent = q.concept || '';
@@ -4618,6 +4641,16 @@ function updatePeriodPreview(){
 }
 
 function bindStep2(){
+  var pvb = $('#previewDraftBtn');
+  if (pvb) pvb.onclick = function(){
+    q_clean();
+    state.preview = true;
+    state.mode = 'consumer';
+    showOnly('consumer');
+    renderConsumer();
+    updatePreviewBar();
+    window.scrollTo(0, 0);
+  };
   var next = $('#nextStepBtn');
   if (next) next.onclick = function(){
     q_clean();
@@ -5191,6 +5224,10 @@ function saveDraftQuote(){
 /* ============================================================
    9. 모드 전환 · 로그인 게이트 · 이벤트
    ============================================================ */
+function updatePreviewBar(){
+  var pb = $('#previewBar');
+  if (pb) pb.hidden = !(state.preview && state.mode === 'consumer');
+}
 function updateBanner(){
   var b = $('#publishBanner');
   if (!b) return;
@@ -5217,8 +5254,10 @@ function showOnly(viewName){
 
 function setMode(mode, initial){
   if (mode === 'admin' && !isAdminAuthed()) { openLogin(); return; }
+  if (mode !== 'admin') state.preview = false;
   state.mode = (mode === 'admin') ? 'admin' : 'consumer';
   sess.set(SESS_MODE, state.mode);
+  updatePreviewBar();
   if (state.mode === 'consumer') {
     showOnly('consumer');
     renderConsumer();
@@ -5441,6 +5480,16 @@ function bindStaticEvents(){
     });
     brand.addEventListener('contextmenu', function(e){ e.preventDefault(); });
   }
+  var pback = $('#previewBackBtn');
+  if (pback) pback.addEventListener('click', function(){
+    state.preview = false;
+    updatePreviewBar();
+    state.mode = 'admin';
+    sess.set(SESS_MODE, 'admin');
+    showOnly('admin');
+    renderAdmin();
+    window.scrollTo(0, 0);
+  });
   var toConsumer = $('#toConsumerBtn');
   if (toConsumer) toConsumer.addEventListener('click', function(){
     state.draft = state.draft || clone(state.published);
