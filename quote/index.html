@@ -7,6 +7,9 @@
 <meta name="theme-color" content="#F4F1EA" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#171512" media="(prefers-color-scheme: dark)">
 <title>견적서</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;500;600;700&display=swap">
 <meta name="description" content="견적서 확인 부탁드립니다 😊">
 <meta property="og:title" content="견적서">
 <meta property="og:description" content="견적서 확인 부탁드립니다 😊">
@@ -832,10 +835,13 @@ body[data-season="autumn"]::before{background:radial-gradient(130% 44% at 50% -4
 .season-pick.on{color:#FFFDF8;background:var(--ink)}
 .season-pick:active{transform:scale(.96)}
 body[data-season="none"] .season-fx,body:not([data-season]) .season-fx{display:none}
+body[data-anim]:not([data-anim="none"]) .season-fx{display:block}
+body[data-anim="none"] .season-fx{display:none !important}
 @media (prefers-reduced-motion: reduce){
   body[data-season]::before{animation:none}
   .season-fx{display:none}
-  body[data-season="xmas"] .season-fx,body[data-season="xmasnight"] .season-fx,html[data-theme="xmasnight"] .season-fx{display:block}
+  body[data-season="xmas"] .season-fx,body[data-season="xmasnight"] .season-fx,body[data-anim="santa"] .season-fx,body[data-anim="xmasnight"] .season-fx,body[data-anim="shootingstar"] .season-fx,html[data-theme="xmasnight"] .season-fx{display:block}
+  body[data-anim="none"] .season-fx{display:none !important}
 }
 /* 대분류 접힘·체크 묶음 (관리자 STEP 2) */
 .pgroup{margin-bottom:14px}
@@ -995,7 +1001,7 @@ html[data-theme="linen"],.theme-preview[data-theme="linen"]{
   --bar-bg:rgba(251,247,238,.9);--hint-bg:rgba(251,247,238,.88);
   --shadow:0 14px 40px rgba(70,52,24,.06);--shadow-lift:0 22px 56px rgba(70,52,24,.11);--radius:18px;
   --ease:ease-in-out;
-  --display:"Hahmlet",Georgia,"Times New Roman","Nanum Myeongjo","AppleMyungjo","Batang","Noto Serif KR",serif;
+  --display:"AppleMyungjo","Noto Serif KR","Nanum Myeongjo","Batang",Georgia,"Times New Roman",serif;
   --err:#8A3324;
 }
 html[data-theme="mono"],.theme-preview[data-theme="mono"]{
@@ -1224,6 +1230,7 @@ html[data-theme="gallery"] .sheet{background:#0A0A0A}
 html[data-theme="concrete"] .sheet,html[data-theme="concrete"] .sheet-close,html[data-theme="concrete"] .toast,html[data-theme="concrete"] .sheet-grip{border-radius:4px}
 
 /* ---------- 4) 리넨(Linen) — 크림·베이지 · 세리프 제목 ---------- */
+#consumerView[data-theme="linen"] .hero-customer,
 #consumerView[data-theme="linen"] .hero-site,
 #consumerView[data-theme="linen"] .sec-title,
 #consumerView[data-theme="linen"] .pname,
@@ -1592,7 +1599,12 @@ body.motion-calm .xmas-bg .xg-stars{animation-play-state:paused}
 body.motion-calm .xmas-bg .xg-trees .xg-l{animation-play-state:paused}
 body.motion-calm .season-fx{opacity:.2}
 body.motion-calm[data-season="xmas"] .season-fx,
-body.motion-calm[data-season="xmasnight"] .season-fx{opacity:1}
+body.motion-calm[data-season="xmasnight"] .season-fx,
+body.motion-calm[data-anim="santa"] .season-fx,
+body.motion-calm[data-anim="xmasnight"] .season-fx,
+body.motion-calm[data-anim="shootingstar"] .season-fx,
+body.motion-calm[data-anim="aurora"] .season-fx{opacity:1}
+body.motion-calm[data-anim="none"] .season-fx{opacity:0}
 
 /* 관리자 — 모션 연출 체크 칩 */
 .fx-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
@@ -2667,6 +2679,7 @@ var PAGE_DEFAULT = {
   cta: { show:true, lead:'마음에 드셨다면, 이 견적으로\n편하게 상담 이어 가 보세요.', btn:'', alt:'', note:'부가세는 별도로 안내드립니다\n최종 금액은 현장을 직접 살펴본 뒤 다듬어 드려요.' },
   footBrand: '수공간',
   season: 'none',
+  anim: '',
   vat: 'excl'
 };
 var CTA_NOTE_EXCL = '부가세는 별도로 안내드립니다';
@@ -2692,6 +2705,35 @@ var SEASONS = [
   { id:'autumn', name:'가을 단풍', fx:'leaf' },
   { id:'winter', name:'겨울 눈', fx:'snow' }
 ];
+var ANIMATIONS = [
+  { id:'none', name:'없음', fx:'' },
+  { id:'santa', name:'산타 썰매', fx:'santa' },
+  { id:'shootingstar', name:'별똥별', fx:'shootingstar' },
+  { id:'snow', name:'함박눈', fx:'snow' },
+  { id:'petal', name:'벚꽃잎', fx:'petal' },
+  { id:'leaf', name:'단풍잎', fx:'leaf' },
+  { id:'firefly', name:'반딧불', fx:'firefly' },
+  { id:'gold', name:'금빛 별가루', fx:'gold' },
+  { id:'bubble', name:'비눗방울', fx:'bubble' },
+  { id:'rain', name:'잔잔한 빗줄기', fx:'rain' },
+  { id:'aurora', name:'오로라 물결', fx:'aurora' },
+  { id:'confetti', name:'축하 꽃가루', fx:'confetti' }
+];
+function animInfo(id){
+  for (var i = 0; i < ANIMATIONS.length; i++) if (ANIMATIONS[i].id === id) return ANIMATIONS[i];
+  return ANIMATIONS[0];
+}
+function hasAnimId(id){
+  for (var i = 0; i < ANIMATIONS.length; i++) if (ANIMATIONS[i].id === id) return true;
+  return false;
+}
+function effectiveAnimId(pg){
+  pg = pg || {};
+  if (pg.anim === 'none') return 'none';
+  if (pg.anim && hasAnimId(pg.anim)) return pg.anim;
+  var sfx = seasonInfo(pg.season || 'none').fx;
+  return (sfx && hasAnimId(sfx)) ? sfx : 'none';
+}
 function seasonInfo(id){
   for (var i = 0; i < SEASONS.length; i++) if (SEASONS[i].id === id) return SEASONS[i];
   return SEASONS[0];
@@ -2745,6 +2787,7 @@ function normalizePage(pg){
     return CTA_NOTE_EXCL_OLD.indexOf(l.trim()) >= 0 ? CTA_NOTE_EXCL : l;
   }).join('\n');
   out.season = seasonInfo(String(pg.season || 'none')).id;
+  out.anim = (pg.anim === 'none' || hasAnimId(String(pg.anim || ''))) ? String(pg.anim) : '';
   out.vat = String(pg.vat || '') === 'incl' ? 'incl' : 'excl';
   return out;
 }
@@ -3511,7 +3554,21 @@ function seasonCardHTML(q){
         return '<button type="button" class="season-pick' + (pg.season === s.id ? ' on' : '') + '" data-page-season="' + s.id + '" aria-pressed="' + (pg.season === s.id ? 'true' : 'false') + '">' + esc(s.name) + '</button>';
       }).join('')
     + '</div>'
-    + '<p class="design-lead" style="margin-top:8px">눈·꽃잎·반딧불·단풍은 천천히 아주 옅게 움직여요. 끄려면 ‘없음’을 고르세요.</p>'
+    + '<p class="design-lead" style="margin-top:8px">배경의 은은한 계절 색감을 골라요. 움직이는 효과는 바로 아래 ‘애니메이션’에서 따로 고를 수 있어요.</p>'
+    + '</div>';
+}
+function animCardHTML(q){
+  var pg = normalizePage(q && q.page);
+  var curAnim = effectiveAnimId(pg);
+  return '<div class="acard sec-card" id="animCard">'
+    + '<h3 class="sec-title-sm">애니메이션</h3>'
+    + '<p class="sec-lead">고객 화면에 움직이는 효과를 따로 고를 수 있어요. 누르면 바로 저장되고, ‘없음’을 고르면 산타와 눈까지 모두 꺼져요. 지금은 <b id="animCurrentName">' + esc(animInfo(curAnim).name) + '</b>이에요.</p>'
+    + '<div class="season-picks" data-anim-group="1">'
+    + ANIMATIONS.map(function(a){
+        return '<button type="button" class="season-pick' + (curAnim === a.id ? ' on' : '') + '" data-page-anim="' + a.id + '" aria-pressed="' + (curAnim === a.id ? 'true' : 'false') + '">' + esc(a.name) + '</button>';
+      }).join('')
+    + '</div>'
+    + '<p class="design-lead" style="margin-top:8px">산타 썰매는 화면에서 누르면 선물이 팡 터져요. 끄려면 ‘없음’을 고르세요.</p>'
     + '</div>';
 }
 function themeCardHTML(){
@@ -4817,7 +4874,7 @@ var calmState = { calm:false, cue:false, pending:false };
 function seasonCanRun(){
   if (!seasonAnim.fx) return false;
   if (document.hidden) return false;
-  if (calmState.calm && seasonAnim.fx !== 'santa' && seasonAnim.fx !== 'xmasnight') return false;
+  if (calmState.calm && seasonAnim.fx !== 'santa' && seasonAnim.fx !== 'xmasnight' && seasonAnim.fx !== 'shootingstar' && seasonAnim.fx !== 'aurora') return false;
   return true;
 }
 function seasonPause(){
@@ -4843,7 +4900,7 @@ function updateMotionCalm(){
       body.classList.toggle('motion-calm', calm);
     }
   }
-  if (calmState.calm && seasonAnim.fx !== 'santa' && seasonAnim.fx !== 'xmasnight') seasonPause();
+  if (calmState.calm && seasonAnim.fx !== 'santa' && seasonAnim.fx !== 'xmasnight' && seasonAnim.fx !== 'shootingstar' && seasonAnim.fx !== 'aurora') seasonPause();
   else seasonResume();
 }
 function onMotionScroll(){
@@ -4873,6 +4930,28 @@ function seasonMakePart(fx, w, h, fromTop){
     p.r = seasonRand(4.2, 8.2); p.vy = seasonRand(0.32, 0.85); p.amp = seasonRand(0.6, 1.6);
     p.ph = seasonRand(0, 6.28); p.sp = seasonRand(0.4, 1.0); p.a = seasonRand(0.3, 0.65);
     p.rot = seasonRand(0, 6.28); p.vr = seasonRand(-0.03, 0.03);
+  } else if (fx === 'bubble') {
+    p.r = seasonRand(7, 22); p.y = fromTop ? seasonRand(h + 10, h + 120) : seasonRand(0, h);
+    p.vy = -seasonRand(0.35, 0.95); p.amp = seasonRand(0.35, 1.1);
+    p.ph = seasonRand(0, 6.28); p.sp = seasonRand(0.4, 1.1); p.a = seasonRand(0.25, 0.55);
+  } else if (fx === 'rain') {
+    p.x = seasonRand(-40, w + 40); p.y = fromTop ? seasonRand(-h * 0.4, -10) : seasonRand(0, h);
+    p.len = seasonRand(14, 30); p.vy = seasonRand(7.5, 12.5); p.vx = -seasonRand(1.1, 2.0);
+    p.a = seasonRand(0.16, 0.36);
+  } else if (fx === 'confetti') {
+    p.r = seasonRand(4.0, 8.0); p.vy = seasonRand(0.75, 1.65); p.amp = seasonRand(0.7, 1.8);
+    p.ph = seasonRand(0, 6.28); p.sp = seasonRand(0.8, 1.8); p.a = seasonRand(0.55, 0.85);
+    p.rot = seasonRand(0, 6.28); p.vr = seasonRand(-0.08, 0.08);
+    p.c = ['#E7B86B','#E88B8B','#8DBFA8','#8DA8D6','#F0D898','#C9A3D6'][Math.floor(Math.random() * 6)];
+  } else if (fx === 'shootingstar') {
+    p.x = seasonRand(w * 0.15, w + 80); p.y = seasonRand(-60, h * 0.42);
+    p.len = seasonRand(70, 150); p.sp = seasonRand(6.5, 11.5);
+    p.ang = seasonRand(0.46, 0.62);
+    p.life = fromTop ? seasonRand(0, 0.2) : seasonRand(0, 1);
+    p.delay = seasonRand(0, 180);
+    p.a = seasonRand(0.55, 0.92);
+  } else if (fx === 'aurora') {
+    p.ph = seasonRand(0, 6.28); p.sp = seasonRand(0.004, 0.01);
   } else {
     p.r = seasonRand(1.2, 2.4); p.vx = seasonRand(-0.22, 0.22); p.vy = seasonRand(-0.24, 0.1);
     p.ph = seasonRand(0, 6.28); p.tw = seasonRand(0.5, 1.4); p.a = seasonRand(0.3, 0.8);
@@ -5222,8 +5301,99 @@ function seasonStep(now){
       fg.addColorStop(1, 'rgba(190,210,120,0)');
       ctx.fillStyle = fg;
       ctx.arc(p.x, p.y, p.r * 4.2, 0, 6.2832); ctx.fill();
+    } else if (fx === 'bubble') {
+      p.ph += 0.015 * p.sp * dt;
+      p.y += p.vy * dt; p.x += Math.sin(p.ph) * p.amp * 0.45 * dt;
+      if (p.y + p.r < -12) { parts[i] = seasonMakePart(fx, w, h, true); continue; }
+      ctx.save();
+      var bg = ctx.createRadialGradient(p.x - p.r * 0.3, p.y - p.r * 0.3, p.r * 0.1, p.x, p.y, p.r);
+      bg.addColorStop(0, 'rgba(255,255,255,' + (p.a * 0.52) + ')');
+      bg.addColorStop(0.68, 'rgba(180,220,248,' + (p.a * 0.18) + ')');
+      bg.addColorStop(0.88, 'rgba(232,190,235,' + (p.a * 0.36) + ')');
+      bg.addColorStop(1, 'rgba(160,210,240,0)');
+      ctx.fillStyle = bg;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.2832); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,' + (p.a * 0.65) + ')';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 0.95, 0, 6.2832); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,' + Math.min(1, p.a * 0.95) + ')';
+      ctx.beginPath(); ctx.arc(p.x - p.r * 0.32, p.y - p.r * 0.32, Math.max(1.2, p.r * 0.16), 0, 6.2832); ctx.fill();
+      ctx.restore();
+    } else if (fx === 'rain') {
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.y > h + 20 || p.x < -50) { parts[i] = seasonMakePart(fx, w, h, true); continue; }
+      ctx.beginPath();
+      ctx.strokeStyle = 'rgba(148,176,204,' + p.a + ')';
+      ctx.lineWidth = 1.1;
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x - p.vx * (p.len / p.vy), p.y - p.len);
+      ctx.stroke();
+    } else if (fx === 'confetti') {
+      p.ph += 0.025 * p.sp * dt;
+      p.y += p.vy * dt; p.x += Math.sin(p.ph) * p.amp * 0.55 * dt; p.rot += p.vr * dt;
+      if (p.y - p.r > h + 14) { parts[i] = seasonMakePart(fx, w, h, true); continue; }
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.scale(1, Math.max(0.25, Math.abs(Math.cos(p.ph * 1.3))));
+      ctx.globalAlpha = p.a;
+      ctx.fillStyle = p.c;
+      ctx.fillRect(-p.r, -p.r * 0.42, p.r * 2, p.r * 0.84);
+      ctx.restore();
+    } else if (fx === 'shootingstar') {
+      if (p.delay > 0) { p.delay -= dt; i++; continue; }
+      var sx = Math.cos(p.ang) * p.sp * dt, sy = Math.sin(p.ang) * p.sp * dt;
+      p.x -= sx; p.y += sy;
+      p.life += 0.018 * dt;
+      var fadeS = p.life < 0.2 ? (p.life / 0.2) : Math.max(0, 1 - (p.life - 0.2) / 0.8);
+      if (p.life >= 1 || p.x < -p.len - 40 || p.y > h + 40) {
+        parts[i] = seasonMakePart(fx, w, h, false);
+        parts[i].life = 0; parts[i].delay = seasonRand(40, 220);
+        i++; continue;
+      }
+      var tx = p.x + Math.cos(p.ang) * p.len;
+      var ty = p.y - Math.sin(p.ang) * p.len;
+      var sg = ctx.createLinearGradient(p.x, p.y, tx, ty);
+      sg.addColorStop(0, 'rgba(255,244,210,' + (p.a * fadeS) + ')');
+      sg.addColorStop(0.25, 'rgba(235,205,140,' + (p.a * 0.6 * fadeS) + ')');
+      sg.addColorStop(1, 'rgba(235,205,140,0)');
+      ctx.beginPath(); ctx.strokeStyle = sg; ctx.lineWidth = 2.1; ctx.lineCap = 'round';
+      ctx.moveTo(p.x, p.y); ctx.lineTo(tx, ty); ctx.stroke();
+      ctx.beginPath(); ctx.fillStyle = 'rgba(255,252,238,' + Math.min(1, p.a * fadeS + 0.15) + ')';
+      ctx.arc(p.x, p.y, 2.2, 0, 6.2832); ctx.fill();
     }
     i++;
+  }
+  if (fx === 'shootingstar') {
+    var sStars = seasonStars(w, h);
+    for (var ss = 0; ss < sStars.length; ss++) {
+      var st2 = sStars[ss];
+      st2.ph += 0.02 * st2.sp * dt;
+      var sa2 = 0.2 + 0.55 * Math.max(0, Math.sin(st2.ph));
+      drawStar(ctx, st2.x, st2.y, st2.r * 2.1, sa2 * 0.85);
+    }
+  }
+  if (fx === 'aurora') {
+    seasonAnim.auroraT = (seasonAnim.auroraT || 0) + dt * 0.012;
+    var at = seasonAnim.auroraT;
+    var bands = [
+      { y: h * 0.14, col: 'rgba(116,214,186,', a: 0.22, amp: 28, freq: 0.0055, sp: 1 },
+      { y: h * 0.21, col: 'rgba(130,176,232,', a: 0.18, amp: 34, freq: 0.0042, sp: -0.7 },
+      { y: h * 0.10, col: 'rgba(202,162,230,', a: 0.16, amp: 22, freq: 0.0068, sp: 0.55 }
+    ];
+    for (var bi = 0; bi < bands.length; bi++) {
+      var bd = bands[bi];
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      for (var bx = 0; bx <= w; bx += 24) {
+        var by = bd.y + Math.sin(bx * bd.freq + at * bd.sp) * bd.amp + Math.cos(bx * bd.freq * 0.5 - at * 0.6) * (bd.amp * 0.45);
+        ctx.lineTo(bx, by);
+      }
+      ctx.lineTo(w, 0); ctx.closePath();
+      var ag = ctx.createLinearGradient(0, 0, 0, bd.y + bd.amp * 1.5);
+      ag.addColorStop(0, bd.col + '0)');
+      ag.addColorStop(0.55, bd.col + bd.a + ')');
+      ag.addColorStop(1, bd.col + '0)');
+      ctx.fillStyle = ag; ctx.fill();
+    }
   }
   if (fx === 'santa') drawSantaScene(ctx, w, h, dt);
   if (fx === 'xmasnight') drawXmasNight(ctx, w, h, dt);
@@ -5240,8 +5410,8 @@ function startSeasonFx(fx){
   if (!fx) return;
   var rmPref = false;
   try { rmPref = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) {}
-  /* 동작 줄이기 설정이어도 크리스마스 산타·선물은 보여 준다 */
-  if (rmPref && fx !== 'santa' && fx !== 'xmasnight') return;
+  /* 동작 줄이기 설정이어도 크리스마스 산타·선물·별똥별은 보여 준다 */
+  if (rmPref && fx !== 'santa' && fx !== 'xmasnight' && fx !== 'shootingstar') return;
   if (!ctx) return;
   seasonResize();
   var w = seasonAnim.w, h = seasonAnim.h;
@@ -5250,6 +5420,11 @@ function startSeasonFx(fx){
   if (fx === 'xmasnight') n = Math.round(n * 1.6);
   if (fx === 'petal' || fx === 'leaf') n = Math.round(n * 0.7);
   if (fx === 'firefly') n = Math.round(n * 0.55);
+  if (fx === 'bubble') n = Math.max(10, Math.round(n * 0.42));
+  if (fx === 'rain') n = Math.min(72, Math.round(n * 1.8));
+  if (fx === 'confetti') n = Math.round(n * 0.9);
+  if (fx === 'shootingstar') n = 6;
+  if (fx === 'aurora') n = 1;
   var parts = [];
   for (var i = 0; i < n; i++) parts.push(seasonMakePart(fx, w, h, true));
   seasonAnim.parts = parts;
@@ -5273,11 +5448,14 @@ window.addEventListener('resize', function(){
   seasonAnim.parts = seasonAnim.parts.map(function(p){ return seasonMakePart(seasonAnim.fx, w, h, false); });
 });
 function applyConsumerSeason(q){
-  var id = seasonInfo(normalizePage(q && q.page).season).id;
-  if (state.mode !== 'consumer') id = 'none';
-  else if (id !== 'none' && readTheme() === 'xmasnight') id = 'xmasnight';
+  var pg = normalizePage(q && q.page);
+  var id = seasonInfo(pg.season).id;
+  var aid = effectiveAnimId(pg);
+  if (state.mode !== 'consumer') { id = 'none'; aid = 'none'; }
+  else if (id !== 'none' && readTheme() === 'xmasnight' && (!pg.anim || pg.anim === 'santa')) { id = 'xmasnight'; aid = 'xmasnight'; }
   document.body.dataset.season = id;
-  var fx = (id === 'xmasnight') ? 'xmasnight' : seasonInfo(id).fx;
+  document.body.dataset.anim = aid;
+  var fx = (aid === 'none') ? '' : (aid === 'xmasnight' ? 'xmasnight' : animInfo(aid).fx);
   startSeasonFx(fx);
 }
 function preloadRoomImages(){
@@ -6692,8 +6870,10 @@ function removeQuoteRoom(id){
 }
 function designSummary(q){
   var d = normalizeDesign(q && q.design);
-  var seasonName = seasonInfo(normalizePage(q && q.page).season).name;
-  return [DESIGN_OPTIONS.font[d.font].label, DESIGN_OPTIONS.scale[d.scale].label, DESIGN_OPTIONS.spacing[d.spacing].label, DESIGN_OPTIONS.motion[d.motion].label, '시즌 · ' + seasonName].join(' · ');
+  var pg = normalizePage(q && q.page);
+  var seasonName = seasonInfo(pg.season).name;
+  var animName = animInfo(effectiveAnimId(pg)).name;
+  return [DESIGN_OPTIONS.font[d.font].label, DESIGN_OPTIONS.scale[d.scale].label, DESIGN_OPTIONS.spacing[d.spacing].label, DESIGN_OPTIONS.motion[d.motion].label, '시즌 · ' + seasonName, '애니메이션 · ' + animName].join(' · ');
 }
 function handleRoomImageFile(id, file, kind, grade){
   var RR = roomById(state.draft, id);
@@ -8238,8 +8418,28 @@ function selectSeasonTheme(sid){
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
   var nm = $('#seasonCurrentName'); if (nm) nm.textContent = info.name;
+  var curAnim = effectiveAnimId(normalizePage(state.draft && state.draft.page));
+  $$('[data-page-anim]').forEach(function(b){
+    var on = b.dataset.pageAnim === curAnim;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  var anm = $('#animCurrentName'); if (anm) anm.textContent = animInfo(curAnim).name;
   var ds = $('#step3DesignSummary'); if (ds) ds.textContent = '디자인 설정 · ' + designSummary(state.draft);
   showToast(info.id === 'none' ? '시즌 테마를 껐어요' : info.name + ' 테마를 적용했어요 · 발행하면 고객 화면에 반영돼요');
+}
+function selectAnimTheme(aid){
+  var info = animInfo(aid);
+  setPageField(state.draft, 'anim', info.id);
+  if (!saveDraft()) { showToast('저장 공간이 부족해 애니메이션을 바꾸지 못했어요'); return; }
+  $$('[data-page-anim]').forEach(function(b){
+    var on = b.dataset.pageAnim === info.id;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  var nm = $('#animCurrentName'); if (nm) nm.textContent = info.name;
+  var ds = $('#step3DesignSummary'); if (ds) ds.textContent = '디자인 설정 · ' + designSummary(state.draft);
+  showToast(info.id === 'none' ? '애니메이션을 껐어요 · 산타와 눈도 모두 사라져요' : info.name + ' 애니메이션을 적용했어요 · 발행하면 고객 화면에 반영돼요');
 }
 
 function bindStep2(){
@@ -9080,6 +9280,7 @@ function step3HTML(){
     + '</div>'
     + themeCardHTML()
     + seasonCardHTML(q)
+    + animCardHTML(q)
     + '<button type="button" class="ghost-btn step3-preview-btn" id="step3PreviewBtn">고객 화면 미리 보기 · 테마 적용 확인</button>'
     + '<button type="button" class="primary-btn" id="publishBtn">견적서 발행하기</button>'
     + '<p class="publish-err" id="publishErr" hidden role="alert"></p>'
@@ -9894,6 +10095,8 @@ function bindStaticEvents(){
       if (tp) { selectTheme(tp.dataset.themePick); return; }
       var sp = e.target.closest && e.target.closest('[data-page-season]');
       if (sp) { selectSeasonTheme(sp.dataset.pageSeason); return; }
+      var ap = e.target.closest && e.target.closest('[data-page-anim]');
+      if (ap) { selectAnimTheme(ap.dataset.pageAnim); return; }
       var acb = e.target.closest && e.target.closest('[data-acc-toggle]');
       if (acb) {
         var ak = acb.dataset.accToggle;
