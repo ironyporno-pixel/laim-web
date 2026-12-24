@@ -3544,10 +3544,9 @@ function applyThemeToSurfaces(){
   if (pv && pv.dataset) pv.dataset.theme = id;
 }
 function themePreviewHTML(){
-  return '<span class="tp-kicker">견적서 미리 보기</span>'
+  return '<span class="tp-kicker">미리 보기</span>'
     + '<p class="tp-title">완성된 집 미리 보기</p>'
-    + '<p class="tp-total"><b>6,320</b><span>만원</span></p>'
-    + '<p class="tp-desc">이 템플릿의 색 · 타이포 · 모서리 결이 고객 화면에 이렇게 적용돼요.</p>';
+    + '<p class="tp-total"><b>6,320</b><span>만원</span></p>';
 }
 function themeTilesHTML(){
   var cur = readTheme();
@@ -3564,13 +3563,12 @@ function seasonCardHTML(q){
   var pg = normalizePage(q && q.page);
   return '<div class="acard sec-card" id="seasonCard">'
     + '<h3 class="sec-title-sm">시즌 테마</h3>'
-    + '<p class="sec-lead">고객 견적서에 깔릴 계절 분위기를 고르세요. 누르면 바로 저장되고, 아래 발행하기를 누르면 이 테마까지 함께 고객 링크에 담겨요. 지금은 <b id="seasonCurrentName">' + esc(seasonInfo(pg.season).name) + '</b> 테마예요.</p>'
+    + '<p class="sec-lead">현재: <b id="seasonCurrentName">' + esc(seasonInfo(pg.season).name) + '</b></p>'
     + '<div class="season-picks" data-season-group="1">'
     + SEASONS.map(function(s){
         return '<button type="button" class="season-pick' + (pg.season === s.id ? ' on' : '') + '" data-page-season="' + s.id + '" aria-pressed="' + (pg.season === s.id ? 'true' : 'false') + '">' + esc(s.name) + '</button>';
       }).join('')
     + '</div>'
-    + '<p class="design-lead" style="margin-top:8px">배경의 은은한 계절 색감을 골라요. 움직이는 효과는 바로 아래 ‘애니메이션’에서 따로 고를 수 있어요.</p>'
     + '</div>';
 }
 function animCardHTML(q){
@@ -3578,20 +3576,19 @@ function animCardHTML(q){
   var curAnim = effectiveAnimId(pg);
   return '<div class="acard sec-card" id="animCard">'
     + '<h3 class="sec-title-sm">애니메이션</h3>'
-    + '<p class="sec-lead">고객 화면에 움직이는 효과를 따로 고를 수 있어요. 누르면 바로 저장되고, ‘없음’을 고르면 산타와 눈까지 모두 꺼져요. 지금은 <b id="animCurrentName">' + esc(animInfo(curAnim).name) + '</b>이에요.</p>'
+    + '<p class="sec-lead">현재: <b id="animCurrentName">' + esc(animInfo(curAnim).name) + '</b></p>'
     + '<div class="season-picks" data-anim-group="1">'
     + ANIMATIONS.map(function(a){
         return '<button type="button" class="season-pick' + (curAnim === a.id ? ' on' : '') + '" data-page-anim="' + a.id + '" aria-pressed="' + (curAnim === a.id ? 'true' : 'false') + '">' + esc(a.name) + '</button>';
       }).join('')
     + '</div>'
-    + '<p class="design-lead" style="margin-top:8px">산타 썰매는 화면에서 누르면 선물이 팡 터져요. 끄려면 ‘없음’을 고르세요.</p>'
     + '</div>';
 }
 function themeCardHTML(){
   var cur = readTheme();
   return '<div class="acard sec-card" id="themeCard">'
     + '<h3 class="sec-title-sm">디자인 템플릿</h3>'
-    + '<p class="sec-lead">고객 견적서에 쓸 디자인 템플릿을 여섯 가지 중에서 고르세요. 카드를 누르면 바로 저장되고 고객 화면에 적용돼요. 지금은 <b id="themeCurrentName">' + esc(themeById(cur).name) + '</b> 템플릿이에요.</p>'
+    + '<p class="sec-lead">현재: <b id="themeCurrentName">' + esc(themeById(cur).name) + '</b></p>'
     + '<div class="theme-list" id="themeList" role="group" aria-label="디자인 템플릿 선택">' + themeTilesHTML() + '</div>'
     + '<div class="theme-preview" id="themePreview" data-theme="' + cur + '" aria-hidden="true">' + themePreviewHTML() + '</div>'
     + '</div>';
@@ -5916,13 +5913,11 @@ function step0HTML(){
   }).join('') : '<div class="acard empty-card"><p class="empty-title">아직 저장된 견적서가 없어요</p><p class="empty-desc">[＋ 새 견적]으로 상담 내용을 정리하면 여기에 차곡차곡 쌓여요.</p></div>';
   return '<div class="step-panel" data-step="0">'
     + '<h2 class="a-title">고객 상담 신청</h2>'
-    + '<p class="a-lead">고객이 보낸 견적서 링크에서 「상담 신청 보내기」를 눌러 남긴 내용이에요.</p>'
     + '<div class="quote-list" id="reqList">' + requestListHTML() + '</div>'
     + '<h2 class="a-title" style="margin-top:28px">저장된 견적서</h2>'
-    + '<p class="a-lead"> 고치거나 고객 화면에 보여 줄 견적을 바꿀 수 있어요. 지금 <b>' + items.length + '개</b>의 견적서가 보관되어 있어요.</p>'
-    + '<button type="button" class="primary-btn new-quote-btn" id="newQuoteBtn">＋ 새 견적 만들기 (상담 정리부터)</button>'
+    + '<p class="a-lead">총 <b>' + items.length + '개</b></p>'
+    + '<button type="button" class="primary-btn new-quote-btn" id="newQuoteBtn">＋ 새 견적 만들기</button>'
     + '<div class="quote-list" id="quoteList">' + cards + '</div>'
-    + '<p class="foot-note">발행한 견적서는 서버에 저장되고, 추측할 수 없는 주소의 읽기 전용 링크로 고객에게 전해져요. 링크를 아는 사람은 누구나 볼 수 있으니 필요한 분에게만 보내 주세요.</p>'
     + '</div>';
 }
 
@@ -5962,7 +5957,7 @@ function issuedBoxHTML(){
     + '<p class="issued-title">' + title + '</p>'
     + '<p class="issued-line"><span>아이디</span><b>' + esc(it.id) + '</b></p>'
     + '<p class="issued-line"><span>' + pwLabel + '</span><b><code>' + esc(it.pw) + '</code></b></p>'
-    + '<p class="issued-hint">운영자에게 위 아이디와 비밀번호를 직접 전해 주세요. 이 번호는 지금 한 번만 보여요. 운영자가 로그인한 뒤 설정에서 자기 비밀번호로 바꿀 수 있어요.</p>'
+    + '<p class="issued-hint">이 번호는 지금 한 번만 보여요.</p>'
     + '<div class="sec-actions"><button type="button" class="qbtn main" id="issuedCopyBtn">아이디·비밀번호 복사</button></div>'
     + '</div>';
 }
@@ -5980,14 +5975,12 @@ function settingsHTML(){
     + '<div class="sec-actions"><button type="button" class="primary-btn" id="authSaveBtn">비밀번호 바꾸기</button></div>';
   var accountCard = '<div class="acard sec-card">'
     + '<h3 class="sec-title-sm">' + (owner ? '대표 계정' : '내 계정') + '</h3>'
-    + '<p class="sec-lead"><span class="role-chip">' + roleLabel + '</span> <b>' + esc(myId) + '</b>' + (owner ? '으로 로그인돼 있어요 · 아이디는 바꿀 수 없고 비밀번호만 바꿀 수 있어요.' : '으로 로그인돼 있어요 · 아이디는 그대로 두고 비밀번호만 바꿀 수 있어요.') + '</p>'
+    + '<p class="sec-lead"><span class="role-chip">' + roleLabel + '</span> <b>' + esc(myId) + '</b></p>'
     + pwFields
-    + '<p class="sec-hint">비밀번호를 바꾸면 다른 기기에서 로그인한 상태는 풀려요.</p>'
     + '</div>';
   var opsCard = owner
     ? '<div class="acard sec-card">'
       + '<h3 class="sec-title-sm">운영자 관리</h3>'
-      + '<p class="sec-lead">운영자 아이디를 발급해 줄 수 있어요. 운영자는 견적 작업만 할 수 있고, 설정에서는 자기 비밀번호만 바꿀 수 있어요. 비밀번호를 잊어버리면 여기서 초기화해 새 임시 비밀번호를 알려 주세요.</p>'
       + '<div class="field-grid">'
       + '<label class="fld span2"><span>새 운영자 아이디</span><input class="inp" id="opNewId" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="영문·숫자 3~20자 (예: jiwon01)"></label>'
       + '<label class="op-chk span2"><input type="checkbox" id="opManualPw"><span>비밀번호 직접 정하기 (체크하지 않으면 임시 비밀번호를 자동으로 만들어요)</span></label>'
@@ -6002,7 +5995,6 @@ function settingsHTML(){
   var contactCard = owner
     ? '<div class="acard sec-card">'
       + '<h3 class="sec-title-sm">상담 연락처</h3>'
-      + '<p class="sec-lead">고객이 견적서 아래 상담 버튼을 눌렀을 때 걸려 오는 번호예요. 번호를 넣으면 버튼이 전화·문자 링크로 바뀌어서 고객 폰에서도 바로 눌러집니다.</p>'
       + '<div class="field-grid">'
       + '<label class="fld span2"><span>상담 전화번호</span><input class="inp" id="contactPhone" type="tel" inputmode="tel" autocomplete="tel" value="' + esc(store.get(CONTACT_KEY) || '') + '" placeholder="' + CONTACT_DEFAULT + ' (비우면 이 번호)"></label>'
       + '</div>'
@@ -6011,12 +6003,10 @@ function settingsHTML(){
     : '';
   return '<div class="step-panel" data-step="4">'
     + '<h2 class="a-title">설정</h2>'
-    + '<p class="a-lead">' + (owner ? '대표 계정이에요. 비밀번호·운영자 계정·상담 연락처를 여기서 관리해요.' : '운영자 계정이에요. 내 비밀번호는 여기서 바꿀 수 있어요.') + '</p>'
     + accountCard
     + opsCard
     + contactCard
     + '<div class="sec-actions"><button type="button" class="ghost-btn" id="settingsLogoutBtn">로그아웃</button><button type="button" class="ghost-btn" id="settingsBackBtn">← 보관함으로</button></div>'
-    + '<p class="foot-note">발행한 견적서는 서버에 저장되고, 추측할 수 없는 주소의 읽기 전용 링크로 고객에게 전해져요. 링크를 아는 사람은 누구나 볼 수 있으니 필요한 분에게만 보내 주세요.</p>'
     + '</div>';
 }
 
@@ -6297,7 +6287,6 @@ function onListClick(e){
 function step1HTML(){
   return '<div class="step-panel" data-step="1">'
     + '<h2 class="a-title">상담 내용 정리</h2>'
-    + '<p class="a-lead">상담 녹음을 올리거나 메모를 붙여넣어 주시면, 현장·평형·공정·금액을 알아서 차곡차곡 정리해 견적 초안을 만들어 드려요.</p>'
     + '<div class="acard upload-card">'
     + '<input type="file" id="audioInput" class="sr-only" accept="audio/*,.m4a,.mp3,.wav">'
     + '<label for="audioInput" class="upload-btn">'
@@ -6316,7 +6305,6 @@ function step1HTML(){
     + '<div class="plan-prev" id="planPrev" hidden><img id="planThumb" alt="올린 도면 미리 보기"><div class="audio-meta" id="planMeta"></div></div>'
     + '<div class="audio-prog" id="planProg" hidden><div class="prog-track"><div class="prog-fill"></div></div><p class="prog-label">도면을 읽고 상담 메모로 정리하고 있어요…</p></div>'
     + '</div>'
-    + '<p class="hint-note">녹음 파일을 올리면 AI가 음성을 글로 받아 적고, 현장·평형·공정·금액을 상담 메모로 정리해 견적 초안까지 바로 채워 드려요. 아래 상담 메모란에 직접 적거나 예시를 불러와도 돼요.</p>'
     + '<div class="acard">'
     + '<div class="memo-head"><label class="fld-label" for="consultText">상담 메모</label>'
     + '<button type="button" class="mic-btn" id="memoMicBtn" aria-pressed="false"><span class="mic-dot" aria-hidden="true"></span><span id="memoMicLabel">말로 입력</span></button></div>'
@@ -7939,7 +7927,7 @@ function step2HTML(){
     + '<button type="button" class="dchip' + (pm === 'fixed' ? ' is-active' : '') + '" data-period-mode="fixed" aria-pressed="' + (pm === 'fixed' ? 'true' : 'false') + '"><span>날짜로 정하기</span></button>'
     + '<button type="button" class="dchip' + (pm === 'tbd' ? ' is-active' : '') + '" data-period-mode="tbd" aria-pressed="' + (pm === 'tbd' ? 'true' : 'false') + '"><span>소요 기간으로 정하기</span></button>'
     + '</div>'
-    + '<p class="period-lead" id="periodLead">' + (pm === 'tbd' ? '예상 주수만 적어요' : '시작일·종료일로 정해요') + '</p></div>'
+    + '</div>'
     + '<div class="period-fixed-fields" id="periodFixedFields"' + (pm === 'fixed' ? '' : ' hidden') + '>'
     + fieldHTML('공사 시작일', 'start', q.start, 'date')
     + fieldHTML('공사 종료일', 'end', q.end, 'date')
@@ -8114,7 +8102,7 @@ function paintPhraseSheet(){
   if (list) {
     list.innerHTML = bank.length ? bank.map(function(it){
       return '<div class="phrase-item"><button type="button" class="phrase-use" data-phrase-use="' + esc(it.id) + '"><b>' + esc(it.label || '멈구') + '</b><span>' + esc(it.text) + '</span></button><button type="button" class="phrase-del" data-phrase-del="' + esc(it.id) + '" aria-label="멈구 삭제">✕</button></div>';
-    }).join('') : '<p class="design-hint">저장된 멈구가 없어요. 멈구 칸 옆 [저장]으로 지금 글을 넣어 보세요.</p>';
+    }).join('') : '<p class="design-hint">저장된 문구가 없어요. 문구 칸 옆 [저장]으로 지금 글을 넣어 보세요.</p>';
   }
   var ttl = $('#phraseSheetTitle');
   if (ttl) ttl.textContent = '자주 쓰는 멈구 불러오기' + (_phraseTarget.label ? ' · ' + _phraseTarget.label : '');
@@ -8197,22 +8185,19 @@ function pageEditorHTML(q){
   }
   var heroOpen = bodyExpanded('hero');
   return '<div class="acard design-card" id="pageCard">'
-    + '<div class="design-head"><h3 class="sec-title-sm">화면 문구 · 섹션 보이기 편집</h3>'
-    + '<p class="design-lead">체크하면 고객 화면에 보여요.</p></div>'
+    + '<div class="design-head"><h3 class="sec-title-sm">화면 문구 · 섹션 보이기 편집</h3></div>'
     + '<div class="page-edit-sec page-edit-first" data-sec-open="' + (heroOpen ? '1' : '0') + '">'
     + secRow('data-page-edit', 'hero', heroOpen, '맨 위 (대표 문구)', '문구 고치기')
     + '<div class="page-sec-body" data-page-body="hero"' + (heroOpen ? '' : ' hidden') + '>'
     + txt('총액 라벨', 'hero.label', h.label)
     + txt('총액 라벨 배지', 'hero.note', h.note)
     + '<label class="opt-edit-def" style="margin-top:6px"><input type="checkbox" data-page-vat="1"' + (pg.vat === 'incl' ? ' checked' : '') + '> <b>부가세 포함</b> 견적으로 표시</label>'
-    + txt('아래로 내려 안내 문구', 'hero.cue', h.cue)
     + txt('등급 비교 제목', 'hero.gradeLabel', h.gradeLabel)
-    + txt('등급 비교 안내', 'hero.gradeHint', h.gradeHint)
     + '</div></div>'
     + secBlock('gallery', '공간별 실사 미리 보기')
     + secBlock('options', '추가공사 고르기', optionsEditorHTML(q), '추가공사 다듬기')
     + secBlock('processes', '공정별 견적', '<div id="procGroupsWrap">' + procGroupsHTML(q) + '<button type="button" class="add-btn" id="addProcBtn">＋ 새 공정 추가</button></div>', '공정 · 단계 다듬기')
-    + secBlock('cons', '함께 고민할 부분', considerationsEditorHTML(q), '고민 항목 다듬기')
+    + secBlock('cons', '함께 고민할 부분')
     + secBlock('timeline', '공사 타임라인', timelineEditorHTML(q), '날짜 달력으로 일정 짜기')
     + (function(){
         var row = secRow('data-page-show', 'cta', c.show, '상담 신청 칸', '섹션 보여주기');
@@ -8260,8 +8245,7 @@ function budgetEditorHTML(q){
       }).join('')
     + '</div>';
   return '<div class="acard design-card" id="budgetCard">'
-    + '<div class="design-head"><h3 class="sec-title-sm">예산 맞춤 3단계</h3>'
-    + '<p class="design-lead">비율은 추천안(100%) 기준이에요.</p></div>'
+    + '<div class="design-head"><h3 class="sec-title-sm">예산 맞춤 3단계</h3></div>'
     + '<label class="opt-edit-def" style="margin:6px 0 8px"><input type="checkbox" data-budget-compare="1"' + (mode === 'compare' ? ' checked' : '') + '> <b>예산 맞춤형</b> · 고객이 3등급 중 고르기</label>'
     + singleChips
     + '<p class="design-lead" style="margin:12px 0 8px"' + (mode === 'compare' ? '' : ' hidden') + ' id="defaultGradeLead">고객 화면에 처음 보여 줄 등급</p>'
@@ -9280,8 +9264,6 @@ function step3HTML(){
       : '새 견적서로 보관함 맨 위에 추가되고, 발행하면 고객에게 보낼 새 링크가 만들어져요.');
   return '<div class="step-panel" data-step="3">'
     + '<h2 class="a-title">최종 확인 &amp; 발행</h2>'
-    + '<p class="a-lead">' + (state.demoMode ? '아래 내용을 확인하고 마지막으로 디자인 스킨과 시즌 테마를 골라 주세요. 체험 모드에서는 발행하기를 누르면 고객 화면 발행 미리 보기로 넘어가요.' : '아래 내용을 확인하고 마지막으로 디자인 스킨과 시즌 테마를 골라 주세요. 발행하기를 누르면 고객님께 보낼 링크가 만들어져요.') + '</p>'
-    + '<p class="hint-note">' + modeText + '</p>'
     + '<div class="acard confirm-card">'
     + '<p class="c-site">' + esc(siteLine(q)) + '</p>'
     + '<p class="c-meta">' + esc(specLine(q)) + (q.concept ? ' · ' + esc(q.concept) : '') + '</p>'
@@ -9304,9 +9286,6 @@ function step3HTML(){
     + '<p class="publish-err" id="publishErr" hidden role="alert"></p>'
     + '<button type="button" class="ghost-btn save-draft-btn" id="saveDraftBtn">임시저장 · 보관함에 넣어 두기</button>'
     + '<button type="button" class="ghost-btn" id="backTo2Btn">← 견적 다듬기로 돌아가기</button>'
-    + (state.demoMode
-      ? '<p class="pub-note">체험 모드 · 실제 저장과 고객 링크 발행은 되지 않아요.<br>발행하기를 누르면 고객 화면 발행 미리 보기로 넘어가요. 실제 발행은 사업자등록 인증 뒤 7일 무료 체험에서 쓸 수 있어요.</p>'
-      : '<p class="pub-note">발행하기 = 보관함에 저장하고 고객에게 보낼 링크 만들기 (이미 만든 링크가 있으면 같은 주소로 최신 내용 반영)<br>임시저장 = 고객 링크는 그대로 두고 보관함에만 저장</p>')
     + '</div>';
 }
 function bindStep3(){
