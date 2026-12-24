@@ -505,6 +505,10 @@ input[type=date]{text-align:left;min-width:0}
 .design-lead{font-size:calc(15px * var(--type-scale, 1));font-weight:400;color:var(--ink-2);line-height:1.66;margin-top:8px}
 .design-block{margin-top:12px;background:var(--bg-soft);border-radius:20px;padding:16px}
 .design-card .design-head + .design-block{margin-top:0}
+.room-add{display:flex;gap:8px;margin-top:12px}
+.room-add-input{flex:1 1 auto;min-width:0;height:48px;padding:0 16px;border-radius:14px;background:var(--bg-soft);border:1px solid transparent;font-size:calc(15px * var(--type-scale, 1));font-weight:400;color:var(--ink);letter-spacing:-.005em}
+.room-add-input:focus{outline:none;border-color:var(--ink-3);background:var(--bg)}
+.room-add-btn{flex:0 0 auto;height:48px;padding:0 16px}
 .design-hint{font-size:calc(13.5px * var(--type-scale, 1));font-weight:400;color:var(--ink-3);line-height:1.58;margin:0 0 12px}
 .design-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
 .dchip{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:48px;padding:8px 15px;border-radius:16px;background:var(--card);color:var(--ink-2);font-size:calc(15px * var(--type-scale, 1));font-weight:500;letter-spacing:-.005em;text-align:left;transition:background .3s var(--ease),color .3s var(--ease),transform .25s var(--ease),box-shadow .3s var(--ease)}
@@ -519,8 +523,8 @@ input[type=date]{text-align:left;min-width:0}
 .rm-info{min-width:0}
 .rm-info b{display:block;font-size:calc(16px * var(--type-scale, 1));font-weight:500;letter-spacing:-.01em;line-height:1.35}
 .rm-state{display:block;font-size:calc(13px * var(--type-scale, 1));font-weight:400;color:var(--ink-3);margin-top:2px;line-height:1.4}
-.rm-actions{grid-column:1 / -1;display:flex;gap:8px}
-.rm-btn{flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 12px;border-radius:999px;background:var(--bronze-tint);color:var(--bronze-ink);font-size:calc(13.5px * var(--type-scale, 1));font-weight:500;letter-spacing:.005em;cursor:pointer;transition:transform .25s var(--ease),background .3s var(--ease),opacity .3s var(--ease);text-align:center;white-space:nowrap}
+.rm-actions{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:8px}
+.rm-btn{flex:1 1 calc(50% - 4px);min-width:0;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 12px;border-radius:999px;background:var(--bronze-tint);color:var(--bronze-ink);font-size:calc(13.5px * var(--type-scale, 1));font-weight:500;letter-spacing:.005em;cursor:pointer;transition:transform .25s var(--ease),background .3s var(--ease),opacity .3s var(--ease);text-align:center;white-space:nowrap}
 .rm-btn.ghost{background:var(--card-2);color:var(--ink-2)}
 .rm-btn[disabled]{opacity:.45;pointer-events:none}
 .rm-btn:active{transform:scale(.96)}
@@ -766,7 +770,7 @@ body[data-season="none"] .season-fx,body:not([data-season]) .season-fx{display:n
 .cons-edit-title{flex:1;min-width:130px;font-weight:500;font-size:calc(15.5px * var(--type-scale, 1));min-height:44px;padding:8px 11px}
 .cons-edit-hint{margin-top:8px}
 .rm-before-row{grid-column:1 / -1;display:grid;grid-template-columns:68px minmax(0,1fr);gap:10px;align-items:center;background:var(--bg-soft);border-radius:16px;padding:10px}
-.rm-before-row .rm-actions{grid-column:1 / -1;display:flex;gap:8px}
+.rm-before-row .rm-actions{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:8px}
 .rm-thumb.is-empty span{font-size:calc(12px * var(--type-scale, 1));color:var(--ink-3);text-align:center;line-height:1.25;padding:4px}
 
 @media (hover:hover) and (pointer:fine){
@@ -1571,6 +1575,57 @@ var ROOMS = {
   entrance: { no:'05', name:'현관', short:'따뜻하게 맞아 주는 첫 공간', desc:'테라조 바닥과 매트 화이트 신발장, 은은한 센서등이 따뜻하게 맞아 주는 현관이에요.', finish:'테라조 타일 · 무광 인테리어 필름 · 오크 오픈 수납', light:'매립 센서등 3000K · 간접 라인조명', point:'거울 붙임 신발장과 낮은 벤치' }
 };
 var ROOM_TABS = ROOM_KEYS.slice();
+function pad2no(n){ return (n < 10 ? '0' : '') + n; }
+function builtinRoomList(){
+  return ROOM_KEYS.map(function(k){
+    var R = ROOMS[k];
+    return { id:k, name:R.name, short:R.short || '', desc:R.desc || '', finish:R.finish || '', light:R.light || '', point:R.point || '' };
+  });
+}
+function roomRecord(r){
+  r = r || {};
+  return { id:String(r.id || ''), name:String(r.name || '공간'), short:String(r.short || ''), desc:String(r.desc || ''), finish:String(r.finish || ''), light:String(r.light || ''), point:String(r.point || '') };
+}
+function normalizeRooms(list){
+  if (!Array.isArray(list) || !list.length) return builtinRoomList();
+  var out = [], seen = {};
+  list.forEach(function(r, i){
+    if (!r) return;
+    var id = String(r.id || '').replace(/[^a-zA-Z0-9_]/g, '').slice(0, 24) || ('room' + i);
+    if (seen[id]) return;
+    seen[id] = 1;
+    var B = ROOMS[id] || {};
+    var rec = roomRecord(r);
+    rec.id = id;
+    if (!rec.name) rec.name = B.name || '공간';
+    if (!rec.short) rec.short = B.short || '';
+    if (!rec.desc) rec.desc = B.desc || '';
+    if (!rec.finish) rec.finish = B.finish || '';
+    if (!rec.light) rec.light = B.light || '';
+    if (!rec.point) rec.point = B.point || '';
+    out.push(rec);
+  });
+  return out.length ? out : builtinRoomList();
+}
+function quoteRooms(q){
+  return normalizeRooms(q && q.rooms).map(function(r, i){ var c = roomRecord(r); c.no = pad2no(i + 1); return c; });
+}
+function consumerRooms(q){
+  var all = quoteRooms(q);
+  var imgs = normalizeRoomImages(q && q.roomImages);
+  var withImg = all.filter(function(R){ return !!(imgs[R.id] || DEFAULT_ROOM_IMAGES[R.id]); });
+  return (withImg.length ? withImg : all).map(function(r, i){ r.no = pad2no(i + 1); return r; });
+}
+function roomById(q, id){
+  var l = quoteRooms(q);
+  for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i];
+  return null;
+}
+function saveRoomList(q, list){
+  var recs = (list || []).map(roomRecord);
+  q.rooms = recs;
+  return recs;
+}
 var DEFAULT_ROOM_IMAGES = {
   living: 'images/living.jpg',
   kitchen: 'images/kitchen.jpg',
@@ -1836,7 +1891,11 @@ function defaultBeforeImages(){
 function normalizeBeforeImages(imgs){
   imgs = (imgs && typeof imgs === 'object') ? imgs : {};
   var out = {};
-  ROOM_KEYS.forEach(function(k){ out[k] = (typeof imgs[k] === 'string' && /^data:image\//i.test(imgs[k])) ? imgs[k] : ''; });
+  ROOM_KEYS.forEach(function(k){ out[k] = ''; });
+  Object.keys(imgs).forEach(function(k){
+    var v = imgs[k];
+    if (typeof v === 'string' && /^data:image\//i.test(v)) out[k] = v;
+  });
   return out;
 }
 function beforeImageSrc(q, id){
@@ -1892,12 +1951,13 @@ function normalizeDesign(d){
 function normalizeRoomImages(imgs){
   imgs = (imgs && typeof imgs === 'object') ? imgs : {};
   var out = {};
-  ROOM_KEYS.forEach(function(k){
+  ROOM_KEYS.forEach(function(k){ out[k] = ''; });
+  Object.keys(imgs).forEach(function(k){
     var v = imgs[k];
-    if (!v && k === 'bathroom') v = imgs.bath;
-    if (!v && k === 'entrance') v = imgs.entry;
-    out[k] = (typeof v === 'string' && /^data:image\//i.test(v)) ? v : '';
+    if (typeof v === 'string' && /^data:image\//i.test(v)) out[k] = v;
   });
+  if (!out.bathroom && typeof imgs.bath === 'string' && /^data:image\//i.test(imgs.bath)) out.bathroom = imgs.bath;
+  if (!out.entrance && typeof imgs.entry === 'string' && /^data:image\//i.test(imgs.entry)) out.entrance = imgs.entry;
   return out;
 }
 /* ---------- 화면 문구 · 섹션 편집 (관리자에서 전부 바꿈) ---------- */
@@ -2328,6 +2388,7 @@ function defaultQuote(){
     page: defaultPage(),
     roomImages: defaultRoomImages(),
     beforeImages: defaultBeforeImages(),
+    rooms: builtinRoomList(),
     budgets: defaultBudgets(),
     options: defaultOptions(),
     considerations: normalizeConsiderations([
@@ -2702,6 +2763,7 @@ function normalizeQuote(q){
   out.end = String(out.end || '');
   out.design = normalizeDesign(out.design);
   out.page = normalizePage(out.page);
+  out.rooms = normalizeRooms(out.rooms);
   out.roomImages = normalizeRoomImages(out.roomImages);
   out.beforeImages = normalizeBeforeImages(out.beforeImages);
   out.budgets = normalizeBudgets(out.budgets);
@@ -2784,6 +2846,7 @@ function seedBanpoQuote(){
     page: defaultPage(),
     roomImages: defaultRoomImages(),
     beforeImages: defaultBeforeImages(),
+    rooms: builtinRoomList(),
     budgets: defaultBudgets(),
     options: defaultOptions(),
     considerations: normalizeConsiderations([
@@ -3164,14 +3227,16 @@ function renderTimeline(q){
   activateStagger($('#timelineList'));
 }
 
-function renderRoomTabs(){
+function renderRoomTabs(q){
   var wrap = $('#roomTabs');
   if (!wrap) return;
-  if (!wrap._built) {
-    wrap._built = true;
-    wrap.innerHTML = ROOM_TABS.map(function(id){
-      return '<button type="button" class="rtab" data-room-tab="' + id + '" aria-pressed="false">' + esc(ROOMS[id].name) + '</button>';
-    }).join('');
+  var rooms = consumerRooms(q);
+  var html = rooms.map(function(R){
+    return '<button type="button" class="rtab" data-room-tab="' + R.id + '" aria-pressed="false">' + esc(R.name) + '</button>';
+  }).join('');
+  if (wrap._html !== html) { wrap._html = html; wrap.innerHTML = html; }
+  if (!wrap._bound) {
+    wrap._bound = true;
     wrap.addEventListener('click', function(e){
       var b = e.target.closest('[data-room-tab]');
       if (b) selectRoom(b.dataset.roomTab, { focus: true });
@@ -3192,7 +3257,7 @@ function setComparePos(p){
   if (div) div.setAttribute('aria-valuenow', String(state.comparePos));
 }
 function paintRoomPhoto(q, id){
-  var R = ROOMS[id];
+  var R = roomById(q, id) || quoteRooms(q)[0];
   var src = roomImageSrc(q, id);
   var custom = roomImageIsCustom(q, id);
   var bsrc = beforeImageSrc(q, id);
@@ -3224,7 +3289,11 @@ function paintRoomPhoto(q, id){
 }
 function selectRoom(id, opts){
   opts = opts || {};
-  if (!ROOMS[id]) id = 'living';
+  var q = displayQuote(state.preview ? state.draft : state.published);
+  var rooms = consumerRooms(q);
+  var R = null;
+  for (var ri = 0; ri < rooms.length; ri++) if (rooms[ri].id === id) R = rooms[ri];
+  if (!R) { R = rooms[0]; id = R.id; }
   clearTimeout(selectRoom._t);
   var prev = state.room;
   state.room = id;
@@ -3233,8 +3302,6 @@ function selectRoom(id, opts){
     b.classList.toggle('is-active', on);
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
-  var q = displayQuote(state.published);
-  var R = ROOMS[id];
   var motionOff = normalizeDesign(q.design).motion === 'off';
   var frame = $('#photoFrame');
   var title = $('#photoRoomName');
@@ -3244,20 +3311,17 @@ function selectRoom(id, opts){
 
   function paintMood(){
     if (!mood) return;
+    var specs = [['마감재', R.finish], ['조명', R.light], ['포인트', R.point]].filter(function(x){ return x[1]; });
     mood.innerHTML = '<div class="mood-head"><span>' + R.no + '</span><h3>' + esc(R.name) + '</h3></div>'
-      + '<p class="mood-desc">' + esc(R.desc) + '</p>'
-      + '<dl class="mood-specs">'
-      + '<div><dt>마감재</dt><dd>' + esc(R.finish) + '</dd></div>'
-      + '<div><dt>조명</dt><dd>' + esc(R.light) + '</dd></div>'
-      + '<div><dt>포인트</dt><dd>' + esc(R.point) + '</dd></div>'
-      + '</dl>';
+      + (R.desc ? '<p class="mood-desc">' + esc(R.desc) + '</p>' : '')
+      + (specs.length ? '<dl class="mood-specs">' + specs.map(function(x){ return '<div><dt>' + x[0] + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join('') + '</dl>' : '');
     mood.classList.remove('swap');
   }
   function paintContent(){
     paintRoomPhoto(q, id);
     if (title) title.textContent = R.name;
     if (moodLine) moodLine.textContent = R.short || '';
-    if (count) count.textContent = R.no + ' / 0' + ROOM_TABS.length;
+    if (count) count.textContent = R.no + ' / ' + pad2no(rooms.length);
     paintMood();
   }
   function playPhoto(){
@@ -3456,7 +3520,7 @@ function applyConsumerSeason(q){
 function preloadRoomImages(){
   if (typeof Image !== 'function') return;
   ROOM_TABS.forEach(function(id){
-    try { var im = new Image(); im.src = DEFAULT_ROOM_IMAGES[id]; } catch (e) {}
+    if (DEFAULT_ROOM_IMAGES[id]) { try { var im = new Image(); im.src = DEFAULT_ROOM_IMAGES[id]; } catch (e) {} }
     if (DEFAULT_BEFORE_IMAGES[id]) {
       try { var ib = new Image(); ib.src = DEFAULT_BEFORE_IMAGES[id]; } catch (e) {}
     }
@@ -3614,8 +3678,8 @@ function renderConsumer(){
   renderProcesses(q);
   renderConsiderations(q);
   renderTimeline(q);
-  renderRoomTabs();
-  selectRoom(state.room || 'living', { silent: true, animate: true });
+  renderRoomTabs(q);
+  selectRoom(state.room || (consumerRooms(q)[0] || {}).id, { silent: true, animate: true });
   applyConsumerPage(q);
   applyConsumerSeason(q);
 }
@@ -4281,20 +4345,22 @@ function designEditorHTML(q){
   var d = normalizeDesign(q && q.design);
   var imgs = normalizeRoomImages(q && q.roomImages);
   var bimgs = normalizeBeforeImages(q && q.beforeImages);
-  var rows = ROOM_TABS.map(function(id){
-    var R = ROOMS[id];
+  var rooms = quoteRooms(q);
+  var rows = rooms.map(function(R){
+    var id = R.id;
     var custom = !!imgs[id];
-    var src = imgs[id] || DEFAULT_ROOM_IMAGES[id];
+    var src = imgs[id] || DEFAULT_ROOM_IMAGES[id] || '';
     var bdef = DEFAULT_BEFORE_IMAGES[id] || '';
     var bcustom = !!bimgs[id];
     var bsrc = bimgs[id] || bdef;
     return '<div class="rm-row" data-room-row="' + id + '">'
-      + '<div class="rm-thumb"><img data-room-thumb="' + id + '" src="' + esc(src) + '" alt="' + esc(R.name) + ' 완성 사진 미리 보기"></div>'
-      + '<div class="rm-info"><b>' + esc(R.name) + ' · After 완성</b><span class="rm-state" data-room-state="' + id + '">' + (custom ? '직접 올린 사진' : '기본 AI 실사') + '</span></div>'
+      + (src ? '<div class="rm-thumb"><img data-room-thumb="' + id + '" src="' + esc(src) + '" alt="' + esc(R.name) + ' 완성 사진 미리 보기"></div>' : '<div class="rm-thumb is-empty" data-room-thumb-wrap="' + id + '"><span>사진 없음</span></div>')
+      + '<div class="rm-info"><b>' + esc(R.name) + ' · After</b><span class="rm-state" data-room-state="' + id + '">' + (custom ? '직접 올린 사진' : (src ? '기본 AI 실사' : '사진을 올려 주세요')) + '</span></div>'
       + '<div class="rm-actions">'
       + '<input type="file" id="roomFile_' + id + '" class="sr-only rm-file" data-room-file="' + id + '" accept="image/*">'
-      + '<label for="roomFile_' + id + '" class="rm-btn">After 사진 바꾸기</label>'
+      + '<label for="roomFile_' + id + '" class="rm-btn">' + (src ? 'After 사진 바꾸기' : 'After 사진 올리기') + '</label>'
       + '<button type="button" class="rm-btn ghost" data-room-reset="' + id + '"' + (custom ? '' : ' disabled') + '>기본 실사 복원</button>'
+      + '<button type="button" class="rm-btn ghost" data-room-del="' + id + '"' + (rooms.length <= 1 ? ' disabled' : '') + '>공간 빼기</button>'
       + '</div>'
       + '<div class="rm-before-row" data-before-row="' + id + '">'
       + '<div class="rm-thumb' + (bsrc ? '' : ' is-empty') + '" data-before-thumb-wrap="' + id + '">' + (bsrc ? '<img data-before-thumb="' + id + '" src="' + esc(bsrc) + '" alt="' + esc(R.name) + ' 시공 전 사진 미리 보기">' : '<span>없음</span>') + '</div>'
@@ -4311,7 +4377,10 @@ function designEditorHTML(q){
     + '<p class="design-lead">이 견적서에만 쓰는 글꼴, 글자 크기, 여백, 모션과 공간별 실사 사진을 여기서 바로 다듬어 보세요. 공간마다 <b>After 완성 사진</b>과 <b>Before 시공 전 사진</b>을 바꿀 수 있고, Before 사진이 있는 공간은 고객 화면에서 좌우로 밀어 비교하는 슬라이더로 보여요. 발행하거나 임시저장하면 고객 화면에 그대로 적용돼요.</p></div>'
     + '<div class="design-block"><p class="fld-label">공간별 Before / After 사진</p>'
     + '<p class="design-hint">기본 AI 실사를 그대로 쓰거나, 직접 찍은 사진으로 바꿀 수 있어요. 올린 사진은 가로 최대 1000px JPEG로 자동으로 가지런히 정리돼요.</p>'
-    + '<div class="rm-list">' + rows + '</div></div>'
+    + '<div class="rm-list">' + rows + '</div>'
+    + '<div class="room-add"><input type="text" id="roomAddInput" class="room-add-input" placeholder="예) 화장실, 드레스룸, 베란다" maxlength="16" autocomplete="off">'
+    + '<button type="button" class="rm-btn room-add-btn" id="roomAddBtn">＋ 공간 추가</button></div>'
+    + '<p class="design-hint">공간은 계속 추가하거나 뺄 수 있어요. 새로 넣은 공간은 After 사진을 올리면 고객 화면에 바로 나타나요.</p></div>'
     + '<div class="design-block"><p class="fld-label">글꼴</p>' + designChipGroupHTML('font', d.font) + '</div>'
     + '<div class="design-block"><p class="fld-label">글자 크기</p>' + designChipGroupHTML('scale', d.scale) + '</div>'
     + '<div class="design-block"><p class="fld-label">여백 · 간격</p>' + designChipGroupHTML('spacing', d.spacing) + '</div>'
@@ -4351,11 +4420,12 @@ function updateRoomRow(id){
   var bimgs = normalizeBeforeImages(q.beforeImages);
   var row = $('[data-room-row="' + id + '"]');
   if (!row) return;
-  var after = imgs[id] || DEFAULT_ROOM_IMAGES[id];
+  var RR = roomById(q, id) || { name:'공간' };
+  var after = imgs[id] || DEFAULT_ROOM_IMAGES[id] || '';
   var thumb = $('[data-room-thumb="' + id + '"]', row);
-  if (thumb) thumb.src = after;
+  if (thumb) { thumb.src = after; var tw = $('[data-room-thumb-wrap="' + id + '"]', row); if (tw) tw.classList.toggle('is-empty', !after); }
   var st = $('[data-room-state="' + id + '"]', row);
-  if (st) st.textContent = imgs[id] ? '직접 올린 사진' : '기본 AI 실사';
+  if (st) st.textContent = imgs[id] ? '직접 올린 사진' : (after ? '기본 AI 실사' : '사진을 올려 주세요');
   var btn = $('[data-room-reset="' + id + '"]', row);
   if (btn) btn.disabled = !imgs[id];
   var bdef = DEFAULT_BEFORE_IMAGES[id] || '';
@@ -4363,7 +4433,7 @@ function updateRoomRow(id){
   var bwrap = $('[data-before-thumb-wrap="' + id + '"]', row);
   if (bwrap) {
     bwrap.classList.toggle('is-empty', !bsrc);
-    bwrap.innerHTML = bsrc ? '<img data-before-thumb="' + id + '" src="' + esc(bsrc) + '" alt="' + esc(ROOMS[id].name) + ' 시공 전 사진 미리 보기">' : '<span>없음</span>';
+    bwrap.innerHTML = bsrc ? '<img data-before-thumb="' + id + '" src="' + esc(bsrc) + '" alt="' + esc(RR.name) + ' 시공 전 사진 미리 보기">' : '<span>없음</span>';
   }
   var bst = $('[data-before-state="' + id + '"]', row);
   if (bst) bst.textContent = bimgs[id] ? '직접 올린 사진' : (bdef ? '기본 Before 실사' : '사진 없음 · 올리면 비교 슬라이더가 생겨요');
@@ -4375,15 +4445,57 @@ function updateRoomRow(id){
   if (afile) { try { afile.value = ''; } catch (e) {} }
 }
 
+function applyRoomList(list, toastMsg){
+  var q = state.draft;
+  var prev = q.rooms ? JSON.parse(JSON.stringify(q.rooms)) : null;
+  var prevImgs = q.roomImages ? JSON.parse(JSON.stringify(q.roomImages)) : null;
+  var prevBimgs = q.beforeImages ? JSON.parse(JSON.stringify(q.beforeImages)) : null;
+  saveRoomList(q, list);
+  if (!saveDraft()) {
+    q.rooms = prev; q.roomImages = prevImgs; q.beforeImages = prevBimgs;
+    showToast('저장 공간이 부족해 공간을 바꾸지 못했어요. 사진을 몇 장 빼고 다시 시도해 주세요.');
+    return false;
+  }
+  renderAdmin();
+  if (toastMsg) showToast(toastMsg);
+  return true;
+}
+function addQuoteRoomFromInput(){
+  var inp = $('#roomAddInput');
+  var name = inp ? String(inp.value || '').trim() : '';
+  if (!name) { showToast('추가할 공간 이름을 적어 주세요'); if (inp) inp.focus(); return; }
+  var list = quoteRooms(state.draft);
+  if (list.length >= 12) { showToast('공간은 12개까지 넣을 수 있어요'); return; }
+  var dup = list.filter(function(r){ return r.name === name; })[0];
+  if (dup) { showToast('이미 ' + name + ' 공간이 있어요'); return; }
+  list.push({ id:'r' + Date.now().toString(36), name:name, short:'', desc:'', finish:'', light:'', point:'' });
+  applyRoomList(list, name + ' 공간을 추가했어요 · After 사진을 올려 주세요');
+}
+function removeQuoteRoom(id){
+  var list = quoteRooms(state.draft);
+  var R = roomById(state.draft, id);
+  if (!R) return;
+  if (list.length <= 1) { showToast('공간은 하나 이상 있어야 해요'); return; }
+  var next = list.filter(function(r){ return r.id !== id; });
+  var q = state.draft;
+  var prevImgs = q.roomImages ? JSON.parse(JSON.stringify(q.roomImages)) : null;
+  var prevBimgs = q.beforeImages ? JSON.parse(JSON.stringify(q.beforeImages)) : null;
+  if (q.roomImages) delete q.roomImages[id];
+  if (q.beforeImages) delete q.beforeImages[id];
+  var ok = applyRoomList(next, R.name + ' 공간을 뺐어요');
+  if (!ok) { q.roomImages = prevImgs; q.beforeImages = prevBimgs; }
+  if (ok && state.room === id) state.room = next[0].id;
+}
 function designSummary(q){
   var d = normalizeDesign(q && q.design);
   return [DESIGN_OPTIONS.font[d.font].label, DESIGN_OPTIONS.scale[d.scale].label, DESIGN_OPTIONS.spacing[d.spacing].label, DESIGN_OPTIONS.motion[d.motion].label].join(' · ');
 }
 function handleRoomImageFile(id, file, kind){
-  if (!ROOMS[id]) return;
+  var RR = roomById(state.draft, id);
+  if (!RR) return;
   if (!file || !/^image\//.test(file.type || '')) { showToast('이미지 파일만 올릴 수 있어요'); return; }
   var isBefore = kind === 'before';
-  showToast(ROOMS[id].name + (isBefore ? ' 시공 전 사진' : ' 사진') + '을 가지런히 정리하고 있어요…');
+  showToast(RR.name + (isBefore ? ' 시공 전 사진' : ' 사진') + '을 가지런히 정리하고 있어요…');
   resizeImageFile(file).then(function(res){
     var q = state.draft;
     if (isBefore) {
@@ -4396,7 +4508,7 @@ function handleRoomImageFile(id, file, kind){
         return;
       }
       updateRoomRow(id);
-      showToast(ROOMS[id].name + ' Before 사진을 바꿨어요 · ' + res.width + '×' + res.height + ' JPEG');
+      showToast(RR.name + ' Before 사진을 바꿨어요 · ' + res.width + '×' + res.height + ' JPEG');
       return;
     }
     q.roomImages = normalizeRoomImages(q.roomImages);
@@ -4408,7 +4520,7 @@ function handleRoomImageFile(id, file, kind){
       return;
     }
     updateRoomRow(id);
-    showToast(ROOMS[id].name + ' After 사진을 바꿨어요 · ' + res.width + '×' + res.height + ' JPEG');
+    showToast(RR.name + ' After 사진을 바꿨어요 · ' + res.width + '×' + res.height + ' JPEG');
   }).catch(function(){
     showToast('사진을 읽지 못했어요. 다른 이미지로 다시 시도해 주세요.');
   });
@@ -5086,7 +5198,8 @@ function onStep2Click(e){
   var reset = e.target.closest('[data-room-reset]');
   if (reset) {
     var rid = reset.dataset.roomReset;
-    if (ROOMS[rid]) {
+    var RRr = roomById(state.draft, rid);
+    if (RRr) {
       state.draft.roomImages = normalizeRoomImages(state.draft.roomImages);
       state.draft.roomImages[rid] = '';
       if (!saveDraft()) {
@@ -5094,14 +5207,15 @@ function onStep2Click(e){
         return;
       }
       updateRoomRow(rid);
-      showToast(ROOMS[rid].name + ' After 사진을 기본 AI 실사로 되돌렸어요');
+      showToast(RRr.name + ' After 사진을 기본 AI 실사로 되돌렸어요');
     }
     return;
   }
   var breset = e.target.closest('[data-before-reset]');
   if (breset) {
     var bid = breset.dataset.beforeReset;
-    if (ROOMS[bid]) {
+    var RRb = roomById(state.draft, bid);
+    if (RRb) {
       state.draft.beforeImages = normalizeBeforeImages(state.draft.beforeImages);
       state.draft.beforeImages[bid] = '';
       if (!saveDraft()) {
@@ -5109,8 +5223,18 @@ function onStep2Click(e){
         return;
       }
       updateRoomRow(bid);
-      showToast(DEFAULT_BEFORE_IMAGES[bid] ? ROOMS[bid].name + ' Before 사진을 기본 실사로 되돌렸어요' : ROOMS[bid].name + ' Before 사진을 뺐어요');
+      showToast(DEFAULT_BEFORE_IMAGES[bid] ? RRb.name + ' Before 사진을 기본 실사로 되돌렸어요' : RRb.name + ' Before 사진을 뺐어요');
     }
+    return;
+  }
+  var rdel = e.target.closest('[data-room-del]');
+  if (rdel) {
+    removeQuoteRoom(rdel.dataset.roomDel);
+    return;
+  }
+  var radd = e.target.closest('#roomAddBtn');
+  if (radd) {
+    addQuoteRoomFromInput();
     return;
   }
   var add = e.target.closest('#addProcBtn');
@@ -5685,6 +5809,9 @@ function bindStaticEvents(){
   if (stepBody) {
     stepBody.addEventListener('input', function(e){ if (state.step === 2) onStep2Input(e); });
     stepBody.addEventListener('change', function(e){ if (state.step === 2) onStep2Change(e); });
+    stepBody.addEventListener('keydown', function(e){
+      if (e.key === 'Enter' && e.target && e.target.id === 'roomAddInput') { e.preventDefault(); addQuoteRoomFromInput(); }
+    });
     stepBody.addEventListener('click', function(e){
       var tp = e.target.closest && e.target.closest('[data-theme-pick]');
       if (tp) { selectTheme(tp.dataset.themePick); return; }
