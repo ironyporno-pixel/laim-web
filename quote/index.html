@@ -1652,7 +1652,7 @@ html[data-share-pending] #consumerView{display:none !important}
 
   <header class="hero">
     <p class="hero-concept reveal" id="heroConcept">웜 미니멀 우드</p>
-    <h1 class="hero-customer reveal" id="heroCustomer">신동엽 고객님</h1>
+    <h1 class="hero-customer reveal" id="heroCustomer">신동엽 오너님</h1>
     <p class="hero-site reveal d1"><span id="heroSiteName">잠실 주공5단지</span> <span id="heroUnit">502동 1403호</span></p>
     <p class="hero-spec reveal d1" id="heroSpec">34평형 (112㎡) · C타입</p>
     <p class="hero-period reveal d1" id="heroPeriod">2026. 01. 05 — 2026. 02. 09 (총 5주)</p>
@@ -5331,7 +5331,7 @@ function renderConsumer(){
   $('#heroConcept').textContent = q.concept || '';
   $('#heroConcept').style.display = q.concept ? '' : 'none';
   $('#heroSiteName').textContent = q.site || '';
-  if ($('#heroCustomer')) $('#heroCustomer').textContent = (q.customer ? String(q.customer).replace(/\s*고객님\s*$/, '') + ' 고객님' : '신동엽 고객님');
+  if ($('#heroCustomer')) $('#heroCustomer').textContent = (q.customer ? String(q.customer).replace(/\s*(고객님|오너님)\s*$/, '') + ' 오너님' : '신동엽 오너님');
   $('#heroUnit').textContent = q.unit || '';
   $('#heroSpec').textContent = specLine(q);
   $('#heroPeriod').textContent = periodText(q);
