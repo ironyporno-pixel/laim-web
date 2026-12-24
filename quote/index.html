@@ -129,6 +129,7 @@ h1,h2,h3,h4,p,dl,dd{margin:0}
 .photo-frame{position:relative;aspect-ratio:4/3;overflow:hidden;border-radius:22px;background:linear-gradient(135deg,var(--stage-a),var(--stage-b));isolation:isolate}
 .photo-frame img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
 .photo-frame::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,16,10,0) 52%,rgba(20,16,10,.46) 100%);pointer-events:none;z-index:1}
+.gallery-note{font-size:calc(13.5px * var(--type-scale, 1));font-weight:400;color:var(--ink-3);line-height:1.6;margin:12px 4px 0;letter-spacing:-.003em}
 .photo-chip{position:absolute;left:14px;top:14px;z-index:2;font-size:calc(13px * var(--type-scale, 1));font-weight:500;letter-spacing:.01em;color:#FFFDF8;background:rgba(28,26,23,.58);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:7px 12px;border-radius:999px;line-height:1.2}
 .photo-caption{position:absolute;left:18px;right:18px;bottom:15px;z-index:2;color:#FFFDF8;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;pointer-events:none}
 .photo-caption b{display:block;font-family:var(--sans);font-size:calc(22px * var(--type-scale, 1));font-weight:500;letter-spacing:-.02em;line-height:1.28;text-shadow:0 2px 14px rgba(0,0,0,.42)}
@@ -1204,7 +1205,7 @@ html[data-theme="mono"] .sheet-close{border:1px solid var(--line)}
   <section class="block reveal" id="galleryBlock">
     <div class="sec-head">
       <h2 class="sec-title" id="galleryTitle">완성된 집 미리 보기</h2>
-      <p class="sec-desc" id="galleryDesc">공간 이름을 누르면 실제 완성 모습을 고화질 실사 사진으로 차분하게 둘러볼 수 있어요. 거실과 주방은 사진을 좌우로 밀어 시공 전(Before)과 완성 후(After)를 나란히 비교해 볼 수 있고, 사진 아래에는 그 공간에 어울리는 자재와 조명 무드를 상냥하게 정리해 두었어요.</p>
+      <p class="sec-desc" id="galleryDesc">공간 이름을 누르면 각 공간의 분위기(무드)를 사진으로 미리 확인할 수 있어요. 사진은 분위기를 확인하기 위한 연출 이미지이며, 거실과 주방은 좌우로 밀어 시공 전(Before)과 무드(After)를 비교해 볼 수 있어요.</p>
     </div>
     <div class="gallery-card">
       <div class="photo-stage">
@@ -1214,9 +1215,9 @@ html[data-theme="mono"] .sheet-close{border:1px solid var(--line)}
             <img class="compare-img" id="roomBeforePhoto" src="images/before_living.jpg" alt="거실 시공 전 사진" loading="lazy" decoding="async">
           </div>
           <div class="compare-divider" id="compareDivider" hidden role="slider" tabindex="0" aria-label="Before와 After 비교 위치" aria-valuemin="0" aria-valuemax="100" aria-valuenow="55"><span class="compare-handle" aria-hidden="true">↔</span></div>
-          <div class="photo-chip" id="photoChip">기본 AI 실사</div>
+          <div class="photo-chip" id="photoChip">무드 연출 이미지</div>
           <div class="compare-chip cb-before" id="compareChipBefore" hidden>Before · 시공 전</div>
-          <div class="compare-chip cb-after" id="compareChipAfter" hidden>After · 완성</div>
+          <div class="compare-chip cb-after" id="compareChipAfter" hidden>After · 무드</div>
           <div class="photo-caption">
             <div><b id="photoRoomName">거실</b><span id="photoRoomMood">해 질 무렵 빛이 머무는 중심 공간</span></div>
             <span class="photo-count" id="photoCount">01 / 05</span>
@@ -1227,6 +1228,7 @@ html[data-theme="mono"] .sheet-close{border:1px solid var(--line)}
       <div class="room-tabs" id="roomTabs" role="group" aria-label="공간별 실사 미리 보기"></div>
       <div class="mood" id="mood" aria-live="polite"></div>
     </div>
+    <p class="gallery-note" id="galleryNote">사진은 공간의 분위기를 확인하기 위한 연출 이미지예요. 실제 자재와 시공 디테일은 상담과 철거 후 현장 상태에 따라 하나씩 정해집니다.</p>
   </section>
 
   <!-- 실전 추가공사 토글 -->
@@ -1902,7 +1904,7 @@ function normalizeRoomImages(imgs){
 var PAGE_DEFAULT = {
   hero: { label:'총 견적 금액', note:'부가세 별도', cue:'아래로 내려 완성될 우리 집을 사진으로 둘러보세요',
           showGrade:true, gradeLabel:'예산 맞춤 비교', gradeHint:'탭해서 등급별 총액과 자재 차이를 비교해 보세요' },
-  gallery: { show:true, title:'완성된 집 미리 보기', desc:'공간 이름을 누르면 실제 완성 모습을 고화질 실사 사진으로 차분하게 둘러볼 수 있어요. 거실과 주방은 사진을 좌우로 밀어 시공 전(Before)과 완성 후(After)를 나란히 비교해 볼 수 있고, 사진 아래에는 그 공간에 어울리는 자재와 조명 무드를 상냥하게 정리해 두었어요.' },
+  gallery: { show:true, title:'완성된 집 미리 보기', desc:'공간 이름을 누르면 각 공간의 분위기(무드)를 사진으로 미리 확인할 수 있어요. 사진은 분위기를 확인하기 위한 연출 이미지이며, 거실과 주방은 좌우로 밀어 시공 전(Before)과 무드(After)를 비교해 볼 수 있어요.' },
   options: { show:true, title:'실전 추가공사 골라 담기', desc:'현장에서 자주 묻는 추가공사 항목이에요. 스위치를 켜고 끄면 총 예상 금액이 바로 바뀌어요.' },
   processes: { show:true, title:'공정별 견적 살펴보기', desc:'궁금한 공정을 누르면 단계별 세부 시공 카드가 펼쳐져요. 단계마다 소요 일수·핵심 체크포인트·금액 비중을 볼 수 있고, [실사 이미지 보기]를 누르면 실제 사진도 크게 확인할 수 있어요.' },
   cons: { show:true, title:'함께 더 고민해 볼 부분', desc:'상담에서 아직 정하지 못한 부분을 AI가 골라 두었어요. 신경 쓰이는 항목을 체크해 두면 상담 신청에 함께 담겨요.' },
@@ -3201,7 +3203,7 @@ function paintRoomPhoto(q, id){
       if (DEFAULT_ROOM_IMAGES[id]) img.src = DEFAULT_ROOM_IMAGES[id];
     };
     img.src = src;
-    img.alt = R.name + ' 완성 실사 인테리어 미리 보기';
+    img.alt = R.name + ' 공간 무드 연출 이미지';
   }
   var bimg = $('#roomBeforePhoto');
   if (bimg) {
@@ -3215,7 +3217,7 @@ function paintRoomPhoto(q, id){
   [cb, cd, hint, c1, c2].forEach(function(el){ if (el) el.hidden = !hasBefore; });
   if (chip) {
     if (chip.hidden !== hasBefore) chip.hidden = hasBefore;
-    chip.textContent = custom ? '관리자 설정 사진' : '기본 AI 실사';
+    chip.textContent = custom ? '관리자 설정 사진' : '무드 연출 이미지';
   }
   if (hasBefore) setComparePos(state.comparePos);
   else if (frame && frame.style && frame.style.setProperty) frame.style.setProperty('--p', '50%');
