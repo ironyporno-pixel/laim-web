@@ -42,3 +42,7 @@
 /app/room/:roomId/        /app/  200
 /app/terms/:slug          /app/  200
 /app/terms/:slug/         /app/  200
+
+# 견적 스튜디오 소개 랜딩 짧은 주소
+/intro      /quote-intro/  302
+/intro/     /quote-intro/  302
