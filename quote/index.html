@@ -834,6 +834,7 @@ body[data-season="none"] .season-fx,body:not([data-season]) .season-fx{display:n
 @media (prefers-reduced-motion: reduce){
   body[data-season]::before{animation:none}
   .season-fx{display:none}
+  body[data-season="xmas"] .season-fx,body[data-season="xmasnight"] .season-fx,html[data-theme="xmasnight"] .season-fx{display:block}
 }
 /* 대분류 접힘·체크 묶음 (관리자 STEP 2) */
 .pgroup{margin-bottom:14px}
@@ -5225,7 +5226,10 @@ function startSeasonFx(fx){
   var ctx = cv.getContext && cv.getContext('2d');
   if (ctx && seasonAnim.w) ctx.clearRect(0, 0, seasonAnim.w, seasonAnim.h);
   if (!fx) return;
-  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var rmPref = false;
+  try { rmPref = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) {}
+  /* 동작 줄이기 설정이어도 크리스마스 산타·선물은 보여 준다 */
+  if (rmPref && fx !== 'santa' && fx !== 'xmasnight') return;
   if (!ctx) return;
   seasonResize();
   var w = seasonAnim.w, h = seasonAnim.h;
