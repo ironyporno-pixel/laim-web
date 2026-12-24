@@ -190,6 +190,7 @@ h1,h2,h3,h4,p,dl,dd{margin:0}
 .phead:active .pname{opacity:.65}
 .pname{display:block;font-family:var(--sans);font-size:calc(21px * var(--type-scale, 1));font-weight:500;letter-spacing:-.02em;line-height:1.36;transition:opacity .2s var(--ease)}
 .phead .psum{display:none !important}
+.pdesc-full{margin:0 0 14px;font-size:calc(15.5px * var(--type-scale, 1));font-weight:400;color:var(--ink-2);line-height:1.7;word-break:keep-all}
 #procDesc{display:none !important}
 .phead-main{display:block;min-width:0}
 .psum{display:-webkit-box;margin-top:5px;font-size:calc(15px * var(--type-scale, 1));font-weight:400;color:var(--ink-2);line-height:1.55;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -4069,6 +4070,7 @@ function renderProcesses(q){
       + '<span class="pmore"><span class="pmore-t on">견적 상세 보기</span><span class="pmore-t off">접기</span><span class="pchev" aria-hidden="true"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg></span></span>'
       + '</button>'
       + '<div class="pacc"><div class="pacc-in"><div class="pacc-body">'
+      + (p.summary ? '<p class="pdesc-full">' + esc(p.summary) + '</p>' : '')
       + stepsHtml
       + (items.length ? '<div class="pway"><h4>이런 점을 꼼꼼히 챙겨요</h4><ul class="pitems">' + items.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : '')
       + (p.way ? '<div class="pway"><h4>이렇게 진행해요</h4><p>' + esc(p.way) + '</p></div>' : '')
