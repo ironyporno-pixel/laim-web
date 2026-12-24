@@ -115,7 +115,7 @@ h1,h2,h3,h4,p,dl,dd{margin:0}
 .total-unit{font-family:var(--sans);font-size:calc(24px * var(--type-scale, 1));font-weight:400;letter-spacing:.01em;color:var(--ink-2)}
 .total-sub{margin-top:12px;font-size:calc(15.5px * var(--type-scale, 1));font-weight:400;letter-spacing:.005em;color:var(--ink-3)}
 .hero-cue{margin-top:24px;display:flex;align-items:center;gap:8px;padding:0 4px;font-size:calc(14px * var(--type-scale, 1));font-weight:400;letter-spacing:.01em;color:var(--ink-3)}
-.hero-cue svg{flex:0 0 auto;animation:cueBob 2.6s var(--ease) infinite}
+.hero-cue svg{flex:0 0 auto;animation:cueBob 2.6s var(--ease) 3}
 @keyframes cueBob{0%,100%{transform:translateY(0)}50%{transform:translateY(4px)}}
 
 .block{padding:36px 0 4px}
@@ -657,7 +657,7 @@ input[type=date]{text-align:left;min-width:0}
 /* =====================================================================
    시즌 테마 — 관리자에서 고르면 고객 견적서에 은은한 계절 효과
    ===================================================================== */
-.season-fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:70;display:none}
+.season-fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:70;display:none;transition:opacity .9s var(--ease)}
 body[data-season] .season-fx{display:block}
 body[data-season="none"] .season-fx{display:none}
 body[data-season]::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;transition:opacity 1.2s var(--ease);animation:seasonBreathe 11s ease-in-out infinite}
@@ -1287,6 +1287,138 @@ html[data-theme="mono"] .sheet-close{border:1px solid var(--line)}
 .ai-card .ghost-btn{margin-top:10px}
 .ai-note{font-size:calc(13px * var(--type-scale, 1));font-weight:400;color:var(--ink-3);line-height:1.58;margin-top:10px}
 
+/* =====================================================================
+   소비자 모션 연출 — 관리자에서 체크한 연출만 적용 (data-fx-*)
+   · 기본(모두 해제)이면 아래 규칙이 하나도 걸리지 않아 원래 모습 그대로
+   ===================================================================== */
+@keyframes edRise{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+@keyframes edDescRise{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+@keyframes edContentRise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes photoHeadlineInOut{0%{opacity:0;transform:translateY(calc(-50% + 12px))}12%{opacity:1;transform:translateY(-50%)}66%{opacity:1;transform:translateY(-50%)}100%{opacity:0;transform:translateY(calc(-50% - 8px))}}
+
+/* ① 느린 헤드카피 리빌 — 전환에만 숨 쉬는 위계 */
+#consumerView[data-fx-reveal="1"] .block.reveal{opacity:1 !important;transform:none !important;transition:none !important;animation:none !important}
+#consumerView[data-fx-reveal="1"] .hero .reveal{transition:opacity 1.4s cubic-bezier(.16,1,.3,1),transform 1.4s cubic-bezier(.16,1,.3,1)}
+#consumerView[data-fx-reveal="1"] .hero .reveal.d1{transition-delay:.12s}
+#consumerView[data-fx-reveal="1"] .hero .reveal.d2{transition-delay:.24s}
+#consumerView[data-fx-reveal="1"] .block.reveal .sec-title,
+#consumerView[data-fx-reveal="1"] .block.reveal .cta-lead{opacity:0;transform:translateY(26px);transition:opacity 1.5s cubic-bezier(.16,1,.3,1),transform 1.5s cubic-bezier(.16,1,.3,1);transition-delay:0s}
+#consumerView[data-fx-reveal="1"] .block.reveal.in .sec-title,
+#consumerView[data-fx-reveal="1"] .block.reveal.in .cta-lead{opacity:1;transform:none}
+#consumerView[data-fx-reveal="1"] .block.reveal .sec-desc{opacity:0;transform:translateY(20px);transition:opacity 1.35s cubic-bezier(.16,1,.3,1),transform 1.35s cubic-bezier(.16,1,.3,1);transition-delay:.16s}
+#consumerView[data-fx-reveal="1"] .block.reveal.in .sec-desc{opacity:1;transform:none}
+#consumerView[data-fx-reveal="1"] .block.reveal:not(.fx-done) .stagger-item.in{animation-delay:calc(var(--i,0) * 60ms + 340ms)}
+#consumerView[data-fx-reveal="1"] .block.reveal .gallery-card,
+#consumerView[data-fx-reveal="1"] .block.reveal .gallery-note,
+#consumerView[data-fx-reveal="1"] .block.reveal .option-summary,
+#consumerView[data-fx-reveal="1"] .block.reveal .cons-count,
+#consumerView[data-fx-reveal="1"] .block.reveal .cta-summary,
+#consumerView[data-fx-reveal="1"] .block.reveal .cta-btn,
+#consumerView[data-fx-reveal="1"] .block.reveal .cta-alt,
+#consumerView[data-fx-reveal="1"] .block.reveal .cta-note{opacity:0}
+#consumerView[data-fx-reveal="1"] .block.reveal.in .gallery-card,
+#consumerView[data-fx-reveal="1"] .block.reveal.in .gallery-note,
+#consumerView[data-fx-reveal="1"] .block.reveal.in .option-summary,
+#consumerView[data-fx-reveal="1"] .block.reveal.in .cons-count,
+#consumerView[data-fx-reveal="1"] .block.reveal.in .cta-summary,
+#consumerView[data-fx-reveal="1"] .block.reveal.in .cta-btn,
+#consumerView[data-fx-reveal="1"] .block.reveal.in .cta-alt,
+#consumerView[data-fx-reveal="1"] .block.reveal.in .cta-note{opacity:1;animation:edContentRise 1.15s cubic-bezier(.16,1,.3,1) .34s backwards}
+/* 모션 스타일 fade — 움직임 없이 느린 페이드만 */
+#consumerView[data-fx-reveal="1"][data-motion="fade"] .block.reveal .sec-title,
+#consumerView[data-fx-reveal="1"][data-motion="fade"] .block.reveal .cta-lead{transform:none;transition:opacity 1.45s ease;transition-delay:0s}
+#consumerView[data-fx-reveal="1"][data-motion="fade"] .block.reveal .sec-desc{transform:none;transition:opacity 1.3s ease;transition-delay:.16s}
+#consumerView[data-fx-reveal="1"][data-motion="fade"] .block.reveal.in .stagger-item.in{animation-name:fadeInOnly;animation-duration:1s;animation-timing-function:ease}
+#consumerView[data-fx-reveal="1"][data-motion="fade"] .block.reveal.in .gallery-card,
+#consumerView[data-fx-reveal="1"][data-motion="fade"] .block.reveal.in .gallery-note,
+#consumerView[data-fx-reveal="1"][data-motion="fade"] .block.reveal.in .option-summary,
+#consumerView[data-fx-reveal="1"][data-motion="fade"] .block.reveal.in .cons-count,
+#consumerView[data-fx-reveal="1"][data-motion="fade"] .block.reveal.in .cta-summary,
+#consumerView[data-fx-reveal="1"][data-motion="fade"] .block.reveal.in .cta-btn,
+#consumerView[data-fx-reveal="1"][data-motion="fade"] .block.reveal.in .cta-alt,
+#consumerView[data-fx-reveal="1"][data-motion="fade"] .block.reveal.in .cta-note{animation-name:fadeInOnly;animation-duration:1.15s;animation-timing-function:ease}
+/* 모션 스타일 slide — 옆으로 미끄러지며 정착 */
+#consumerView[data-fx-reveal="1"][data-motion="slide"] .block.reveal:not(.in) .sec-title,
+#consumerView[data-fx-reveal="1"][data-motion="slide"] .block.reveal:not(.in) .cta-lead,
+#consumerView[data-fx-reveal="1"][data-motion="slide"] .block.reveal:not(.in) .sec-desc{transform:translateX(26px)}
+#consumerView[data-fx-reveal="1"][data-motion="slide"] .block.reveal.in .stagger-item.in{animation-name:slideInOnly}
+#consumerView[data-fx-reveal="1"][data-motion="slide"] .block.reveal.in .gallery-card,
+#consumerView[data-fx-reveal="1"][data-motion="slide"] .block.reveal.in .gallery-note,
+#consumerView[data-fx-reveal="1"][data-motion="slide"] .block.reveal.in .option-summary,
+#consumerView[data-fx-reveal="1"][data-motion="slide"] .block.reveal.in .cons-count,
+#consumerView[data-fx-reveal="1"][data-motion="slide"] .block.reveal.in .cta-summary,
+#consumerView[data-fx-reveal="1"][data-motion="slide"] .block.reveal.in .cta-btn,
+#consumerView[data-fx-reveal="1"][data-motion="slide"] .block.reveal.in .cta-alt,
+#consumerView[data-fx-reveal="1"][data-motion="slide"] .block.reveal.in .cta-note{animation-name:slideInOnly}
+
+/* ③ 에디토리얼 숫자 — 큰 숫자는 더 크고 굵게, 작은 라벨과의 대비를 분명히 */
+#consumerView[data-fx-numbers="1"] .total-line{flex-wrap:wrap;row-gap:0}
+#consumerView[data-fx-numbers="1"] .total-num{font-size:calc(clamp(62px,19vw,96px) * var(--type-scale,1));font-weight:600;letter-spacing:-.04em}
+#consumerView[data-fx-numbers="1"] .total-unit{font-size:calc(20px * var(--type-scale,1));font-weight:500;letter-spacing:.02em;margin-left:4px}
+#consumerView[data-fx-numbers="1"] .total-label{font-size:calc(14px * var(--type-scale,1));letter-spacing:.06em}
+#consumerView[data-fx-numbers="1"] .gbtn small{font-size:calc(15.5px * var(--type-scale,1));font-weight:600;letter-spacing:-.02em}
+#consumerView[data-fx-numbers="1"] .gbtn b{font-size:calc(14px * var(--type-scale,1));font-weight:500;letter-spacing:.01em}
+#consumerView[data-fx-numbers="1"] .grade-label{font-size:calc(13px * var(--type-scale,1));letter-spacing:.05em}
+#consumerView[data-fx-numbers="1"] .grade-label span{font-size:calc(12px * var(--type-scale,1))}
+#consumerView[data-fx-numbers="1"] .pnum{font-size:calc(27px * var(--type-scale,1));font-weight:600}
+#consumerView[data-fx-numbers="1"] .punit{font-size:calc(12.5px * var(--type-scale,1))}
+#consumerView[data-fx-numbers="1"] .steps-summary{font-size:calc(13px * var(--type-scale,1))}
+#consumerView[data-fx-numbers="1"] .steps-summary b{font-size:calc(15px * var(--type-scale,1));font-weight:600}
+#consumerView[data-fx-numbers="1"] .opt-amt b{font-size:calc(21px * var(--type-scale,1));font-weight:600}
+#consumerView[data-fx-numbers="1"] .opt-amt span{font-size:calc(12.5px * var(--type-scale,1))}
+#consumerView[data-fx-numbers="1"] .step-amt{font-size:calc(17.5px * var(--type-scale,1));font-weight:600}
+#consumerView[data-fx-numbers="1"] .tl-week strong{font-size:calc(34px * var(--type-scale,1));font-weight:600}
+
+/* ④ 사진 위 헤드카피 — 공간 사진 위에 무드 문구 한 줄이 천천히 페이드 인/아웃 */
+.photo-headline{display:none;position:absolute;left:0;right:0;top:50%;z-index:2;margin:0;padding:26px 22px;transform:translateY(-50%);font-family:var(--sans);font-size:calc(clamp(17px,4.6vw,24px) * var(--type-scale,1));font-weight:500;letter-spacing:-.02em;line-height:1.38;color:#FFFDF8;text-shadow:0 2px 16px rgba(0,0,0,.6),0 1px 3px rgba(0,0,0,.45);word-break:keep-all;overflow-wrap:break-word;pointer-events:none;opacity:0;background:linear-gradient(90deg,rgba(10,8,6,.46) 0%,rgba(10,8,6,.26) 45%,rgba(10,8,6,0) 82%)}
+#consumerView[data-fx-headline="1"] .photo-headline{display:block}
+#consumerView[data-fx-headline="1"] .photo-headline.is-playing{animation:photoHeadlineInOut 6.6s cubic-bezier(.4,0,.2,1) both}
+#consumerView[data-fx-headline="1"][data-motion="off"] .photo-headline{opacity:1;transform:translateY(-50%);animation:none !important}
+
+/* 모션 줄이기 — 연출 4종도 모두 즉시·정적으로 */
+@media (prefers-reduced-motion: reduce){
+  #consumerView[data-fx-reveal="1"] .block.reveal{opacity:1 !important;transform:none !important}
+  #consumerView[data-fx-reveal="1"] .block.reveal .sec-title,
+  #consumerView[data-fx-reveal="1"] .block.reveal .sec-desc,
+  #consumerView[data-fx-reveal="1"] .block.reveal .cta-lead,
+  #consumerView[data-fx-reveal="1"] .block.reveal .gallery-card,
+  #consumerView[data-fx-reveal="1"] .block.reveal .gallery-note,
+  #consumerView[data-fx-reveal="1"] .block.reveal .option-summary,
+  #consumerView[data-fx-reveal="1"] .block.reveal .cons-count,
+  #consumerView[data-fx-reveal="1"] .block.reveal .cta-summary,
+  #consumerView[data-fx-reveal="1"] .block.reveal .cta-btn,
+  #consumerView[data-fx-reveal="1"] .block.reveal .cta-alt,
+  #consumerView[data-fx-reveal="1"] .block.reveal .cta-note{opacity:1 !important;transform:none !important;transition:none !important;animation:none !important}
+  #consumerView[data-fx-reveal="1"] .block.reveal .stagger-item{opacity:1 !important;transform:none !important;transition:none !important;animation:none !important}
+  .photo-headline{opacity:1 !important;transform:translateY(-50%) !important;animation:none !important}
+  .hero-cue svg{animation:none !important}
+}
+
+/* 멈춤·원화 — 읽는 구역으로 들어가면 계속 움직이는 요소가 자리 양보 */
+body.cue-stop .hero-cue svg{animation:none !important}
+body.motion-calm .hero-cue svg{animation:none !important}
+body.motion-calm[data-season]::before{animation-play-state:paused}
+body.motion-calm .xmas-bg .xg-stars{animation-play-state:paused}
+body.motion-calm .xmas-bg .xg-trees .xg-l{animation-play-state:paused}
+body.motion-calm .season-fx{opacity:.2}
+
+/* 관리자 — 모션 연출 체크 칩 */
+.fx-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
+.fx-chip.is-active{background:var(--ink);color:var(--bg);box-shadow:0 6px 16px rgba(28,26,23,.18)}
+.fx-chip.is-active small{color:var(--bg);opacity:.76}
+.fx-chip.is-active span::before{content:'✓ ';font-weight:600}
+.fx-chip-basic.is-active{background:var(--bronze-tint);color:var(--bronze-ink);box-shadow:0 6px 16px rgba(122,95,65,.12)}
+.fx-chip-basic.is-active small{color:var(--bronze-ink);opacity:.86}
+.design-preview[data-fx-reveal="1"] .dp-sample.dp-play{animation:none}
+.design-preview[data-fx-reveal="1"] .dp-sample.dp-play .dp-title{animation:edRise 1.4s cubic-bezier(.16,1,.3,1) both}
+.design-preview[data-fx-reveal="1"] .dp-sample.dp-play .dp-desc{animation:edDescRise 1.3s cubic-bezier(.16,1,.3,1) .16s both}
+.design-preview[data-motion="off"] .dp-sample *{animation:none !important}
+.dp-sample .dp-total{display:flex;align-items:baseline;gap:4px;margin-top:10px;font-family:var(--num);font-weight:500}
+.dp-sample .dp-total b{font-size:calc(30px * var(--type-scale,1));font-weight:600;line-height:1.05;letter-spacing:-.03em;font-variant-numeric:tabular-nums lining-nums}
+.dp-sample .dp-total span{font-size:calc(13.5px * var(--type-scale,1));font-weight:400;color:var(--ink-3)}
+.design-preview[data-fx-numbers="1"] .dp-sample .dp-total b{font-size:calc(40px * var(--type-scale,1));font-weight:700;letter-spacing:-.04em}
+.design-preview[data-fx-numbers="1"] .dp-sample .dp-total span{font-size:calc(12px * var(--type-scale,1));letter-spacing:.04em}
+
 </style>
 </head>
 <body data-mode="consumer">
@@ -1344,6 +1476,7 @@ html[data-theme="mono"] .sheet-close{border:1px solid var(--line)}
           <div class="photo-chip" id="photoChip">무드 연출 이미지</div>
           <div class="compare-chip cb-before" id="compareChipBefore" hidden>Before · 시공 전</div>
           <div class="compare-chip cb-after" id="compareChipAfter" hidden>After · 무드</div>
+          <p class="photo-headline" id="photoHeadline" aria-hidden="true"></p>
           <div class="photo-caption">
             <div><b id="photoRoomName">거실</b><span id="photoRoomMood">해 질 무렵 빛이 머무는 중심 공간</span></div>
             <span class="photo-count" id="photoCount">01 / 05</span>
@@ -2053,8 +2186,34 @@ var DESIGN_OPTIONS = {
   }
 };
 var DESIGN_DEFAULT = { font:'gothic', scale:'large', spacing:'relaxed', motion:'stagger' };
+/* 모션 연출 4종 — 관리자에서 여러 개 체크. 모두 해제하면 '기본(지금 모습)' */
+var MOTION_FX_ORDER = ['editorialReveal','countUp','editorialNumbers','photoHeadline'];
+var MOTION_FX_LABELS = {
+  editorialReveal: { label:'① 느린 헤드카피 리빌', desc:'제목이 천천히 떠올라 정착' },
+  countUp: { label:'② 금액 셈 올라가기', desc:'총액이 0에서 올라감' },
+  editorialNumbers: { label:'③ 에디토리얼 숫자', desc:'큰 숫자·작은 라벨 대비' },
+  photoHeadline: { label:'④ 사진 위 헤드카피', desc:'사진 위에 무드 문구가 천천히' }
+};
+var MOTION_FX_DEFAULT = { editorialReveal:true, countUp:true, editorialNumbers:false, photoHeadline:false };
+function defaultMotions(){
+  return { editorialReveal: MOTION_FX_DEFAULT.editorialReveal, countUp: MOTION_FX_DEFAULT.countUp, editorialNumbers: MOTION_FX_DEFAULT.editorialNumbers, photoHeadline: MOTION_FX_DEFAULT.photoHeadline };
+}
+/* 저장된 design 에 motions 가 없을 때(기존 견적서)만 새 기본값을 채운다. motions 객체가 있으면 네 값을 그대로 존중 */
+function normalizeMotions(m){
+  if (!m || typeof m !== 'object') return defaultMotions();
+  return {
+    editorialReveal: !!m.editorialReveal,
+    countUp: !!m.countUp,
+    editorialNumbers: !!m.editorialNumbers,
+    photoHeadline: !!m.photoHeadline
+  };
+}
+function motionsIsBasic(m){
+  m = m || {};
+  return !m.editorialReveal && !m.countUp && !m.editorialNumbers && !m.photoHeadline;
+}
 function defaultDesign(){
-  return { font: DESIGN_DEFAULT.font, scale: DESIGN_DEFAULT.scale, spacing: DESIGN_DEFAULT.spacing, motion: DESIGN_DEFAULT.motion };
+  return { font: DESIGN_DEFAULT.font, scale: DESIGN_DEFAULT.scale, spacing: DESIGN_DEFAULT.spacing, motion: DESIGN_DEFAULT.motion, motions: defaultMotions() };
 }
 function defaultRoomImages(){
   var o = {};
@@ -2067,7 +2226,8 @@ function normalizeDesign(d){
     font: DESIGN_OPTIONS.font[d.font] ? d.font : DESIGN_DEFAULT.font,
     scale: DESIGN_OPTIONS.scale[d.scale] ? d.scale : DESIGN_DEFAULT.scale,
     spacing: DESIGN_OPTIONS.spacing[d.spacing] ? d.spacing : DESIGN_DEFAULT.spacing,
-    motion: DESIGN_OPTIONS.motion[d.motion] ? d.motion : DESIGN_DEFAULT.motion
+    motion: DESIGN_OPTIONS.motion[d.motion] ? d.motion : DESIGN_DEFAULT.motion,
+    motions: normalizeMotions(d.motions)
   };
 }
 function normalizeRoomImages(imgs){
@@ -3246,24 +3406,41 @@ function animateTotal(el, target, quick){
   cancelAnimationFrame(countRaf);
   var rm = false;
   try { rm = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+  var cv = $('#consumerView');
+  var fxOff = !!(cv && cv.dataset && cv.dataset.motion === 'off');
+  var fxCount = !!(cv && cv.dataset && cv.dataset.fxCount === '1');
   var txt = String(el.textContent || '').replace(/[^\d]/g, '');
   var from = txt ? Number(txt) : 0;
-  if (rm || !isFinite(from)) { el.textContent = fmt(target); return; }
-  /* 모노 템플릿: 처음 열릴 때 금액이 0에서 카운트업 */
+  if (rm || fxOff || !isFinite(from)) { el.textContent = fmt(target); return; }
   var theme = readTheme();
-  if (theme === 'mono' && el.dataset && el.dataset.counted !== '1') {
+  var first = el.dataset && el.dataset.counted !== '1';
+  var countedFromZero = false;
+  if (fxCount && first) {
+    /* 모션 ②: 첫 화면에서 테마와 관계없이 0 → 총액으로 셈 올라가기 */
     from = 0;
-    el.dataset.counted = '1';
+    countedFromZero = true;
+    if (el.dataset) el.dataset.counted = '1';
+  } else if (theme === 'mono' && first) {
+    /* 기본(모션 ② 꺼짐): 기존처럼 모노 템플릿에서만 0에서 카운트업 */
+    from = 0;
+    countedFromZero = true;
+    if (el.dataset) el.dataset.counted = '1';
   }
   if (from === target) { el.textContent = fmt(target); return; }
-  var dur = quick ? 650 : 1500;
-  if (theme === 'mono') dur = quick ? 950 : 1900;
-  else if (theme === 'gallery' || theme === 'linen') dur = quick ? 800 : 1800;
-  else if (theme === 'concrete') dur = quick ? 180 : 360;
+  var dur;
+  if (fxCount && countedFromZero) dur = quick ? 800 : 1900;
+  else {
+    dur = quick ? 650 : 1500;
+    if (theme === 'mono') dur = quick ? 950 : 1900;
+    else if (theme === 'gallery' || theme === 'linen') dur = quick ? 800 : 1800;
+    else if (theme === 'concrete') dur = quick ? 180 : 360;
+  }
+  if (fxCount && countedFromZero && !quick) dur = Math.max(1600, Math.min(2200, dur));
   var t0 = performance.now();
   function tick(now){
     var t = Math.min(1, (now - t0) / dur);
-    var e = 1 - Math.pow(1 - t, 3);
+    /* 셈 올라가기(②)는 초반에 차오르고 길게 정착하는 이징, 나머지는 기존 이징 */
+    var e = (fxCount && countedFromZero) ? (1 - Math.pow(1 - t, 4)) : (1 - Math.pow(1 - t, 3));
     el.textContent = fmt(Math.round(from + (target - from) * e));
     if (t < 1) countRaf = requestAnimationFrame(tick);
   }
@@ -3411,6 +3588,16 @@ function paintRoomPhoto(q, id){
   if (hasBefore) setComparePos(state.comparePos);
   else if (frame && frame.style && frame.style.setProperty) frame.style.setProperty('--p', '50%');
 }
+function playPhotoHeadline(){
+  var cv = $('#consumerView');
+  if (!cv || !cv.dataset || cv.dataset.fxHeadline !== '1') return;
+  if (cv.dataset.motion === 'off') return;
+  var hl = $('#photoHeadline');
+  if (!hl || !hl.textContent) return;
+  hl.classList.remove('is-playing');
+  if (hl.offsetWidth !== undefined) void hl.offsetWidth;
+  hl.classList.add('is-playing');
+}
 function selectRoom(id, opts){
   opts = opts || {};
   var q = displayQuote(state.preview ? state.draft : state.published);
@@ -3446,6 +3633,8 @@ function selectRoom(id, opts){
     if (title) title.textContent = R.name;
     if (moodLine) moodLine.textContent = R.short || '';
     if (count) count.textContent = R.no + ' / ' + pad2no(rooms.length);
+    var hl = $('#photoHeadline');
+    if (hl) hl.textContent = R.short || R.name || '';
     paintMood();
   }
   function playPhoto(){
@@ -3458,6 +3647,8 @@ function selectRoom(id, opts){
   if (opts.silent || motionOff || prev === id) {
     paintContent();
     if (opts.animate) playPhoto();
+    var gb = $('#galleryBlock');
+    if (gb && gb.classList && gb.classList.contains('in')) playPhotoHeadline();
     return;
   }
   if (frame) frame.classList.remove('is-entering');
@@ -3465,6 +3656,7 @@ function selectRoom(id, opts){
   selectRoom._t = setTimeout(function(){
     paintContent();
     playPhoto();
+    playPhotoHeadline();
   }, 170);
 }
 
@@ -3482,7 +3674,17 @@ function applyConsumerDesign(q){
     cv.dataset.font = d.font;
     cv.dataset.scale = d.scale;
     cv.dataset.spacing = d.spacing;
+    var prevFxCount = cv.dataset.fxCount;
     cv.dataset.motion = d.motion;
+    var fxOff = d.motion === 'off';
+    cv.dataset.fxReveal = (!fxOff && d.motions.editorialReveal) ? '1' : '0';
+    cv.dataset.fxCount = (!fxOff && d.motions.countUp) ? '1' : '0';
+    cv.dataset.fxNumbers = d.motions.editorialNumbers ? '1' : '0';
+    cv.dataset.fxHeadline = d.motions.photoHeadline ? '1' : '0';
+    if (cv.dataset.fxCount === '1' && prevFxCount !== '1') {
+      var ht2 = $('#heroTotal');
+      if (ht2 && ht2.dataset) delete ht2.dataset.counted;
+    }
   }
   if (cv.style && cv.style.setProperty) {
     cv.style.setProperty('--type-scale', String(DESIGN_OPTIONS.scale[d.scale].factor));
@@ -3491,6 +3693,45 @@ function applyConsumerDesign(q){
 }
 /* ---------- 시즌 테마 효과 (파티클 캔버스) ---------- */
 var seasonAnim = { raf:0, fx:'', parts:[], w:0, h:0, dpr:1, t:0 };
+/* 읽는 구역(히어로를 벗어난 지점)에서는 계속 움직이는 요소를 멈추고 원화한다 */
+var calmState = { calm:false, cue:false, pending:false };
+function seasonCanRun(){
+  if (!seasonAnim.fx) return false;
+  if (document.hidden) return false;
+  if (calmState.calm) return false;
+  return true;
+}
+function seasonPause(){
+  if (seasonAnim.raf) { try { cancelAnimationFrame(seasonAnim.raf); } catch (e) {} seasonAnim.raf = 0; }
+  seasonAnim.t = 0;
+}
+function seasonResume(){
+  if (seasonAnim.raf || !seasonAnim.fx) return;
+  if (!seasonCanRun()) return;
+  seasonAnim.t = 0;
+  seasonAnim.raf = requestAnimationFrame(seasonStep);
+}
+function updateMotionCalm(){
+  var doc = document.documentElement || {};
+  var y = window.pageYOffset || doc.scrollTop || (document.body && document.body.scrollTop) || 0;
+  var vh = window.innerHeight || doc.clientHeight || 800;
+  var body = document.body;
+  if (body && body.classList) {
+    if (!calmState.cue && y > 8) { calmState.cue = true; body.classList.add('cue-stop'); }
+    var calm = y >= Math.round(vh * 0.7);
+    if (calm !== calmState.calm) {
+      calmState.calm = calm;
+      body.classList.toggle('motion-calm', calm);
+    }
+  }
+  if (calmState.calm) seasonPause();
+  else seasonResume();
+}
+function onMotionScroll(){
+  if (calmState.pending) return;
+  calmState.pending = true;
+  requestAnimationFrame(function(){ calmState.pending = false; updateMotionCalm(); });
+}
 function seasonRand(a, b){ return a + Math.random() * (b - a); }
 function seasonMakePart(fx, w, h, fromTop){
   var p = { x: seasonRand(-20, w + 20), y: fromTop ? seasonRand(-h * 0.4, -10) : seasonRand(0, h) };
@@ -3644,6 +3885,7 @@ function seasonStep(now){
   var cv = $('#seasonFx');
   var ctx = cv && cv.getContext ? cv.getContext('2d') : null;
   if (!ctx || !seasonAnim.fx) { seasonAnim.raf = 0; return; }
+  if (!seasonCanRun()) { seasonAnim.raf = 0; return; }
   var dt = Math.min(2.4, (now - (seasonAnim.t || now)) / 16.67);
   seasonAnim.t = now;
   if (!dt || dt < 0) dt = 1;
@@ -3742,7 +3984,7 @@ function startSeasonFx(fx){
   seasonAnim.stars = null;
   if (fx === 'santa' || fx === 'xmasnight') loadSantaImages();
   if (fx === 'xmasnight') { seasonAnim.bokeh = null; }
-  seasonAnim.raf = requestAnimationFrame(seasonStep);
+  if (seasonCanRun()) seasonAnim.raf = requestAnimationFrame(seasonStep);
 }
 var _seasonOnResize = null;
 window.addEventListener('resize', function(){
@@ -3756,7 +3998,8 @@ function applyConsumerSeason(q){
   if (state.mode !== 'consumer') id = 'none';
   else if (readTheme() === 'xmasnight') id = 'xmasnight';
   document.body.dataset.season = id;
-  startSeasonFx(seasonInfo(id).fx);
+  var fx = (id === 'xmasnight') ? 'xmasnight' : seasonInfo(id).fx;
+  startSeasonFx(fx);
 }
 function preloadRoomImages(){
   if (typeof Image !== 'function') return;
@@ -4615,6 +4858,30 @@ function designChipGroupHTML(kind, current){
     return '<button type="button" class="dchip' + (active ? ' is-active' : '') + '" data-design-kind="' + kind + '" data-design-val="' + k + '" aria-pressed="' + (active ? 'true' : 'false') + '"><span>' + esc(O.label) + '</span>' + (O.desc ? '<small>' + esc(O.desc) + '</small>' : '') + '</button>';
   }).join('') + '</div>';
 }
+function designFxGroupHTML(motions){
+  var m = normalizeMotions(motions);
+  var basic = motionsIsBasic(m);
+  var btns = '<button type="button" class="dchip fx-chip fx-chip-basic' + (basic ? ' is-active' : '') + '" data-fx-val="basic" aria-pressed="' + (basic ? 'true' : 'false') + '"><span>기본(지금 모습)</span><small>체크 모두 해제 · 원래 모습</small></button>';
+  MOTION_FX_ORDER.forEach(function(k){
+    var O = MOTION_FX_LABELS[k];
+    var on = !!m[k];
+    btns += '<button type="button" class="dchip fx-chip' + (on ? ' is-active' : '') + '" data-fx-val="' + k + '" aria-pressed="' + (on ? 'true' : 'false') + '"><span>' + esc(O.label) + '</span><small>' + esc(O.desc) + '</small></button>';
+  });
+  return '<div class="design-block" data-fx-block><p class="fld-label">모션 연출 체크 (여러 개 켜기)</p>'
+    + '<p class="design-hint">체크한 연출만 고객 화면에 적용돼요. 하나도 체크하지 않거나 <b>기본(지금 모습)</b>을 누르면 원래 모습으로 돌아가요. 미리 보기나 발행으로 고객 화면에서 하나씩 확인해 보세요.</p>'
+    + '<div class="fx-chips" data-fx-group>' + btns + '</div></div>';
+}
+function syncFxChipUI(){
+  var d = normalizeDesign(state.draft && state.draft.design);
+  var m = d.motions;
+  var basic = motionsIsBasic(m);
+  $$('[data-fx-val]').forEach(function(b){
+    var v = b.dataset.fxVal;
+    var on = (v === 'basic') ? basic : !!m[v];
+    b.classList.toggle('is-active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
 function designEditorHTML(q){
   var d = normalizeDesign(q && q.design);
   var imgs = normalizeRoomImages(q && q.roomImages);
@@ -4659,14 +4926,17 @@ function designEditorHTML(q){
     + '<div class="design-block"><p class="fld-label">글자 크기</p>' + designChipGroupHTML('scale', d.scale) + '</div>'
     + '<div class="design-block"><p class="fld-label">여백 · 간격</p>' + designChipGroupHTML('spacing', d.spacing) + '</div>'
     + '<div class="design-block"><p class="fld-label">모션 스타일</p>' + designChipGroupHTML('motion', d.motion) + '</div>'
-    + '<div class="design-preview" id="designPreview" data-motion="' + d.motion + '">'
+    + designFxGroupHTML(d.motions)
+    + '<div class="design-preview" id="designPreview" data-motion="' + d.motion + '" data-fx-reveal="' + (d.motions.editorialReveal ? '1' : '0') + '" data-fx-count="' + (d.motions.countUp ? '1' : '0') + '" data-fx-numbers="' + (d.motions.editorialNumbers ? '1' : '0') + '" data-fx-headline="' + (d.motions.photoHeadline ? '1' : '0') + '">'
     + '<span class="dp-kicker">고객 화면 미리 보기</span>'
     + '<div class="dp-sample" id="designPreviewSample">'
     + '<p class="dp-title">완성된 집 미리 보기</p>'
     + '<p class="dp-desc">글꼴, 크기, 여백과 모션을 바꾸면 고객 화면에 이렇게 적용돼요.</p>'
+    + '<p class="dp-total"><b id="designPreviewTotal">6,320</b><span>만원</span></p>'
     + '</div></div>'
     + '</div>';
 }
+var previewCountRaf = 0;
 function syncDesignPreview(animate){
   var q = state.draft || {};
   var d = normalizeDesign(q.design);
@@ -4680,12 +4950,35 @@ function syncDesignPreview(animate){
       pv.style.setProperty('--sp-scale', String(DESIGN_OPTIONS.spacing[d.spacing].factor));
     }
   }
-  if (pv.dataset) pv.dataset.motion = d.motion;
+  if (pv.dataset) {
+    pv.dataset.motion = d.motion;
+    pv.dataset.fxReveal = d.motions.editorialReveal ? '1' : '0';
+    pv.dataset.fxCount = d.motions.countUp ? '1' : '0';
+    pv.dataset.fxNumbers = d.motions.editorialNumbers ? '1' : '0';
+    pv.dataset.fxHeadline = d.motions.photoHeadline ? '1' : '0';
+  }
   var sample = $('#designPreviewSample');
   if (sample && animate && sample.classList) {
     sample.classList.remove('dp-play');
     if (sample.offsetWidth !== undefined) void sample.offsetWidth;
     if (d.motion !== 'off') sample.classList.add('dp-play');
+  }
+  var totEl = $('#designPreviewTotal');
+  if (totEl) {
+    var rmP = false;
+    try { rmP = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+    if (previewCountRaf) { cancelAnimationFrame(previewCountRaf); previewCountRaf = 0; }
+    if (animate && d.motions.countUp && d.motion !== 'off' && !rmP) {
+      var t0P = performance.now(), durP = 1600;
+      (function tickP(now){
+        var tP = Math.min(1, (now - t0P) / durP);
+        var eP = 1 - Math.pow(1 - tP, 4);
+        totEl.textContent = fmt(Math.round(6320 * eP));
+        if (tP < 1) previewCountRaf = requestAnimationFrame(tickP);
+      })(t0P);
+    } else {
+      totEl.textContent = fmt(6320);
+    }
   }
 }
 function updateRoomRow(id){
@@ -6192,6 +6485,26 @@ function onStep2Click(e){
     if (gbody) gbody.hidden = !!col[gid2];
     return;
   }
+  var fchip = e.target.closest('[data-fx-val]');
+  if (fchip) {
+    var fv = fchip.dataset.fxVal;
+    state.draft.design = normalizeDesign(state.draft.design);
+    var fm = state.draft.design.motions;
+    if (fv === 'basic') {
+      fm.editorialReveal = false; fm.countUp = false; fm.editorialNumbers = false; fm.photoHeadline = false;
+    } else if (MOTION_FX_LABELS[fv]) {
+      fm[fv] = !fm[fv];
+    } else {
+      return;
+    }
+    saveDraft();
+    syncFxChipUI();
+    syncDesignPreview(true);
+    if (fv === 'basic') showToast('기본(지금 모습)으로 돌아갔어요');
+    else if (state.draft.design.motion === 'off' && !motionsIsBasic(fm)) showToast('모션 연출을 체크했어요 · 모션 스타일이 “모션 끄기”라 확인하려면 모션 스타일도 바꿔 주세요');
+    else showToast(fm[fv] ? '모션 연출을 켰어요 · 미리 보기에서 확인해 보세요' : '모션 연출을 꼈어요');
+    return;
+  }
   var dchip = e.target.closest('[data-design-kind]');
   if (dchip) {
     var kind = dchip.dataset.designKind, val = dchip.dataset.designVal;
@@ -6599,6 +6912,7 @@ function setMode(mode, initial){
   }
   updateBanner();
   if (!initial) window.scrollTo(0, 0);
+  updateMotionCalm();
 }
 
 function openLogin(){
@@ -6661,7 +6975,10 @@ function initReveal(){
       if (en.isIntersecting) {
         en.target.classList.add('in');
         $$('.stagger-item', en.target).forEach(function(el){ el.classList.add('in'); });
+        if (en.target.id === 'galleryBlock') playPhotoHeadline();
         io.unobserve(en.target);
+        /* 첫 등장 뒤에는 카드 재렌더 시 기존처럼 바로바로 뜨도록 지연을 되돌린다 */
+        setTimeout(function(){ en.target.classList.add('fx-done'); }, 4500);
       }
     });
   }, { threshold: 0.06, rootMargin: '0px 0px -4% 0px' });
@@ -6792,6 +7109,12 @@ function shareConsultRequest(text, payload){
 }
 
 function bindStaticEvents(){
+  // 스크롤·탭 전환에 따라 계속 움직이는 요소를 멈추고/재개한다
+  window.addEventListener('scroll', onMotionScroll, { passive: true });
+  window.addEventListener('resize', onMotionScroll, { passive: true });
+  document.addEventListener('visibilitychange', function(){
+    if (document.hidden) seasonPause(); else updateMotionCalm();
+  });
   // 숨은 관리자 입구: 푸터 브랜드 문구를 1초 이상 길게 누르면 관리자 로그인 게이트가 열린다
   var brand = $('#footBrand');
   if (brand){
@@ -6984,6 +7307,7 @@ function init(){
   preloadRoomImages();
   initReveal();
   setMode(state.mode, true);
+  updateMotionCalm();
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
