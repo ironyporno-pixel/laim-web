@@ -1647,6 +1647,7 @@ html[data-share-pending] #consumerView{display:none !important}
         <span class="ab-count" id="adminCount">9개 공정 포함 · 추천안 기준</span>
       </div>
       <button type="button" class="preview-btn" id="previewDraftBtn">미리 보기</button>
+      <button type="button" class="preview-btn" id="quickDraftBtn">임시 저장</button>
       <button type="button" class="next-btn" id="nextStepBtn">최종 확인으로 →</button>
     </div>
   </div>
@@ -7692,8 +7693,26 @@ function saveDraftQuote(){
   renderAdmin();
   window.scrollTo(0, 0);
   if (!res.ok) showToast('미리보기 환경이라 저장 없이 진행했어요');
-  else if (res.entry.isPublic) showToast('임시저장 완료 · 공개 중인 견적서를 최신 내용으로 바꿨어요');
-  else showToast('임시저장 완료 · 보관함에 차곡차곡 넣어 두었어요');
+  else if (res.entry.status === 'published') showToast('임시 저장 · 보관함에 최신 내용을 담아 두었어요');
+  else showToast('임시 저장 · 보관함에 작업 중으로 넣어 두었어요');
+}
+/* 하단 바 '임시 저장' — 화면에 그대로 머무으며 보관함에 저장(작업 중) */
+function quickSaveDraft(){
+  q_clean();
+  if (_autoSaveLibT) { clearTimeout(_autoSaveLibT); _autoSaveLibT = 0; }
+  var res = saveQuoteToLibrary(state.draft, { id: state.editingId, publish: false });
+  if (!res || !res.ok) { showToast('저장 공간이 부족해 임시 저장하지 못했어요'); return; }
+  state.editingId = res.id;
+  state.quotes = res.items;
+  state.draft = clone(res.quote);
+  if (res.entry.isPublic) { state.published = res.quote; state.publishedId = res.id; }
+  sess.set(SESS_EDIT, res.id);
+  var ctxEl = $('#editContext');
+  if (ctxEl) {
+    ctxEl.hidden = false;
+    ctxEl.innerHTML = '<span class="edit-chip-label">편집 중</span><span class="edit-chip-site">' + esc(siteLine({ site: res.entry.site, unit: res.entry.unit })) + '</span><button type="button" class="edit-chip-new" data-act="newquote">＋ 새 견적</button>';
+  }
+  showToast(res.entry.status === 'published' ? '임시 저장 · 보관함에 최신 내용을 담아 두었어요' : '임시 저장 · 보관함에 작업 중으로 넣어 두었어요');
 }
 
 /* ============================================================
@@ -8023,6 +8042,8 @@ function bindStaticEvents(){
     sess.remove(SESS_JUSTPUB);
     updateBanner();
   });
+  var qdb = $('#quickDraftBtn');
+  if (qdb) qdb.addEventListener('click', quickSaveDraft);
   var phClose = $('#phraseSheetClose');
   if (phClose) phClose.addEventListener('click', closePhraseSheet);
   var phBack = $('#phraseSheet');
