@@ -295,6 +295,8 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--lime-ink);outline-
 .plan-price strong{font-family:var(--num);font-size:27px;font-weight:700;letter-spacing:-.04em;line-height:1;color:var(--ink)}
 .plan-price span{font-size:13px;font-weight:500;color:var(--ink-2);white-space:nowrap}
 .plan-unit{margin-top:8px;font-size:13px;color:var(--ink-3);line-height:1.5;letter-spacing:-.01em}
+.plan-bonus{position:relative;margin-top:6px;padding-left:12px;font-size:13.5px;font-weight:600;color:var(--ink-2);line-height:1.5;letter-spacing:-.01em}
+.plan-bonus::before{content:"";position:absolute;left:1px;top:.66em;width:5px;height:5px;border-radius:50%;background:var(--lime)}
 .plan-notes{list-style:none;display:grid;gap:8px;margin-top:16px}
 .plan-notes li{position:relative;padding-left:16px;font-size:14px;color:var(--ink-2);line-height:1.6}
 .plan-notes li::before{content:"";position:absolute;left:2px;top:.68em;width:5px;height:5px;border-radius:50%;background:var(--lime)}
@@ -663,26 +665,31 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--lime-ink);outline-
           <div class="plan-head"><h3 class="plan-name">라이트</h3></div>
           <p class="plan-price"><strong class="num">5,500</strong><span>원 / 월</span></p>
           <p class="plan-unit">월 10건 발행 · 건당 550원</p>
+          <p class="plan-bonus">라임 급구 덤 2건</p>
         </article>
         <article class="plan">
           <div class="plan-head"><h3 class="plan-name">베이직</h3></div>
           <p class="plan-price"><strong class="num">9,000</strong><span>원 / 월</span></p>
           <p class="plan-unit">월 20건 발행 · 건당 450원</p>
+          <p class="plan-bonus">라임 급구 덤 4건</p>
         </article>
         <article class="plan is-rec">
           <div class="plan-head"><h3 class="plan-name">스탠다드</h3><span class="plan-rec">추천</span></div>
           <p class="plan-price"><strong class="num">12,000</strong><span>원 / 월</span></p>
           <p class="plan-unit">월 30건 발행 · 건당 400원</p>
+          <p class="plan-bonus">라임 급구 덤 6건</p>
         </article>
         <article class="plan">
           <div class="plan-head"><h3 class="plan-name">플러스</h3></div>
           <p class="plan-price"><strong class="num">18,000</strong><span>원 / 월</span></p>
           <p class="plan-unit">월 50건 발행 · 건당 360원</p>
+          <p class="plan-bonus">라임 급구 덤 10건</p>
         </article>
         <article class="plan is-unlimited">
           <div class="plan-head"><h3 class="plan-name">무제한</h3></div>
           <p class="plan-price"><strong class="num">29,000</strong><span>원 / 월</span></p>
           <p class="plan-unit">발행 건수 제한 없음 · 운영자 3명까지</p>
+          <p class="plan-bonus">라임 급구 덤 무제한</p>
         </article>
       </div>
       <ul class="plan-notes reveal">
@@ -690,6 +697,7 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--lime-ink);outline-
         <li>사업자등록 인증이 필요합니다.</li>
         <li>모든 등급에 운영자 1명이 포함되며, 추가 1명당 월 5,000원입니다.</li>
         <li>남은 건수는 다음 달로 이월되지 않습니다.</li>
+        <li>유료 플랜을 쓰면 라임 앱 안에서 견적 스튜디오가 열리고, 등급마다 급구 올리기 건수가 함께 드립니다. 급구는 라임 앱의 '급구로 올리기'(오늘·내일 바로 시작해야 하는 현장) 기능입니다.</li>
       </ul>
       <a class="btn btn-primary btn-block plan-cta" href="#contact">일주일 무료 체험</a>
     </div>
