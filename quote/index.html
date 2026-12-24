@@ -1096,17 +1096,17 @@ html[data-theme="mono"] .sheet-close{border:1px solid var(--line)}
     <p class="hero-spec reveal d1" id="heroSpec">34평형 (112㎡) · C타입</p>
     <p class="hero-period reveal d1" id="heroPeriod">2026. 01. 05 — 2026. 02. 09 (총 5주)</p>
     <div class="hero-total-card reveal d2">
-      <p class="total-label">총 견적 금액 <span>부가세 별도</span></p>
+      <p class="total-label" id="heroTotalLabel">총 견적 금액 <span id="heroTotalNote">부가세 별도</span></p>
       <p class="total-line"><span class="total-num" id="heroTotal">6,320</span><span class="total-unit">만원</span></p>
       <p class="total-sub" id="heroTotalSub">추천안 · 9개 공정 · 5주 공사</p>
       <p class="total-breakdown" id="heroBreakdown"></p>
       <div class="grade-box" id="gradeBox">
-        <p class="grade-label">예산 맞춤 비교 <span>탭해서 등급별 총액과 자재 차이를 비교해 보세요</span></p>
+        <p class="grade-label" id="gradeLabel">예산 맞춤 비교 <span id="gradeHint">탭해서 등급별 총액과 자재 차이를 비교해 보세요</span></p>
         <div class="grade-switch" id="gradeSwitch" role="group" aria-label="예산 맞춤 등급 비교"></div>
         <ul class="grade-mats" id="gradeMats"></ul>
       </div>
     </div>
-    <p class="hero-cue reveal d2">아래로 내려 완성될 우리 집을 사진으로 둘러보세요
+    <p class="hero-cue reveal d2" id="heroCue"><span id="heroCueText">아래로 내려 완성될 우리 집을 사진으로 둘러보세요</span>
       <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg>
     </p>
   </header>
@@ -1114,8 +1114,8 @@ html[data-theme="mono"] .sheet-close{border:1px solid var(--line)}
   <!-- 공간별 실사 인테리어 미리 보기 -->
   <section class="block reveal" id="galleryBlock">
     <div class="sec-head">
-      <h2 class="sec-title">완성된 집 미리 보기</h2>
-      <p class="sec-desc">공간 이름을 누르면 실제 완성 모습을 고화질 실사 사진으로 차분하게 둘러볼 수 있어요. 거실과 주방은 사진을 좌우로 밀어 시공 전(Before)과 완성 후(After)를 나란히 비교해 볼 수 있고, 사진 아래에는 그 공간에 어울리는 자재와 조명 무드를 상냥하게 정리해 두었어요.</p>
+      <h2 class="sec-title" id="galleryTitle">완성된 집 미리 보기</h2>
+      <p class="sec-desc" id="galleryDesc">공간 이름을 누르면 실제 완성 모습을 고화질 실사 사진으로 차분하게 둘러볼 수 있어요. 거실과 주방은 사진을 좌우로 밀어 시공 전(Before)과 완성 후(After)를 나란히 비교해 볼 수 있고, 사진 아래에는 그 공간에 어울리는 자재와 조명 무드를 상냥하게 정리해 두었어요.</p>
     </div>
     <div class="gallery-card">
       <div class="photo-stage">
@@ -1143,18 +1143,18 @@ html[data-theme="mono"] .sheet-close{border:1px solid var(--line)}
   <!-- 실전 추가공사 토글 -->
   <section class="block reveal" id="optionsBlock">
     <div class="sec-head">
-      <h2 class="sec-title">실전 추가공사 골라 담기</h2>
-      <p class="sec-desc">현장에서 자주 묻는 추가공사 항목이에요. 스위치를 켜고 끄면 총 예상 금액이 바로 바뀌어요.</p>
+      <h2 class="sec-title" id="optionsTitle">실전 추가공사 골라 담기</h2>
+      <p class="sec-desc" id="optionsDesc">현장에서 자주 묻는 추가공사 항목이에요. 스위치를 켜고 끄면 총 예상 금액이 바로 바뀌어요.</p>
     </div>
     <div class="opt-list" id="optionList"></div>
     <p class="option-summary" id="optionSummary"></p>
   </section>
 
   <!-- 세부 공정 견적 -->
-  <section class="block reveal">
+  <section class="block reveal" id="procBlock">
     <div class="sec-head">
-      <h2 class="sec-title">공정별 견적 살펴보기</h2>
-      <p class="sec-desc">궁금한 공정을 누르면 단계별 세부 시공 카드가 펼쳐져요. 단계마다 소요 일수·핵심 체크포인트·금액 비중을 볼 수 있고, [실사 이미지 보기]를 누르면 실제 사진도 크게 확인할 수 있어요.</p>
+      <h2 class="sec-title" id="procTitle">공정별 견적 살펴보기</h2>
+      <p class="sec-desc" id="procDesc">궁금한 공정을 누르면 단계별 세부 시공 카드가 펼쳐져요. 단계마다 소요 일수·핵심 체크포인트·금액 비중을 볼 수 있고, [실사 이미지 보기]를 누르면 실제 사진도 크게 확인할 수 있어요.</p>
     </div>
     <div class="process-list" id="processList"></div>
   </section>
@@ -1162,29 +1162,29 @@ html[data-theme="mono"] .sheet-close{border:1px solid var(--line)}
   <!-- 함께 더 고민해 볼 부분 -->
   <section class="block reveal" id="consBlock">
     <div class="sec-head">
-      <h2 class="sec-title">함께 더 고민해 볼 부분</h2>
-      <p class="sec-desc">상담에서 아직 정하지 못한 부분을 AI가 골라 두었어요. 신경 쓰이는 항목을 체크해 두면 상담 신청에 함께 담겨요.</p>
+      <h2 class="sec-title" id="consTitle">함께 더 고민해 볼 부분</h2>
+      <p class="sec-desc" id="consDesc">상담에서 아직 정하지 못한 부분을 AI가 골라 두었어요. 신경 쓰이는 항목을 체크해 두면 상담 신청에 함께 담겨요.</p>
     </div>
     <div class="cons-list" id="consList"></div>
     <p class="cons-count" id="consCount"></p>
   </section>
 
   <!-- 타임라인 -->
-  <section class="block reveal">
+  <section class="block reveal" id="timeBlock">
     <div class="sec-head">
-      <h2 class="sec-title">공사는 이렇게 진행돼요</h2>
-      <p class="sec-desc">주마다 어떤 공정이 이어지는지 가지런히 정리했어요.</p>
+      <h2 class="sec-title" id="timeTitle">공사는 이렇게 진행돼요</h2>
+      <p class="sec-desc" id="timeDesc">주마다 어떤 공정이 이어지는지 가지런히 정리했어요.</p>
     </div>
     <ol class="timeline" id="timelineList"></ol>
   </section>
 
   <!-- CTA -->
-  <section class="block cta-block reveal">
-    <p class="cta-lead">마음에 드셨다면, 이 견적으로<br>편하게 상담 이어 가 보세요.</p>
+  <section class="block cta-block reveal" id="ctaBlock">
+    <p class="cta-lead" id="ctaLead">마음에 드셨다면, 이 견적으로<br>편하게 상담 이어 가 보세요.</p>
     <p class="cta-summary" id="ctaSummary"></p>
     <a class="cta-btn" id="ctaConfirm" href="#" data-prompt="인테리어 견적 스튜디오 PRO에서 고른 조건(예산 등급·추가공사·고민 포인트)으로 상담을 이어 가고 싶어요.">이 견적으로 상담 시작하기</a>
     <a class="cta-alt" id="ctaAlt" href="#" hidden>문자로 상담 문의하기</a>
-    <p class="cta-note">부가세는 별도예요<br>최종 금액은 현장을 직접 살펴본 뒤 다듬어 드려요.</p>
+    <p class="cta-note" id="ctaNote">부가세는 별도예요<br>최종 금액은 현장을 직접 살펴본 뒤 다듬어 드려요.</p>
   </section>
 
   <footer class="foot">
@@ -1407,6 +1407,7 @@ function displayQuote(q){
     return c;
   });
   out.design = normalizeDesign(out.design);
+  out.page = normalizePage(out.page);
   out.roomImages = normalizeRoomImages(out.roomImages);
   out.beforeImages = normalizeBeforeImages(out.beforeImages);
   out.budgets = normalizeBudgets(out.budgets);
@@ -1760,6 +1761,96 @@ function normalizeRoomImages(imgs){
   });
   return out;
 }
+/* ---------- 화면 문구 · 섹션 편집 (관리자에서 전부 바꿈) ---------- */
+var PAGE_DEFAULT = {
+  hero: { label:'총 견적 금액', note:'부가세 별도', cue:'아래로 내려 완성될 우리 집을 사진으로 둘러보세요',
+          showGrade:true, gradeLabel:'예산 맞춤 비교', gradeHint:'탭해서 등급별 총액과 자재 차이를 비교해 보세요' },
+  gallery: { show:true, title:'완성된 집 미리 보기', desc:'공간 이름을 누르면 실제 완성 모습을 고화질 실사 사진으로 차분하게 둘러볼 수 있어요. 거실과 주방은 사진을 좌우로 밀어 시공 전(Before)과 완성 후(After)를 나란히 비교해 볼 수 있고, 사진 아래에는 그 공간에 어울리는 자재와 조명 무드를 상냥하게 정리해 두었어요.' },
+  options: { show:true, title:'실전 추가공사 골라 담기', desc:'현장에서 자주 묻는 추가공사 항목이에요. 스위치를 켜고 끄면 총 예상 금액이 바로 바뀌어요.' },
+  processes: { show:true, title:'공정별 견적 살펴보기', desc:'궁금한 공정을 누르면 단계별 세부 시공 카드가 펼쳐져요. 단계마다 소요 일수·핵심 체크포인트·금액 비중을 볼 수 있고, [실사 이미지 보기]를 누르면 실제 사진도 크게 확인할 수 있어요.' },
+  cons: { show:true, title:'함께 더 고민해 볼 부분', desc:'상담에서 아직 정하지 못한 부분을 AI가 골라 두었어요. 신경 쓰이는 항목을 체크해 두면 상담 신청에 함께 담겨요.' },
+  timeline: { show:true, title:'공사는 이렇게 진행돼요', desc:'주마다 어떤 공정이 이어지는지 가지런히 정리했어요.' },
+  cta: { show:true, lead:'마음에 드셨다면, 이 견적으로\n편하게 상담 이어 가 보세요.', btn:'', alt:'', note:'부가세는 별도예요\n최종 금액은 현장을 직접 살펴본 뒤 다듬어 드려요.' },
+  footBrand: '수공간'
+};
+var PAGE_SECTION_IDS = {
+  gallery: ['galleryBlock','galleryTitle','galleryDesc'],
+  options: ['optionsBlock','optionsTitle','optionsDesc'],
+  processes: ['procBlock','procTitle','procDesc'],
+  cons: ['consBlock','consTitle','consDesc'],
+  timeline: ['timeBlock','timeTitle','timeDesc']
+};
+function defaultPage(){ return clone(PAGE_DEFAULT); }
+function normalizePage(pg){
+  pg = (pg && typeof pg === 'object') ? pg : {};
+  var out = defaultPage();
+  ['gallery','options','processes','cons','timeline'].forEach(function(k){
+    var s = (pg[k] && typeof pg[k] === 'object') ? pg[k] : {};
+    out[k] = {
+      show: s.show !== false,
+      title: s.title == null ? PAGE_DEFAULT[k].title : String(s.title),
+      desc: s.desc == null ? PAGE_DEFAULT[k].desc : String(s.desc)
+    };
+  });
+  var h = (pg.hero && typeof pg.hero === 'object') ? pg.hero : {};
+  out.hero = {
+    label: h.label == null ? PAGE_DEFAULT.hero.label : String(h.label),
+    note: h.note == null ? PAGE_DEFAULT.hero.note : String(h.note),
+    cue: h.cue == null ? PAGE_DEFAULT.hero.cue : String(h.cue),
+    showGrade: h.showGrade !== false,
+    gradeLabel: h.gradeLabel == null ? PAGE_DEFAULT.hero.gradeLabel : String(h.gradeLabel),
+    gradeHint: h.gradeHint == null ? PAGE_DEFAULT.hero.gradeHint : String(h.gradeHint)
+  };
+  var c = (pg.cta && typeof pg.cta === 'object') ? pg.cta : {};
+  out.cta = {
+    show: c.show !== false,
+    lead: c.lead == null ? PAGE_DEFAULT.cta.lead : String(c.lead),
+    btn: c.btn == null ? '' : String(c.btn),
+    alt: c.alt == null ? '' : String(c.alt),
+    note: c.note == null ? PAGE_DEFAULT.cta.note : String(c.note)
+  };
+  out.footBrand = pg.footBrand == null ? PAGE_DEFAULT.footBrand : String(pg.footBrand);
+  return out;
+}
+function setPageField(q, path, val){
+  if (!q) return;
+  q.page = normalizePage(q.page);
+  var a = String(path).split('.');
+  if (a.length === 1) { q.page[a[0]] = val; return; }
+  if (!q.page[a[0]] || typeof q.page[a[0]] !== 'object') q.page[a[0]] = {};
+  q.page[a[0]][a[1]] = val;
+}
+function nl2br(v){ return esc(v).replace(/\n/g, '<br>'); }
+function applyConsumerPage(q){
+  var pg = normalizePage(q && q.page);
+  var h = pg.hero;
+  var lbl = $('#heroTotalLabel');
+  if (lbl) lbl.innerHTML = esc(h.label) + (h.note ? ' <span>' + esc(h.note) + '</span>' : '');
+  var cueText = $('#heroCueText'); if (cueText) cueText.textContent = h.cue;
+  var cueWrap = $('#heroCue'); if (cueWrap) cueWrap.hidden = !h.cue;
+  var gb = $('#gradeBox'); if (gb) gb.hidden = !h.showGrade;
+  var gl = $('#gradeLabel');
+  if (gl) gl.innerHTML = esc(h.gradeLabel) + (h.gradeHint ? '<span>' + esc(h.gradeHint) + '</span>' : '');
+  var opts = normalizeOptions(q && q.options).filter(function(o){ return o.visible !== false; });
+  var inc = ((q && q.processes) || []).filter(function(p){ return p.included; });
+  var plan = [];
+  try { plan = buildTimeline(q) || []; } catch (e) { plan = []; }
+  var empties = { options: !opts.length, processes: !inc.length, cons: !((q && q.considerations) || []).length, timeline: !plan.length, gallery: false };
+  Object.keys(PAGE_SECTION_IDS).forEach(function(k){
+    var s = pg[k];
+    var ids = PAGE_SECTION_IDS[k];
+    var sec = $('#' + ids[0]);
+    if (sec) sec.hidden = !(s.show && !empties[k]);
+    var te = $('#' + ids[1]); if (te) te.textContent = s.title || '';
+    var de = $('#' + ids[2]); if (de) { de.textContent = s.desc || ''; de.hidden = !s.desc; }
+  });
+  var ctaBlock = $('#ctaBlock'); if (ctaBlock) ctaBlock.hidden = !pg.cta.show;
+  var lead = $('#ctaLead'); if (lead) { lead.innerHTML = nl2br(pg.cta.lead || ''); lead.hidden = !pg.cta.lead; }
+  var note = $('#ctaNote'); if (note) { note.innerHTML = nl2br(pg.cta.note || ''); note.hidden = !pg.cta.note; }
+  var btn = $('#ctaConfirm'); if (btn && pg.cta.btn) btn.textContent = pg.cta.btn;
+  var alt = $('#ctaAlt'); if (alt && pg.cta.alt) alt.textContent = pg.cta.alt;
+  var foot = $('#footBrand'); if (foot) foot.textContent = pg.footBrand || '';
+}
 function roomImageSrc(q, id){
   var imgs = normalizeRoomImages(q && q.roomImages);
   return imgs[id] || DEFAULT_ROOM_IMAGES[id] || '';
@@ -2074,6 +2165,7 @@ function defaultQuote(){
     start: '2026-01-05',
     end: '2026-02-09',
     design: defaultDesign(),
+    page: defaultPage(),
     roomImages: defaultRoomImages(),
     beforeImages: defaultBeforeImages(),
     budgets: defaultBudgets(),
@@ -2448,6 +2540,7 @@ function normalizeQuote(q){
   out.start = String(out.start || '');
   out.end = String(out.end || '');
   out.design = normalizeDesign(out.design);
+  out.page = normalizePage(out.page);
   out.roomImages = normalizeRoomImages(out.roomImages);
   out.beforeImages = normalizeBeforeImages(out.beforeImages);
   out.budgets = normalizeBudgets(out.budgets);
@@ -2527,6 +2620,7 @@ function seedBanpoQuote(){
     start: '2026-02-02',
     end: '2026-02-20',
     design: defaultDesign(),
+    page: defaultPage(),
     roomImages: defaultRoomImages(),
     beforeImages: defaultBeforeImages(),
     budgets: defaultBudgets(),
@@ -3201,6 +3295,7 @@ function renderConsumer(){
   renderTimeline(q);
   renderRoomTabs();
   selectRoom(state.room || 'living', { silent: true, animate: true });
+  applyConsumerPage(q);
 }
 
 /* ---------- 바텀시트 ---------- */
@@ -3531,7 +3626,7 @@ function step1HTML(){
     + '<div class="audio-meta" id="audioMeta" hidden></div>'
     + '<div class="audio-prog" id="audioProg" hidden><div class="prog-track"><div class="prog-fill"></div></div><p class="prog-label">음성 파일을 읽고 있어요…</p></div>'
     + '</div>'
-    + '<p class="hint-note">녹음 파일의 글자 받아쓰기는 피클 채팅에 파일을 올려 주시면 AI가 바로 읽어서 반영해 드려요. 아래 상담 메모란에 내용을 적거나, 준비된 예시를 불러와 바로 정리해 보셔도 좋아요.</p>'
+    + '<p class="hint-note">녹음 파일을 올리면 AI가 음성을 글로 받아 적고, 현장·평형·공정·금액을 상담 메모로 정리해 견적 초안까지 바로 채워 드려요. 아래 상담 메모란에 직접 적거나 예시를 불러와도 돼요.</p>'
     + '<div class="acard">'
     + '<label class="fld-label" for="consultText">상담 메모</label>'
     + '<textarea id="consultText" class="ta" rows="8" placeholder="예) 현장: 잠실 주공5단지 502동 1403호&#10;평형: 34평 C타입&#10;공사 기간: 2026년 1월 5일 ~ 2월 9일, 5주&#10;철거 320만원, 목공 1,050만원 …"></textarea>'
@@ -3567,26 +3662,29 @@ function bindStep1(){
   });
   var btn = $('#analyzeBtn');
   if (btn) btn.addEventListener('click', function(){
-    var txt = $('#consultText').value;
-    var err = $('#analyzeErr');
-    var res = parseConsultation(txt);
-    if (res.error) {
-      err.textContent = res.error;
-      err.hidden = false;
-      return;
-    }
-    err.hidden = true;
-    state.draft = normalizeQuote(res.quote);
-    state.analysis = res.meta;
-    state.editingId = null;
-    sess.remove(SESS_EDIT);
-    saveDraft();
-    sess.set(SESS_STEP, '2');
-    state.step = 2;
-    renderAdmin();
-    window.scrollTo(0, 0);
-    showToast('상담 정리 완료 · ' + res.meta.count + '개 공정 · ' + fmt(res.meta.total) + '만원' + (res.meta.considerations ? ' · 고민 ' + res.meta.considerations + '개' : ''));
+    analyzeConsultText($('#consultText').value);
   });
+}
+
+function analyzeConsultText(txt){
+  var err = $('#analyzeErr');
+  var res = parseConsultation(txt);
+  if (res.error) {
+    if (err) { err.textContent = res.error; err.hidden = false; }
+    return false;
+  }
+  if (err) err.hidden = true;
+  state.draft = normalizeQuote(res.quote);
+  state.analysis = res.meta;
+  state.editingId = null;
+  sess.remove(SESS_EDIT);
+  saveDraft();
+  sess.set(SESS_STEP, '2');
+  state.step = 2;
+  renderAdmin();
+  window.scrollTo(0, 0);
+  showToast('상담 정리 완료 · ' + res.meta.count + '개 공정 · ' + fmt(res.meta.total) + '만원' + (res.meta.considerations ? ' · 고민 ' + res.meta.considerations + '개' : ''));
+  return true;
 }
 
 var _audioUrl = '', _audioEl = null;
@@ -3635,10 +3733,37 @@ function handleAudioFile(file){
   }
   clearTimeout(handleAudioFile._t1);
   clearTimeout(handleAudioFile._t2);
+  var errEl = $('#analyzeErr'); if (errEl) errEl.hidden = true;
+  label.textContent = '음성을 글로 받아 적고 있어요… 잠시 걸릴 수 있어요.';
   handleAudioFile._t1 = setTimeout(function(){
-    label.textContent = '파일 정보를 확인했어요. 녹음의 글자 변환은 피클 채팅에 파일을 올려 주시면 AI가 바로 읽어 드리고, 아래 상담 메모란에 직접 적거나 예시를 불러와 정리하셔도 좋아요.';
-  }, 1500);
-  handleAudioFile._t2 = setTimeout(function(){ prog.hidden = true; }, 4600);
+    if (prog.hidden) return;
+    label.textContent = '녹음이 길면 1분 정도 걸려요. 조금만 기다려 주세요…';
+  }, 12000);
+  fetch('/api/quote/transcribe', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream', 'X-Filename': encodeURIComponent(file.name || 'audio') },
+    body: file
+  }).then(function(r){ return r.json().then(function(j){ return { r: r, j: j }; }); }).then(function(o){
+    var j = o.j || {};
+    if (!o.r.ok || !j.ok) {
+      throw new Error(j.error || j.message || '음성 변환에 실패했어요.');
+    }
+    var text = j.memo || j.transcript || '';
+    if (!text) throw new Error(j.note || '음성이 거의 들리지 않았어요. 다시 녹음해 주세요.');
+    var ta = $('#consultText');
+    if (ta) ta.value = text;
+    window.__lastTranscript = j.transcript || '';
+    prog.hidden = true;
+    if (window.__lastTranscript && j.memo) {
+      var note = $('#sampleNote');
+      if (note) { note.hidden = false; note.textContent = '받아쓬 원문을 상담 메모 형식으로 정리했어요. 틀린 부분은 위 메모란에서 고치시면 돼요.'; }
+    }
+    analyzeConsultText(text);
+  }).catch(function(e){
+    prog.hidden = true;
+    var err = $('#analyzeErr');
+    if (err) { err.textContent = (e && e.message) ? e.message : '음성 변환에 실패했어요. 잠시 후 다시 시도해 주세요.'; err.hidden = false; }
+  });
 }
 
 /* ---------- STEP 2: 견적 조정 ---------- */
@@ -3889,6 +4014,7 @@ function step2HTML(){
     + fieldHTML('공사 종료일', 'end', q.end, 'date')
     + '<label class="fld span2"><span>한 줄 컨셉</span><input class="inp" data-bind="concept" value="' + esc(q.concept) + '" placeholder="예) 웜 미니멀 우드"></label>'
     + '</div><p class="period-preview" id="periodPreview">' + esc(periodText(q)) + '</p></div>'
+    + pageEditorHTML(q)
     + designEditorHTML(q)
     + budgetEditorHTML(q)
     + optionsEditorHTML(q)
@@ -3897,6 +4023,47 @@ function step2HTML(){
     + q.processes.map(function(p, i){ return editCardHTML(p, i); }).join('')
     + '<button type="button" class="add-btn" id="addProcBtn">＋ 새 공정 추가</button>'
     + '</div>';
+}
+function pageEditorHTML(q){
+  var pg = normalizePage(q && q.page);
+  var h = pg.hero, c = pg.cta;
+  function txt(label, path, val, area){
+    if (area) return '<label class="fld slim" style="margin-top:8px"><span>' + label + '</span><textarea class="ta small" rows="2" data-page-text="' + path + '">' + esc(val) + '</textarea></label>';
+    return '<label class="fld slim" style="margin-top:8px"><span>' + label + '</span><input class="inp" data-page-text="' + path + '" value="' + esc(val) + '"></label>';
+  }
+  function secBlock(key, name){
+    var s = pg[key];
+    return '<div class="page-edit-sec" style="margin-top:14px;padding-top:12px;border-top:1px solid #E7E2D8">'
+      + '<label class="opt-edit-def"><input type="checkbox" data-page-show="' + key + '"' + (s.show ? ' checked' : '') + '> <b>' + name + '</b> 섹션 보여주기</label>'
+      + txt('제목', key + '.title', s.title)
+      + txt('설명 (비우면 설명 줄이 빠져요, 줄바꿈은 공백으로 보여요)', key + '.desc', s.desc, true)
+      + '</div>';
+  }
+  return '<div class="acard design-card" id="pageCard">'
+    + '<div class="design-head"><h3 class="sec-title-sm">화면 문구 · 섹션 보이기 편집</h3>'
+    + '<p class="design-lead">고객 견적서에 보이는 문구를 여기서 전부 바꿀 수 있어요. 체크를 끄거나 내용을 비우면 그 섹션·줄은 고객 화면에서 통째로 빠지고, 빈 자리가 남지 않아요.</p></div>'
+    + '<p class="fld-label" style="margin-top:4px">맨 위 (대표 문구)</p>'
+    + txt('총액 라벨', 'hero.label', h.label)
+    + txt('총액 라벨 옆 작은 배지 (비우면 빠져요)', 'hero.note', h.note)
+    + txt('아래로 내려 안내 문구 (비우면 빠져요)', 'hero.cue', h.cue)
+    + '<label class="opt-edit-def" style="margin-top:10px"><input type="checkbox" data-page-grade="1"' + (h.showGrade ? ' checked' : '') + '> <b>예산 맞춤 비교</b> 상자 보여주기</label>'
+    + txt('등급 비교 제목', 'hero.gradeLabel', h.gradeLabel)
+    + txt('등급 비교 안내', 'hero.gradeHint', h.gradeHint)
+    + secBlock('gallery', '공간별 실사 미리 보기')
+    + secBlock('options', '추가공사 고르기')
+    + secBlock('processes', '공정별 견적')
+    + secBlock('cons', '함께 고민할 부분')
+    + secBlock('timeline', '공사 타임라인')
+    + '<div class="page-edit-sec" style="margin-top:14px;padding-top:12px;border-top:1px solid #E7E2D8">'
+    + '<label class="opt-edit-def"><input type="checkbox" data-page-show="cta"' + (c.show ? ' checked' : '') + '> <b>상담 신청 칸</b> 섹션 보여주기</label>'
+    + txt('맨 위 큰 문구 (줄바꿈은 Enter)', 'cta.lead', c.lead, true)
+    + txt('상담 버튼 글자 (비우면 기본 문구)', 'cta.btn', c.btn)
+    + txt('문자 문의 글자 (비우면 기본 문구)', 'cta.alt', c.alt)
+    + txt('맨 아래 작은 안내 (줄바꿈은 Enter, 비우면 빠져요)', 'cta.note', c.note, true)
+    + '</div>'
+    + '<div class="page-edit-sec" style="margin-top:14px;padding-top:12px;border-top:1px solid #E7E2D8">'
+    + txt('맨 아래 브랜드 이름', 'footBrand', pg.footBrand)
+    + '</div></div>';
 }
 function budgetEditorHTML(q){
   var b = normalizeBudgets(q && q.budgets);
@@ -4041,6 +4208,7 @@ function q_clean(){
   var q = state.draft;
   ['site', 'unit', 'size', 'type', 'concept'].forEach(function(k){ q[k] = String(q[k] || '').trim(); });
   q.design = normalizeDesign(q.design);
+  q.page = normalizePage(q.page);
   q.roomImages = normalizeRoomImages(q.roomImages);
   q.beforeImages = normalizeBeforeImages(q.beforeImages);
   q.budgets = normalizeBudgets(q.budgets);
@@ -4079,6 +4247,24 @@ function onStep2Input(e){
     q[d.bind] = t.value;
     if (d.bind === 'start' || d.bind === 'end') updatePeriodPreview();
     saveDraft();
+    return;
+  }
+  if (d.pageText !== undefined) {
+    setPageField(q, d.pageText, t.value);
+    saveDraft();
+    applyConsumerPage(q);
+    return;
+  }
+  if (d.pageShow !== undefined) {
+    setPageField(q, d.pageShow + '.show', !!t.checked);
+    saveDraft();
+    applyConsumerPage(q);
+    return;
+  }
+  if (d.pageGrade !== undefined) {
+    setPageField(q, 'hero.showGrade', !!t.checked);
+    saveDraft();
+    applyConsumerPage(q);
     return;
   }
   if (d.amt !== undefined) {
