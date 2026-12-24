@@ -57,7 +57,8 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
     const attempts: { model: string; input: Record<string, unknown>; type: string }[] = [
       { model: '@cf/black-forest-labs/flux-1-schnell', input: { prompt, steps: 4, seed: Math.floor(Math.random() * 100000) }, type: 'image/jpeg' },
       { model: '@cf/stabilityai/stable-diffusion-xl-base-1.0', input: { prompt, width: 1024, height: 768 }, type: 'image/png' },
-      { model: '@cf/lykon/dreamshaper-8-lcm', input: { prompt, width: 1024, height: 768 }, type: 'image/png' },
+      { model: '@cf/bytedance/stable-diffusion-xl-lightning', input: { prompt, width: 1024, height: 768 }, type: 'image/png' },
+      { model: '@cf/stabilityai/stable-diffusion-3.5-large', input: { prompt, width: 1024, height: 768 }, type: 'image/png' },
     ];
 
     let url = '';
@@ -68,7 +69,8 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
         url = await toDataUrl(res, a.type);
         if (url) { console.log('[quote/render] used', a.model); break; }
       } catch (err) {
-        lastErr = a.model.split('/').pop() + ': ' + (err instanceof Error ? err.message : String(err));
+        const msg = a.model.split('/').pop() + ': ' + (err instanceof Error ? err.message : String(err));
+        lastErr = lastErr ? lastErr + ' | ' + msg : msg;
       }
     }
 
