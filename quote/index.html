@@ -317,7 +317,7 @@ h1,h2,h3,h4,p,dl,dd{margin:0}
 .ta{width:100%;border:0;border-radius:16px;background:var(--bg-soft);padding:14px;font-size:calc(16.5px * var(--type-scale, 1));font-weight:400;line-height:1.66;color:var(--ink);resize:vertical;outline:none;min-height:172px;display:block;transition:box-shadow .25s var(--ease)}
 .ta.small{min-height:92px;font-size:calc(15.5px * var(--type-scale, 1))}
 input[type=date]{text-align:left;min-width:0}
-.field-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px}
 .field-grid .span2{grid-column:1 / -1}
 .period-preview{margin-top:14px;font-size:calc(14px * var(--type-scale, 1));font-weight:400;letter-spacing:.005em;color:var(--bronze-ink);background:var(--bronze-tint);border-radius:14px;padding:10px 14px;font-variant-numeric:tabular-nums lining-nums}
 .fld-label{display:block;font-size:calc(14px * var(--type-scale, 1));font-weight:500;letter-spacing:.01em;color:var(--ink-2);margin-bottom:8px;padding-left:2px}
@@ -919,8 +919,28 @@ body[data-anim="none"] .season-fx{display:none !important}
 .se-empty{font-size:calc(13.5px * var(--type-scale, 1));color:var(--ink-3);line-height:1.55;padding:4px 2px 2px}
 .se-add-btn{width:100%;min-height:48px;border-radius:16px;background:var(--card-2);color:var(--ink-2);font-size:calc(14.5px * var(--type-scale, 1));font-weight:500;margin-top:8px;transition:transform .25s var(--ease)}
 .se-add-btn:active{transform:scale(.98)}
-.grade-edit{display:grid;gap:8px;margin-top:12px}
-.rm-meta-edit{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 10px}
+.info-card .dchip,#budgetCard .dchip{background:var(--bg-soft);color:var(--ink-2)}
+.info-card .dchip.is-active,#budgetCard .dchip.is-active{background:var(--bronze-tint);color:var(--bronze-ink);box-shadow:none}
+.info-card .design-chips,#budgetCard .design-chips{gap:8px}
+.grade-row-top-grid{display:grid;grid-template-columns:minmax(0,1fr) 108px;gap:10px;align-items:end}
+.grade-row .fld.slim{margin-top:10px}
+.grade-row .grade-rate-wrap{gap:6px}
+.grade-row .grade-rate-inp{width:100%;min-width:0;text-align:center}
+.grade-row .grade-rate-wrap span{white-space:nowrap;flex:0 0 auto}
+.grade-edit{display:grid;gap:12px;margin-top:14px}
+.grade-row{background:var(--card);border:1px solid rgba(128,112,92,.14);border-radius:18px;padding:14px}
+.grade-edit .inp,.grade-edit .ta{background:var(--bg-soft)}
+.page-edit-sec{margin-top:8px;padding-top:8px;border-top:1px solid rgba(128,112,92,.14)}
+.page-sec-row{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:0 2px;cursor:pointer;font-size:calc(14.5px * var(--type-scale, 1));font-weight:500;color:var(--ink);letter-spacing:-.005em;line-height:1.35;word-break:keep-all}
+.page-sec-body{padding:6px 2px 10px}
+.ecard-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(128,112,92,.14)}
+.move-btn{width:34px;height:32px;border-radius:10px;border:0;background:var(--bg-soft);color:var(--ink-2);font-size:13px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.rm-meta-edit{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 12px}
+.se-row{background:var(--card);border-radius:16px;padding:12px;margin-top:10px}
+.opt-edit-row,.cons-edit-row{background:var(--card);border-radius:16px;padding:14px;margin-top:10px}
+.opt-edit-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.next-btn{flex:0 0 auto;min-height:48px;padding:0 18px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:calc(15px * var(--type-scale, 1));font-weight:500;letter-spacing:.005em;white-space:nowrap;transition:transform .25s var(--ease),box-shadow .4s var(--ease)}
+.preview-btn{flex:0 0 auto;min-height:48px;padding:0 16px;border-radius:999px;background:var(--bg-soft);color:var(--ink);font-size:calc(15px * var(--type-scale, 1));font-weight:500;letter-spacing:.005em;white-space:nowrap;transition:transform .25s var(--ease)}
 .rm-meta-edit .fld{min-width:0}
 .rm-meta-edit .fld span{font-size:calc(12.5px * var(--type-scale, 1))}
 .grade-row{background:var(--card);border-radius:16px;padding:12px}
@@ -1903,7 +1923,7 @@ html[data-share-pending] #consumerView{display:none !important}
       </div>
       <button type="button" class="preview-btn" id="previewDraftBtn">미리 보기</button>
       <button type="button" class="preview-btn" id="quickDraftBtn">임시 저장</button>
-      <button type="button" class="next-btn" id="nextStepBtn">최종 확인으로 →</button>
+      <button type="button" class="next-btn" id="nextStepBtn">최종 확인 →</button>
     </div>
   </div>
 </section>
@@ -7905,7 +7925,7 @@ function step2HTML(){
   }
   return '<div class="step-panel" data-step="2">'
     + '<h2 class="a-title">견적 다듬기</h2>'
-    + '<p class="a-lead">여기서 견적 정보를 수정할 수 있습니다.</p>'
+    + '<p class="a-lead">아래에서 견적 내용과 디자인을 다듬어 보세요.</p>'
     + note
     + '<div class="acard info-card"><div class="field-grid">'
     + '<label class="fld span2"><span>고객 이름 · 호칭</span><input class="inp" data-bind="customer" value="' + esc(q.customer !== undefined && q.customer !== null ? q.customer : '신동엽 오너님') + '" placeholder="예) 신동엽 오너님 / 김대표님 / 박고객님"></label>'
@@ -8010,7 +8030,7 @@ var PHRASE_SEED = [
   { id:'d_options_desc2', label:'추가공사 고르기 설명', text:'필요한 추가공사를 켜고 끄면 총 예상 금액이 바로 바뀌어요.' },
   { id:'d_proc_title', label:'공정별 견적 제목', text:'공정별 견적 살펴보기' },
   { id:'d_proc_title2', label:'공정별 견적 제목', text:'공정별 금액 살펴보기' },
-  { id:'d_proc_desc', label:'공정별 견적 설명', text:'궁금한 공정을 누르면 단계별 세부 시공 카드가 펀쳐져요. 단계마다 소요 일수·핵심 체크포인트·금액 비중을 볼 수 있고, [실사 이미지 보기]를 누르면 실제 사진도 크게 확인할 수 있어요.' },
+  { id:'d_proc_desc', label:'공정별 견적 설명', text:'궁금한 공정을 누르면 단계별 세부 시공 카드가 펼쳐져요. 단계마다 소요 일수·핵심 체크포인트·금액 비중을 볼 수 있고, [실사 이미지 보기]를 누르면 실제 사진도 크게 확인할 수 있어요.' },
   { id:'d_proc_desc2', label:'공정별 견적 설명', text:'공정을 누르면 단계별 시공 내용과 금액 비중을 확인할 수 있어요.' },
   { id:'d_cons_title', label:'함께 고민할 부분 제목', text:'함께 더 고민해 볼 부분' },
   { id:'d_cons_title2', label:'함께 고민할 부분 제목', text:'함께 정해 볼 부분' },
@@ -8217,11 +8237,13 @@ function budgetEditorHTML(q){
   var mode = budgetModeOf(q);
   var sg = singleGradeOf(q);
   var rows = BUDGET_ORDER.map(function(k){
-    var B = BUDGET_LIB[k];
     return '<div class="grade-row" data-grade-row="' + k + '">'
-      + '<div class="grade-row-top" style="gap:8px"><input class="inp grade-name-inp" style="flex:1;min-width:110px" data-grade-name="' + k + '" value="' + esc(b[k].name) + '" placeholder="등급 이름" aria-label="등급 이름"><input class="inp grade-desc-inp" style="flex:1.4;min-width:140px" data-grade-desc="' + k + '" value="' + esc(b[k].desc) + '" placeholder="짧은 설명" aria-label="등급 설명"></div>'
-      + '<div class="grade-row-top" style="margin-top:8px"><div class="grade-rate-wrap"><input class="inp grade-rate-inp" type="number" inputmode="numeric" min="40" max="250" step="1" data-grade-rate="' + k + '" value="' + b[k].rate + '" aria-label="' + esc(gradeName(q, k)) + ' 기준 비율"><span>% <small>(추천안 100)</small></span></div></div>'
-      + '<label class="fld slim"><span>자재·구성 차이</span><textarea class="ta small grade-mat-inp" data-grade-mat="' + k + '" placeholder="한 줄에 하나씩">' + esc((b[k].materials || []).join('\n')) + '</textarea></label>'
+      + '<div class="grade-row-top-grid">'
+      + '<label class="fld slim" style="margin-top:0"><span>등급 이름</span><input class="inp grade-name-inp" data-grade-name="' + k + '" value="' + esc(b[k].name) + '" placeholder="예) 추천안" aria-label="등급 이름"></label>'
+      + '<label class="fld slim" style="margin-top:0"><span>기준 비율</span><div class="grade-rate-wrap"><input class="inp grade-rate-inp" type="number" inputmode="numeric" min="40" max="250" step="1" data-grade-rate="' + k + '" value="' + b[k].rate + '" aria-label="' + esc(gradeName(q, k)) + ' 기준 비율"><span>%</span></div></label>'
+      + '</div>'
+      + '<label class="fld slim"><span>한 줄 설명</span><input class="inp grade-desc-inp" data-grade-desc="' + k + '" value="' + esc(b[k].desc) + '" placeholder="고객 화면에 보이는 짧은 설명" aria-label="등급 설명"></label>'
+      + '<label class="fld slim"><span>자재 · 구성 차이</span><textarea class="ta small grade-mat-inp" data-grade-mat="' + k + '" placeholder="한 줄에 하나씩 적어 주세요">' + esc((b[k].materials || []).join('\n')) + '</textarea></label>'
       + '</div>';
   }).join('');
   var singleChips = '<div class="design-chips" id="singleGradeChips" data-single-grade-group="1"' + (mode === 'single' ? '' : ' hidden') + '>'
@@ -8238,13 +8260,13 @@ function budgetEditorHTML(q){
       }).join('')
     + '</div>';
   return '<div class="acard design-card" id="budgetCard">'
-    + '<div class="design-head"><h3 class="sec-title-sm">예산 맞춤 3단계 (실속안 · 추천안 · 고급안)</h3>'
-    + '<p class="design-lead">비율은 추천안 100 기준이에요.</p></div>'
-    + '<label class="opt-edit-def" style="margin:0 0 10px"><input type="checkbox" data-budget-compare="1"' + (mode === 'compare' ? ' checked' : '') + '> <b>예산 맞춤형</b> · 고객이 3등급 중 고르기</label>'
+    + '<div class="design-head"><h3 class="sec-title-sm">예산 맞춤 3단계</h3>'
+    + '<p class="design-lead">비율은 추천안(100%) 기준이에요.</p></div>'
+    + '<label class="opt-edit-def" style="margin:6px 0 8px"><input type="checkbox" data-budget-compare="1"' + (mode === 'compare' ? ' checked' : '') + '> <b>예산 맞춤형</b> · 고객이 3등급 중 고르기</label>'
     + singleChips
-    + '<p class="design-lead" style="margin:10px 0 6px"' + (mode === 'compare' ? '' : ' hidden') + ' id="defaultGradeLead">고객 화면에 처음 보여 줄 등급</p>'
+    + '<p class="design-lead" style="margin:12px 0 8px"' + (mode === 'compare' ? '' : ' hidden') + ' id="defaultGradeLead">고객 화면에 처음 보여 줄 등급</p>'
     + firstChips
-    + '<div class="grade-edit" id="budgetGradeRows" style="margin-top:12px">' + rows + '</div></div>';
+    + '<div class="grade-edit" id="budgetGradeRows">' + rows + '</div></div>';
 }
 function optionsEditorHTML(q){
   var opts = normalizeOptions(q && q.options);
