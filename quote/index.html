@@ -1026,6 +1026,7 @@ html[data-theme="xmasnight"]{background:#05070D}
 html[data-theme="xmasnight"] body{background:transparent}
 .xmas-bg{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;display:none}
 html[data-theme="xmasnight"] .xmas-bg{display:block}
+body[data-season="none"] .xmas-bg{display:none}
 .xmas-bg .xg-sky{position:absolute;inset:0;background:
   radial-gradient(120% 58% at 80% 2%,rgba(244,214,150,.20),rgba(244,214,150,0) 56%),
   radial-gradient(90% 46% at 16% 0%,rgba(70,96,150,.26),rgba(70,96,150,0) 62%),
@@ -5274,7 +5275,7 @@ window.addEventListener('resize', function(){
 function applyConsumerSeason(q){
   var id = seasonInfo(normalizePage(q && q.page).season).id;
   if (state.mode !== 'consumer') id = 'none';
-  else if (readTheme() === 'xmasnight') id = 'xmasnight';
+  else if (id !== 'none' && readTheme() === 'xmasnight') id = 'xmasnight';
   document.body.dataset.season = id;
   var fx = (id === 'xmasnight') ? 'xmasnight' : seasonInfo(id).fx;
   startSeasonFx(fx);
