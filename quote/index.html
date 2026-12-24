@@ -4675,7 +4675,7 @@ var calmState = { calm:false, cue:false, pending:false };
 function seasonCanRun(){
   if (!seasonAnim.fx) return false;
   if (document.hidden) return false;
-  if (calmState.calm) return false;
+  if (calmState.calm && seasonAnim.fx !== 'santa' && seasonAnim.fx !== 'xmasnight') return false;
   return true;
 }
 function seasonPause(){
@@ -4701,7 +4701,7 @@ function updateMotionCalm(){
       body.classList.toggle('motion-calm', calm);
     }
   }
-  if (calmState.calm) seasonPause();
+  if (calmState.calm && seasonAnim.fx !== 'santa' && seasonAnim.fx !== 'xmasnight') seasonPause();
   else seasonResume();
 }
 function onMotionScroll(){
