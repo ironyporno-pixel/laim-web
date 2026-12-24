@@ -887,6 +887,9 @@ body[data-season="none"] .season-fx,body:not([data-season]) .season-fx{display:n
 .se-add-btn{width:100%;min-height:48px;border-radius:16px;background:var(--card-2);color:var(--ink-2);font-size:calc(14.5px * var(--type-scale, 1));font-weight:500;margin-top:8px;transition:transform .25s var(--ease)}
 .se-add-btn:active{transform:scale(.98)}
 .grade-edit{display:grid;gap:8px;margin-top:12px}
+.rm-meta-edit{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 10px}
+.rm-meta-edit .fld{min-width:0}
+.rm-meta-edit .fld span{font-size:calc(12.5px * var(--type-scale, 1))}
 .grade-row{background:var(--card);border-radius:16px;padding:12px}
 .grade-row-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .grade-row-name{font-size:calc(15.5px * var(--type-scale, 1));font-weight:500;letter-spacing:-.01em}
@@ -6369,6 +6372,16 @@ function designEditorHTML(q){
       + '<button type="button" class="rm-btn ghost" data-room-del="' + id + '"' + (rooms.length <= 1 ? ' disabled' : '') + '>공간 빼기</button>'
       + '</div>'
       + (rg === 'common'
+        ? '<div class="rm-meta-edit">'
+          + '<label class="fld slim"><span>공간 이름</span><input class="inp" data-room-meta-field="name" data-room-meta-id="' + id + '" value="' + esc(R.name) + '" placeholder="예) 주방"></label>'
+          + '<label class="fld slim"><span>한 줄 무드</span><input class="inp" data-room-meta-field="short" data-room-meta-id="' + id + '" value="' + esc(R.short || '') + '" placeholder="예) 라이트 오크와 대리석이 이어지는 열린 주방"></label>'
+          + '<label class="fld slim"><span>공간 설명</span><textarea class="ta small" data-room-meta-field="desc" data-room-meta-id="' + id + '" placeholder="공간 소개문">' + esc(R.desc || '') + '</textarea></label>'
+          + '<label class="fld slim"><span>마감재</span><input class="inp" data-room-meta-field="finish" data-room-meta-id="' + id + '" value="' + esc(R.finish || '') + '"></label>'
+          + '<label class="fld slim"><span>조명</span><input class="inp" data-room-meta-field="light" data-room-meta-id="' + id + '" value="' + esc(R.light || '') + '"></label>'
+          + '<label class="fld slim"><span>포인트</span><input class="inp" data-room-meta-field="point" data-room-meta-id="' + id + '" value="' + esc(R.point || '') + '"></label>'
+          + '</div>'
+        : '')
+      + (rg === 'common'
         ? '<div class="rm-before-row" data-before-row="' + id + '">'
           + '<div class="rm-thumb' + (bsrc ? '' : ' is-empty') + '" data-before-thumb-wrap="' + id + '">' + (bsrc ? '<img data-before-thumb="' + id + '" src="' + esc(bsrc) + '" alt="' + esc(R.name) + ' 시공 전 사진 미리 보기">' : '<span>없음</span>') + '</div>'
           + '<div class="rm-info"><b>Before 시공 전</b><span class="rm-state" data-before-state="' + id + '">' + (bcustom ? '직접 올린 사진' : (bdef ? '기본 Before 실사' : '사진 없음')) + '</span></div>'
@@ -8158,6 +8171,18 @@ function onStep2Input(e){
     q[d.bind] = t.value;
     if (d.bind === 'start' || d.bind === 'end') updatePeriodPreview();
     saveDraft();
+    return;
+  }
+  if (d.roomMetaField !== undefined) {
+    var rmId = d.roomMetaId;
+    var rmList = quoteRooms(q);
+    var rmRec = rmList.filter(function(x){ return x.id === rmId; })[0];
+    if (rmRec) {
+      rmRec[d.roomMetaField] = String(t.value || '').trim();
+      saveRoomList(q, rmList);
+      saveDraft();
+      if (state.mode === 'consumer') renderConsumer();
+    }
     return;
   }
   /* ---- 공사 타임라인 달력: 공정별 시작일·종료일 입력 ---- */
