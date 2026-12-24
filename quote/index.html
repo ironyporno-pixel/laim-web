@@ -230,8 +230,8 @@ h1,h2,h3,h4,p,dl,dd{margin:0}
 .admin-bar button{min-height:44px;padding:0 15px;border-radius:999px;background:var(--bg-soft);font-size:calc(14px * var(--type-scale, 1));font-weight:500;letter-spacing:.005em;color:var(--ink);transition:transform .25s var(--ease),background .3s var(--ease)}
 .admin-bar button:active{transform:scale(.95)}
 .admin-wrap{max-width:620px;margin:0 auto;padding:calc(74px + env(safe-area-inset-top)) 20px 0}
-.steps{display:flex;gap:4px;margin:4px 0 26px;background:var(--card);border-radius:999px;padding:5px;box-shadow:var(--shadow)}
-.step-tab{flex:1;min-width:0;min-height:44px;border-radius:999px;font-size:calc(14px * var(--type-scale, 1));font-weight:500;letter-spacing:-.005em;color:var(--ink-3);display:flex;align-items:center;justify-content:center;gap:6px;transition:background .4s var(--ease),color .4s var(--ease),transform .3s var(--ease),box-shadow .4s var(--ease);padding:0 4px;white-space:nowrap}
+.steps{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:4px 0 26px;background:var(--card);border-radius:26px;padding:6px;box-shadow:var(--shadow)}
+.step-tab{flex:0 0 auto;min-width:0;min-height:44px;border-radius:999px;font-size:calc(14px * var(--type-scale, 1));font-weight:500;letter-spacing:-.005em;color:var(--ink-3);display:flex;align-items:center;justify-content:center;gap:6px;transition:background .4s var(--ease),color .4s var(--ease),transform .3s var(--ease),box-shadow .4s var(--ease);padding:0 14px;white-space:nowrap}
 .step-tab i{font-style:normal;font-family:var(--num);font-weight:500;font-size:calc(14px * var(--type-scale, 1));letter-spacing:0;font-variant-numeric:tabular-nums lining-nums}
 .step-tab.on{background:var(--ink);color:var(--bg);box-shadow:0 6px 16px rgba(28,26,23,.16)}
 .step-tab.done{color:var(--ink-2)}
@@ -350,9 +350,9 @@ input[type=date]{text-align:left;min-width:0}
 .shake{animation:shake .36s}
 @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 
-.steps{gap:3px}
-.step-tab{font-size:calc(12.5px * var(--type-scale, 1));letter-spacing:-.01em;gap:3px;padding:0 2px}
-.step-tab i{font-size:calc(12.5px * var(--type-scale, 1))}
+.steps{gap:6px}
+.step-tab{font-size:calc(12.5px * var(--type-scale, 1));letter-spacing:-.01em;gap:3px;padding:0 11px}
+.step-tab i{display:none}
 .edit-context{display:flex;align-items:center;gap:8px;background:var(--bronze-tint);border-radius:999px;padding:5px 6px 5px 14px;margin:0 0 14px;font-size:calc(14px * var(--type-scale, 1));font-weight:400;min-width:0}
 .edit-chip-label{font-weight:500;letter-spacing:.005em;color:var(--bronze-ink);white-space:nowrap}
 .edit-chip-site{flex:1;min-width:0;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -517,6 +517,8 @@ input[type=date]{text-align:left;min-width:0}
 
 @media (min-width:700px){
 #consumerView{padding-left:28px;padding-right:28px}
+.step-tab{padding:0 18px}
+.step-tab i{display:inline;font-style:normal;font-family:var(--num);font-weight:500;font-size:calc(12.5px * var(--type-scale, 1));letter-spacing:0;font-variant-numeric:tabular-nums lining-nums}
 }
 
 /* =====================================================================
