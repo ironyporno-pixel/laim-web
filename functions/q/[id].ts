@@ -19,7 +19,7 @@ const ID_RE = /^[a-z0-9]{12}$/;
 const SITE_ORIGIN = 'https://laim.co.kr';
 /* 미리보기 이미지는 모든 견적서에 같은 수공간 로고 배너(1200×630) — 보양·시공 사진이 뜨지 않게 고정 */
 const OG_IMAGE = SITE_ORIGIN + '/img/sugonggan-og.jpg';
-const OG_DESC = '견적서 확인하기';
+const OG_DESC = '견적서 확인 부탁드립니다 😊';
 
 function esc(s: unknown): string {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));

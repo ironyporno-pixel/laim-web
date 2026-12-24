@@ -7,9 +7,9 @@
 <meta name="theme-color" content="#F4F1EA" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#171512" media="(prefers-color-scheme: dark)">
 <title>견적서</title>
-<meta name="description" content="견적서 확인하기">
+<meta name="description" content="견적서 확인 부탁드립니다 😊">
 <meta property="og:title" content="견적서">
-<meta property="og:description" content="견적서 확인하기">
+<meta property="og:description" content="견적서 확인 부탁드립니다 😊">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="수공간">
 <meta property="og:locale" content="ko_KR">
@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="수공간 秀工間">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="견적서">
-<meta name="twitter:description" content="견적서 확인하기">
+<meta name="twitter:description" content="견적서 확인 부탁드립니다 😊">
 <meta name="twitter:image" content="https://laim.co.kr/img/sugonggan-og.jpg">
 <script>try{if(new URL(window.location.href).searchParams.get('id'))document.documentElement.setAttribute('data-share-pending','1');}catch(e){}</script>
 <style>
@@ -141,7 +141,7 @@ h1,h2,h3,h4,p,dl,dd{margin:0}
 .sec-desc{font-size:calc(16px * var(--type-scale, 1));font-weight:400;letter-spacing:-.005em;color:var(--ink-2);margin-top:10px;line-height:1.72}
 
 /* ---------- 공간별 실사 인테리어 갤러리 ---------- */
-.gallery-card{background:var(--card);border-radius:var(--radius);padding:0 0 18px;overflow:hidden;box-shadow:var(--shadow);transition:box-shadow .5s var(--ease)}
+.gallery-card{background:var(--card);border-radius:var(--radius);padding:0 0 10px;overflow:hidden;box-shadow:var(--shadow);transition:box-shadow .5s var(--ease)}
 .photo-stage{border-radius:var(--radius);overflow:hidden;background:var(--stage-b)}
 .photo-frame{position:relative;aspect-ratio:4/5;overflow:hidden;border-radius:var(--radius);background:linear-gradient(135deg,var(--stage-a),var(--stage-b));isolation:isolate}
 .photo-frame img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
@@ -165,7 +165,7 @@ h1,h2,h3,h4,p,dl,dd{margin:0}
 #galleryDesc,#galleryNote,#compareHint{display:none !important}
 #galleryBlock .sec-head{margin-bottom:14px}
 #galleryBlock.in .photo-frame{animation:photoRise .72s var(--ease) both}
-.room-tabs{display:flex;gap:8px;padding:16px 4px 2px;overflow-x:auto;scrollbar-width:none;min-width:0}
+.room-tabs{display:flex;gap:8px;padding:10px 4px 2px;overflow-x:auto;scrollbar-width:none;min-width:0}
 .room-tabs::-webkit-scrollbar{display:none}
 .rtab{flex:0 0 auto;min-height:46px;padding:0 18px;border-radius:999px;background:var(--bg-soft);color:var(--ink-2);font-size:calc(15px * var(--type-scale, 1));font-weight:500;letter-spacing:.005em;transition:background .35s var(--ease),color .35s var(--ease),transform .3s var(--ease),box-shadow .35s var(--ease)}
 .rtab.is-active{background:var(--ink);color:var(--bg);font-weight:600;box-shadow:0 8px 20px rgba(28,26,23,.18)}
@@ -537,8 +537,8 @@ input[type=date]{text-align:left;min-width:0}
 #consumerView .hero{padding:calc(64px + env(safe-area-inset-top)) 4px calc(28px * var(--sp-scale,1))}
 #consumerView .publish-banner:not([hidden]) + .hero{padding-top:30px}
 #consumerView .hero-total-card{margin-top:calc(30px * var(--sp-scale,1));padding:calc(28px * var(--sp-scale,1)) calc(28px * var(--sp-scale,1)) calc(26px * var(--sp-scale,1))}
-#consumerView .gallery-card{padding:0 0 calc(18px * var(--sp-scale,1))}
-#consumerView .room-tabs{padding:calc(16px * var(--sp-scale,1)) 14px 2px;gap:6px;overflow-x:visible}
+#consumerView .gallery-card{padding:0 0 calc(10px * var(--sp-scale,1))}
+#consumerView .room-tabs{padding:calc(10px * var(--sp-scale,1)) 14px 2px;gap:6px;overflow-x:visible}
 #consumerView .rtab{flex:1 1 0;min-width:0;padding:0 6px;white-space:nowrap;text-align:center;overflow:hidden;text-overflow:ellipsis}
 #consumerView .mood{margin:calc(12px * var(--sp-scale,1)) 4px 2px;padding:calc(20px * var(--sp-scale,1)) calc(20px * var(--sp-scale,1)) calc(18px * var(--sp-scale,1))}
 #consumerView .mood-desc{margin-top:calc(8px * var(--sp-scale,1))}
@@ -8993,7 +8993,7 @@ function shareOrCopyLink(url){
   var title = site ? (site + ' 견적서') : '견적서';
   if (navigator.share) {
     try {
-      var p = navigator.share({ title: title, text: '견적서 확인하기', url: url });
+      var p = navigator.share({ title: title, text: '견적서 확인 부탁드립니다 😊', url: url });
       if (p && p.catch) p.catch(function(){});
       return;
     } catch (e) {}
