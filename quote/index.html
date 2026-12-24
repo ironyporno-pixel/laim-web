@@ -2261,6 +2261,9 @@ function budgetModeOf(q){
 function singleGradeOf(q){
   return (q && (q.singleGrade === 'value' || q.singleGrade === 'recommended' || q.singleGrade === 'premium')) ? q.singleGrade : 'recommended';
 }
+function defaultGradeOf(q){
+  return (q && (q.defaultGrade === 'value' || q.defaultGrade === 'recommended' || q.defaultGrade === 'premium')) ? q.defaultGrade : 'recommended';
+}
 function gradeRateOf(q, level){
   var b = normalizeBudgets(q && q.budgets);
   var lv = b[level] ? level : 'recommended';
@@ -3146,6 +3149,7 @@ function defaultQuote(){
     weeks: 5,
     budgetMode: 'compare',
     singleGrade: 'recommended',
+    defaultGrade: 'recommended',
     design: defaultDesign(),
     page: defaultPage(),
     roomImages: defaultRoomImages(),
@@ -3409,6 +3413,7 @@ function parseConsultation(raw){
       weeks: 4,
       budgetMode: 'compare',
       singleGrade: 'recommended',
+      defaultGrade: 'recommended',
       processes: processes,
       considerations: cons
     },
@@ -3554,6 +3559,7 @@ function normalizeQuote(q){
   out.page = normalizePage(out.page);
   out.budgetMode = (out.budgetMode === 'compare' || out.budgetMode === 'single') ? out.budgetMode : ((out.page && out.page.hero && out.page.hero.showGrade === false) ? 'single' : 'compare');
   out.singleGrade = singleGradeOf(out);
+  out.defaultGrade = defaultGradeOf(out);
   if (out.page && out.page.hero) out.page.hero.showGrade = (out.budgetMode === 'compare');
   out.rooms = normalizeRooms(out.rooms);
   out.roomImages = normalizeRoomImages(out.roomImages);
@@ -5437,8 +5443,8 @@ function syncConsumerGrade(q){
     state.grade = singleGradeOf(q);
     return;
   }
-  var g = readChoiceJSON(consumerChoiceKey('grade'), 'recommended');
-  state.grade = (typeof g === 'string' && BUDGET_LIB[g]) ? g : 'recommended';
+  var g = readChoiceJSON(consumerChoiceKey('grade'), defaultGradeOf(q));
+  state.grade = (typeof g === 'string' && BUDGET_LIB[g]) ? g : defaultGradeOf(q);
 }
 function renderConsumer(){
   var q = displayQuote(state.preview ? state.draft : state.published);
@@ -8049,11 +8055,20 @@ function budgetEditorHTML(q){
         return '<button type="button" class="dchip' + (on ? ' is-active' : '') + '" data-single-grade="' + k + '" aria-pressed="' + (on ? 'true' : 'false') + '"><span>' + esc(b[k].name) + '</span></button>';
       }).join('')
     + '</div>';
+  var defG = defaultGradeOf(q);
+  var firstChips = '<div class="design-chips" id="defaultGradeChips" data-default-grade-group="1"' + (mode === 'compare' ? '' : ' hidden') + '>'
+    + BUDGET_ORDER.map(function(k){
+        var on = k === defG;
+        return '<button type="button" class="dchip' + (on ? ' is-active' : '') + '" data-default-grade="' + k + '" aria-pressed="' + (on ? 'true' : 'false') + '"><span>' + esc(b[k].name) + '</span></button>';
+      }).join('')
+    + '</div>';
   return '<div class="acard design-card" id="budgetCard">'
     + '<div class="design-head"><h3 class="sec-title-sm">예산 맞춤 3단계 (실속안 · 추천안 · 고급안)</h3>'
     + '<p class="design-lead">비율은 추천안 100 기준이에요.</p></div>'
     + '<label class="opt-edit-def" style="margin:0 0 10px"><input type="checkbox" data-budget-compare="1"' + (mode === 'compare' ? ' checked' : '') + '> <b>예산 맞춤형</b> · 고객이 3등급 중 고르기</label>'
     + singleChips
+    + '<p class="design-lead" style="margin:10px 0 6px"' + (mode === 'compare' ? '' : ' hidden') + ' id="defaultGradeLead">고객 화면에 처음 보여 줄 등급</p>'
+    + firstChips
     + '<div class="grade-edit" id="budgetGradeRows" style="margin-top:12px">' + rows + '</div></div>';
 }
 function optionsEditorHTML(q){
@@ -8661,6 +8676,15 @@ function onStep2Click(e){
     showToast(BUDGET_LIB[state.draft.singleGrade].name + ' 하나로만 보여 드려요');
     return;
   }
+  var dgb = e.target.closest('[data-default-grade]');
+  if (dgb) {
+    state.draft.defaultGrade = defaultGradeOf({ defaultGrade: dgb.dataset.defaultGrade });
+    if (!saveDraft()) { showToast('저장 공간이 부족해 등급을 바꾸지 못했어요'); return; }
+    renderAdmin();
+    var dgbName = (normalizeBudgets(state.draft.budgets)[state.draft.defaultGrade] || {}).name || '';
+    showToast('고객 화면에 처음 보여 줄 등급을 ' + dgbName + '으로 정했어요');
+    return;
+  }
   var gbtn = e.target.closest('[data-group-toggle]');
   if (gbtn) {
     var gid2 = gbtn.dataset.groupToggle;
@@ -8989,7 +9013,7 @@ function step3HTML(){
   var q = state.draft;
   var inc = q.processes.filter(function(p){ return p.included; });
   var bm = budgetModeOf(q);
-  var baseGrade = bm === 'single' ? singleGradeOf(q) : 'recommended';
+  var baseGrade = bm === 'single' ? singleGradeOf(q) : defaultGradeOf(q);
   var baseName = gradeName(q, baseGrade);
   var total = gradeTotal(q, baseGrade);
   var editing = state.editingId ? findQuoteEntry(state.editingId) : null;
@@ -9241,7 +9265,7 @@ function enterShareView(id){
       state.published = displayQuote(q);
       state.publishedId = 'share_' + state.shareInfo.id;
       state.draft = clone(state.published);
-      state.grade = 'recommended';
+      state.grade = defaultGradeOf(state.published);
       state.isDemo = false;
       document.documentElement.removeAttribute('data-share-pending');
       showOnly('consumer');
