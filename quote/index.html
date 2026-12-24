@@ -252,6 +252,18 @@ h1,h2,h3,h4,p,dl,dd{margin:0}
 .prog-track{height:6px;border-radius:999px;background:var(--bg-soft);overflow:hidden}
 .prog-fill{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,var(--bronze-soft),var(--bronze));transition:width 1.3s var(--ease)}
 .prog-label{font-size:calc(13.5px * var(--type-scale, 1));font-weight:400;letter-spacing:.005em;color:var(--ink-3);margin-top:8px;line-height:1.6}
+.plan-prev{margin-top:12px;display:flex;gap:12px;align-items:flex-start}
+.plan-prev[hidden]{display:none}
+.plan-prev img{width:96px;height:96px;object-fit:cover;border-radius:14px;background:var(--bg-soft);flex:0 0 auto}
+.plan-prev .audio-meta{margin-top:0;align-content:flex-start}
+.memo-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.memo-head .fld-label{margin:0}
+.mic-btn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;background:var(--bg-soft);color:var(--ink-2);font-size:calc(14px * var(--type-scale, 1));font-weight:500;letter-spacing:.005em;white-space:nowrap;transition:background .3s var(--ease),color .3s var(--ease),transform .25s var(--ease)}
+.mic-btn:active{transform:scale(.96)}
+.mic-btn.rec{background:var(--ink);color:var(--bg)}
+.mic-btn.rec .mic-dot{background:#FF5B4A;animation:micPulse 1s ease-in-out infinite}
+.mic-dot{width:8px;height:8px;border-radius:50%;background:var(--ink-3);display:inline-block}
+@keyframes micPulse{0%,100%{opacity:1}50%{opacity:.25}}
 .hint-note{font-size:calc(14.5px * var(--type-scale, 1));font-weight:400;color:var(--ink-2);line-height:1.66;background:var(--bronze-tint);border-radius:18px;padding:14px 16px;margin:0 0 12px}
 .fld{display:flex;flex-direction:column;gap:6px;min-width:0}
 .fld > span{font-size:calc(13.5px * var(--type-scale, 1));font-weight:500;letter-spacing:.01em;color:var(--ink-2);padding-left:3px}
@@ -3967,9 +3979,19 @@ function step1HTML(){
     + '<div class="audio-meta" id="audioMeta" hidden></div>'
     + '<div class="audio-prog" id="audioProg" hidden><div class="prog-track"><div class="prog-fill"></div></div><p class="prog-label">음성 파일을 읽고 있어요…</p></div>'
     + '</div>'
+    + '<div class="acard upload-card">'
+    + '<input type="file" id="planInput" class="sr-only" accept="image/*">'
+    + '<label for="planInput" class="upload-btn">'
+    + '<span class="upload-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 15l4.5-4.5 4 4 3-3 5.5 5.5"/><circle cx="9" cy="9" r="1.4"/></svg></span>'
+    + '<span><strong>평면도 · 도면 이미지 올리기</strong><small>jpg · png · 캡처 사진도 돼요</small></span>'
+    + '</label>'
+    + '<div class="plan-prev" id="planPrev" hidden><img id="planThumb" alt="올린 도면 미리 보기"><div class="audio-meta" id="planMeta"></div></div>'
+    + '<div class="audio-prog" id="planProg" hidden><div class="prog-track"><div class="prog-fill"></div></div><p class="prog-label">도면을 읽고 상담 메모로 정리하고 있어요…</p></div>'
+    + '</div>'
     + '<p class="hint-note">녹음 파일을 올리면 AI가 음성을 글로 받아 적고, 현장·평형·공정·금액을 상담 메모로 정리해 견적 초안까지 바로 채워 드려요. 아래 상담 메모란에 직접 적거나 예시를 불러와도 돼요.</p>'
     + '<div class="acard">'
-    + '<label class="fld-label" for="consultText">상담 메모</label>'
+    + '<div class="memo-head"><label class="fld-label" for="consultText">상담 메모</label>'
+    + '<button type="button" class="mic-btn" id="memoMicBtn" aria-pressed="false"><span class="mic-dot" aria-hidden="true"></span><span id="memoMicLabel">말로 입력</span></button></div>'
     + '<textarea id="consultText" class="ta" rows="8" placeholder="예) 현장: 잠실 주공5단지 502동 1403호&#10;평형: 34평 C타입&#10;공사 기간: 2026년 1월 5일 ~ 2월 9일, 5주&#10;철거 320만원, 목공 1,050만원 …"></textarea>'
     + '<div class="sample-row"><span class="sample-cap">예시 상담 불러오기</span>'
     + SAMPLE_TEXTS.map(function(s, i){ return '<button type="button" class="chip sample-chip" data-sample="' + i + '">' + esc(s.label) + '</button>'; }).join('')
@@ -4001,9 +4023,146 @@ function bindStep1(){
       var err = $('#analyzeErr'); if (err) err.hidden = true;
     });
   });
+  var planInput = $('#planInput');
+  if (planInput) planInput.addEventListener('change', function(){
+    var pf = planInput.files && planInput.files[0];
+    if (pf) handlePlanFile(pf);
+    planInput.value = '';
+  });
+  var micBtn = $('#memoMicBtn');
+  if (micBtn) micBtn.addEventListener('click', toggleMemoRec);
   var btn = $('#analyzeBtn');
   if (btn) btn.addEventListener('click', function(){
     analyzeConsultText($('#consultText').value);
+  });
+}
+
+/* ---------- 평면도·도면 이미지 → 상담 메모 ---------- */
+function resizePlanImage(file){
+  return new Promise(function(resolve, reject){
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function(){
+      try {
+        var max = 1600;
+        var sc = Math.min(1, max / Math.max(img.width, img.height));
+        var w = Math.max(1, Math.round(img.width * sc));
+        var h = Math.max(1, Math.round(img.height * sc));
+        var c = document.createElement('canvas'); c.width = w; c.height = h;
+        c.getContext('2d').drawImage(img, 0, 0, w, h);
+        try { URL.revokeObjectURL(url); } catch (e) {}
+        if (c.toBlob) c.toBlob(function(b){ b ? resolve(b) : reject(new Error('이미지를 줄이지 못했어요.')); }, 'image/jpeg', 0.86);
+        else reject(new Error('이 브라우저에서는 이미지를 줄일 수 없어요.'));
+      } catch (e) { reject(e); }
+    };
+    img.onerror = function(){ try { URL.revokeObjectURL(url); } catch (e) {} reject(new Error('이미지를 열지 못했어요.')); };
+    img.src = url;
+  });
+}
+function memoJoin(cur, add){
+  cur = String(cur || '').trim(); add = String(add || '').trim();
+  if (!add) return cur;
+  if (!cur) return add;
+  return cur + '\n' + add;
+}
+function handlePlanFile(file){
+  var prog = $('#planProg'), prev = $('#planPrev'), thumb = $('#planThumb'), meta = $('#planMeta');
+  var errEl = $('#analyzeErr'); if (errEl) errEl.hidden = true;
+  if (!file.type || file.type.indexOf('image/') !== 0) { showToast('이미지 파일만 올릴 수 있어요'); return; }
+  if (prev && thumb) {
+    try { thumb.src = URL.createObjectURL(file); prev.hidden = false; } catch (e) {}
+  }
+  if (meta) meta.innerHTML = '<span class="meta-pill">' + esc(file.name || '도면 이미지') + '</span><span class="meta-pill">읽는 중…</span>';
+  if (prog) {
+    prog.hidden = false;
+    var fill = prog.querySelector('.prog-fill'), label = prog.querySelector('.prog-label');
+    if (fill) { fill.style.transition = 'none'; fill.style.width = '0%'; requestAnimationFrame(function(){ requestAnimationFrame2(fill); }); }
+    if (label) label.textContent = '도면을 읽고 상담 메모로 정리하고 있어요… 30초쯤 걸릴 수 있어요.';
+  }
+  resizePlanImage(file).then(function(blob){
+    return fetch('/api/quote/plan', { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob })
+      .then(function(r){ return r.json().then(function(j){ return { r: r, j: j }; }); });
+  }).then(function(o){
+    var j = o.j || {};
+    if (!o.r.ok || !j.ok) throw new Error(j.error || '도면을 읽지 못했어요.');
+    var ta = $('#consultText');
+    if (ta) ta.value = memoJoin(ta.value, j.memo);
+    if (prog) prog.hidden = true;
+    if (meta) meta.innerHTML = '<span class="meta-pill">' + esc(file.name || '도면 이미지') + '</span><span class="meta-pill">상담 메모에 넣었어요</span>';
+    var note = $('#sampleNote');
+    if (note) { note.hidden = false; note.textContent = '평면도에서 읽은 내용을 상담 메모에 넣었어요. 확인·수정한 뒤 [상담 내용 정리하기]를 눌러 주세요.'; }
+  }).catch(function(e){
+    if (prog) prog.hidden = true;
+    if (meta) meta.innerHTML = '<span class="meta-pill">' + esc(file.name || '도면 이미지') + '</span><span class="meta-pill">읽지 못했어요</span>';
+    var er = $('#analyzeErr');
+    if (er) { er.textContent = (e && e.message) ? e.message : '도면을 읽지 못했어요. 잠시 후 다시 시도해 주세요.'; er.hidden = false; }
+  });
+}
+function requestAnimationFrame2(fill){
+  requestAnimationFrame(function(){ fill.style.transition = 'width 1.3s cubic-bezier(.22,1,.36,1)'; fill.style.width = '100%'; });
+}
+
+/* ---------- 상담 메모 말로 입력 (마이크) ---------- */
+var memoRecState = { rec: null, stream: null, chunks: [], timer: null, t0: 0 };
+function setMicState(rec, sec){
+  var btn = $('#memoMicBtn'), lab = $('#memoMicLabel');
+  if (!btn || !lab) return;
+  btn.classList.toggle('rec', !!rec);
+  btn.setAttribute('aria-pressed', rec ? 'true' : 'false');
+  lab.textContent = rec ? ('녹음 중 ' + (sec || 0) + '초 · 눌러서 끝내기') : '말로 입력';
+}
+function toggleMemoRec(){
+  var btn = $('#memoMicBtn'), lab = $('#memoMicLabel');
+  if (memoRecState.rec && memoRecState.rec.state && memoRecState.rec.state !== 'inactive') {
+    try { memoRecState.rec.stop(); } catch (e) {}
+    return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+    showToast('이 브라우저에서는 마이크 입력이 안 돼요. 녹음 파일을 올려 주세요.');
+    return;
+  }
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream){
+    var rec;
+    try { rec = new MediaRecorder(stream); } catch (e) { showToast('녹음을 시작하지 못했어요'); try { stream.getTracks().forEach(function(t){ t.stop(); }); } catch (er) {} return; }
+    memoRecState.stream = stream; memoRecState.chunks = []; memoRecState.rec = rec;
+    rec.ondataavailable = function(e){ if (e.data && e.data.size) memoRecState.chunks.push(e.data); };
+    rec.onstop = function(){
+      try { stream.getTracks().forEach(function(t){ t.stop(); }); } catch (e) {}
+      clearInterval(memoRecState.timer);
+      setMicState(false);
+      var blob = new Blob(memoRecState.chunks, { type: rec.mimeType || 'audio/webm' });
+      memoRecState.rec = null;
+      if (blob.size < 512) { showToast('녹음이 너무 짧았어요'); return; }
+      transcribeMemoBlob(blob);
+    };
+    rec.start();
+    memoRecState.t0 = Date.now();
+    clearInterval(memoRecState.timer);
+    memoRecState.timer = setInterval(function(){
+      setMicState(true, Math.round((Date.now() - memoRecState.t0) / 1000));
+    }, 500);
+    setMicState(true, 0);
+  }).catch(function(){
+    showToast('마이크 권한을 허용해 주세요');
+  });
+}
+function transcribeMemoBlob(blob){
+  var note = $('#sampleNote');
+  if (note) { note.hidden = false; note.textContent = '말씀하신 내용을 글로 받아 적고 있어요…'; }
+  fetch('/api/quote/transcribe', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream', 'X-Filename': encodeURIComponent('memo-recording') },
+    body: blob
+  }).then(function(r){ return r.json().then(function(j){ return { r: r, j: j }; }); }).then(function(o){
+    var j = o.j || {};
+    if (!o.r.ok || !j.ok) throw new Error(j.error || j.message || '음성을 글로 바꾸지 못했어요.');
+    var text = j.transcript || j.memo || '';
+    if (!text) throw new Error('음성이 거의 들리지 않았어요. 다시 말씀해 주세요.');
+    var ta = $('#consultText');
+    if (ta) ta.value = memoJoin(ta.value, text);
+    if (note) note.textContent = '말씀하신 내용을 상담 메모에 받아 적었어요. 틀린 부분은 고치시면 돼요.';
+  }).catch(function(e){
+    if (note) note.textContent = (e && e.message) ? e.message : '음성을 글로 바꾸지 못했어요.';
   });
 }
 
