@@ -3415,7 +3415,41 @@ function readDraft(){
 function saveDraft(){
   var ok = store.set(DRAFT_KEY, JSON.stringify(state.draft));
   if (ok) store.set('iqp_draft_at', new Date().toISOString());
+  scheduleDraftLibrarySave();
   return ok;
+}
+var _autoSaveLibT = 0;
+function scheduleDraftLibrarySave(){
+  if (_autoSaveLibT) { clearTimeout(_autoSaveLibT); _autoSaveLibT = 0; }
+  if (!state || state.shareMode || state.mode !== 'admin' || state.step !== 2) return;
+  _autoSaveLibT = setTimeout(function(){
+    _autoSaveLibT = 0;
+    autoSaveDraftToLibrary();
+  }, 1200);
+}
+function flushDraftLibrarySave(){
+  if (_autoSaveLibT) { clearTimeout(_autoSaveLibT); _autoSaveLibT = 0; autoSaveDraftToLibrary(); }
+}
+/* STEP 2 에서 고치기 시작하면 조용히 보관서 항목으로 자동 저장 — '작업 중' 상태로 남는다. 실패는 조용히 무시 */
+function autoSaveDraftToLibrary(){
+  try {
+    if (!state || state.shareMode) return;
+    if (!(state.mode === 'admin' || state.preview)) return;
+    if (!state.draft) return;
+    var res = saveQuoteToLibrary(state.draft, { id: state.editingId, publish: false });
+    if (!res || !res.ok) return;
+    if (state.editingId !== res.id) {
+      state.editingId = res.id;
+      sess.set(SESS_EDIT, res.id);
+    }
+    state.quotes = res.items;
+    if (res.entry && res.entry.isPublic) { state.published = res.quote; state.publishedId = res.id; }
+    var ctxEl = $('#editContext');
+    if (ctxEl && ctxEl.hidden) {
+      ctxEl.hidden = false;
+      ctxEl.innerHTML = '<span class="edit-chip-label">편집 중</span><span class="edit-chip-site">' + esc(siteLine({ site: res.entry.site, unit: res.entry.unit })) + '</span><button type="button" class="edit-chip-new" data-act="newquote">＋ 새 견적</button>';
+    }
+  } catch (e) {}
 }
 function newQuoteId(){
   return 'q_' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
@@ -4566,9 +4600,9 @@ function step0HTML(){
   if (!items.length) items = readQuoteIndex();
   var cards = items.length ? items.map(function(it, qi){
     var badge = '';
-    if (it.status === 'published') badge += '<span class="qbadge ok">발행됨</span>';
-    else badge += '<span class="qbadge draft">임시저장</span>';
-    var dateLabel = (it.status === 'published' && it.publishedAt) ? ('발행 ' + fmtStamp(it.publishedAt)) : ('저장 ' + fmtStamp(it.savedAt));
+    var isPublished = (it.status === 'published') || !!it.shareId;
+    badge = isPublished ? '<span class="qbadge ok">발행됨</span>' : '<span class="qbadge draft">작업 중</span>';
+    var dateLabel = isPublished ? ('발행 ' + fmtStamp(it.publishedAt || it.sharedAt || it.savedAt)) : ('저장 ' + fmtStamp(it.savedAt));
     return '<article class="qcard' + (it.isPublic ? ' is-public' : '') + '" style="--i:' + qi + '" data-qid="' + esc(it.id) + '">'
       + '<div class="qcard-top"><h3 class="qcard-site">' + esc(siteLine({ site: it.site, unit: it.unit })) + '</h3>' + badge + '</div>'
       + '<p class="qcard-spec">' + esc(specLine({ size: it.size, type: it.type })) + '</p>'
@@ -8133,6 +8167,10 @@ function bindStaticEvents(){
     }
   });
 
+  // STEP 2 자동 보관함 저장 — 탭을 닫거나 백그라운드로 가기 전에 남은 저장을 바로 반영
+  window.addEventListener('beforeunload', flushDraftLibrarySave);
+  window.addEventListener('pagehide', flushDraftLibrarySave);
+  document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'hidden') flushDraftLibrarySave(); });
   // 다른 기기에서 저장 값이 바뀐 경우
   window.addEventListener('storage', function(e){
     if (state.shareMode) return;
