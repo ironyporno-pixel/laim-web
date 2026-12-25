@@ -4304,7 +4304,6 @@ function renderProcesses(q){
       + (p.summary ? '<p class="pdesc-full">' + esc(p.summary) + '</p>' : '')
       + stepsHtml
       + (items.length ? '<div class="pway"><h4>이런 점을 꼼꼼히 챙겨요</h4><ul class="pitems">' + items.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : '')
-      + (p.way ? '<div class="pway"><h4>이렇게 진행해요</h4><p>' + esc(p.way) + '</p></div>' : '')
       + '</div></div></div>'
       + '</article>';
   }).join('');
