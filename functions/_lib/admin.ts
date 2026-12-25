@@ -6,8 +6,8 @@ import type { D1Database, Env, UserRow } from './types';
 
 const DEFAULT_ADMIN_PHONES = '01094978540';
 
-export type ThemeSkin = 'black-lime' | 'white-lime';
-export const THEME_SKINS: readonly ThemeSkin[] = ['black-lime', 'white-lime'];
+export type ThemeSkin = 'black-lime' | 'white-lime' | 'laser';
+export const THEME_SKINS: readonly ThemeSkin[] = ['black-lime', 'white-lime', 'laser'];
 
 /** 관리자 번호 목록 — 환경변수 ADMIN_PHONES(쉼표 구분)가 있으면 그것, 없으면 대표 번호 1개 */
 export function adminPhones(env: Env): string[] {
@@ -43,7 +43,9 @@ export function maskPhone(phone: string): string {
 export async function getThemeSkin(db: D1Database): Promise<ThemeSkin> {
   try {
     const row = await db.prepare("SELECT value FROM app_settings WHERE key = 'theme_skin'").first<{ value: string }>();
-    return row?.value === 'white-lime' ? 'white-lime' : 'black-lime';
+    if (row?.value === 'white-lime') return 'white-lime';
+    if (row?.value === 'laser') return 'laser';
+    return 'black-lime';
   } catch {
     // app_settings 테이블이 아직 없어도(마이그레이션 전) 기본 스킨으로 동작
     return 'black-lime';

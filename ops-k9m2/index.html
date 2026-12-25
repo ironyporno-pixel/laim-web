@@ -128,16 +128,18 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
 
 /* ---------- 스킨 선택 ---------- */
 .skin-grid{display:grid;grid-template-columns:1fr;gap:12px}
-@media(min-width:680px){.skin-grid{grid-template-columns:1fr 1fr}}
+@media(min-width:680px){.skin-grid{grid-template-columns:repeat(3,1fr)}}
 .skin-card{position:relative;text-align:left;border-radius:22px;padding:16px;border:2px solid var(--line2);background:var(--panel);display:flex;flex-direction:column;gap:12px}
 .skin-card.on{border-color:var(--lime);box-shadow:0 0 0 3px var(--lime-dim)}
 .skin-card .swatch{border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px}
 .skin-card .swatch.dark{background:#0E0F10;color:#FFFFFF;border:1px solid rgba(255,255,255,.12)}
 .skin-card .swatch.light{background:linear-gradient(135deg,#FFFFFF 0%,#F1EADB 100%);color:#1C1810;border:1px solid rgba(60,48,28,.10)}
+.skin-card .swatch.laser{background:linear-gradient(rgba(185,255,30,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(185,255,30,.05) 1px,transparent 1px),#090A0B;background-size:18px 18px;color:#F4F6F4;border:1px solid rgba(185,255,30,.38);box-shadow:inset 0 0 24px rgba(185,255,30,.12)}
 .skin-card .swatch .p{font-size:13px;font-weight:700;opacity:.75}
 .skin-card .swatch .b{display:inline-flex;align-self:flex-start;padding:9px 16px;border-radius:999px;font-weight:800;font-size:14px}
 .skin-card .swatch.dark .b{background:#C8FF3E;color:#0E0F10}
 .skin-card .swatch.light .b{background:#B6EE14;color:#111315}
+.skin-card .swatch.laser .b{background:#C8FF3E;color:#090A0B;box-shadow:0 0 14px rgba(185,255,30,.45)}
 .skin-card .name{font-size:19px;font-weight:900}
 .skin-card .desc{font-size:13.5px;color:var(--ink3)}
 .skin-card .pick{align-self:flex-start}
@@ -298,6 +300,17 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
           </div>
           <span class="btn sm pick">이 스킨 사용</span>
         </button>
+        <button type="button" class="skin-card" id="skinLaser" data-skin="laser" aria-pressed="false">
+          <div class="swatch laser">
+            <span class="p">0.0° LEVEL · 정밀 장비 감성</span>
+            <span class="b">작업 등록</span>
+          </div>
+          <div>
+            <div class="name">레이저 (블랙 + 그린 빔)</div>
+            <div class="desc">매트 블랙 바탕(#090A0B) · 네온 그린 레이저 라인(#B9FF1E) · 정밀 그리드</div>
+          </div>
+          <span class="btn sm pick">이 스킨 사용</span>
+        </button>
       </div>
       <div class="theme-status" id="themeStatus">현재 스킨을 확인하는 중…</div>
     </section>
@@ -387,11 +400,16 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
   }
 
   /* ---------- 테마 ---------- */
+  function skinLabel(skin){
+    if (skin === 'white-lime') return '아이보리 + 라임';
+    if (skin === 'laser') return '레이저 (블랙 + 그린 빔)';
+    return '블랙 + 라임';
+  }
   function applyTheme(skin){
-    state.themeSkin = skin === 'white-lime' ? 'white-lime' : 'black-lime';
+    state.themeSkin = skin === 'white-lime' ? 'white-lime' : skin === 'laser' ? 'laser' : 'black-lime';
     document.documentElement.setAttribute('data-theme', state.themeSkin);
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', state.themeSkin === 'white-lime' ? '#F1EADB' : '#0E0F10');
+    if (meta) meta.setAttribute('content', state.themeSkin === 'white-lime' ? '#F1EADB' : state.themeSkin === 'laser' ? '#090A0B' : '#0E0F10');
     renderThemeState();
   }
 
@@ -454,7 +472,7 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
   function renderStats(){
     var s = state.stats;
     if (!s) return;
-    var skinName = s.themeSkin === 'white-lime' ? '아이보리 + 라임' : '블랙 + 라임';
+    var skinName = skinLabel(s.themeSkin);
     var cards = [
       { k: '가입자', v: s.users, sub: '누적 회원', cls: '' },
       { k: '등록 공고', v: s.jobs, sub: '모집중 ' + s.jobsOpen + '건', cls: '' },
@@ -623,16 +641,18 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
   }
 
   function renderThemeState(){
-    var black = $('skinBlack'), white = $('skinWhite');
-    if (!black || !white) return;
-    var isWhite = state.themeSkin === 'white-lime';
-    black.classList.toggle('on', !isWhite);
-    white.classList.toggle('on', isWhite);
-    black.setAttribute('aria-pressed', String(!isWhite));
-    white.setAttribute('aria-pressed', String(isWhite));
+    var black = $('skinBlack'), white = $('skinWhite'), laser = $('skinLaser');
+    if (!black || !white || !laser) return;
+    var cur = state.themeSkin;
+    black.classList.toggle('on', cur === 'black-lime');
+    white.classList.toggle('on', cur === 'white-lime');
+    laser.classList.toggle('on', cur === 'laser');
+    black.setAttribute('aria-pressed', String(cur === 'black-lime'));
+    white.setAttribute('aria-pressed', String(cur === 'white-lime'));
+    laser.setAttribute('aria-pressed', String(cur === 'laser'));
     var st = $('themeStatus');
     if (st) {
-      st.textContent = '현재 스킨: ' + (isWhite ? '아이보리 + 라임' : '블랙 + 라임') +
+      st.textContent = '현재 스킨: ' + skinLabel(cur) +
         ' — 저장하면 laim.co.kr 메인과 /app/ 앱에 자동 반영됩니다.';
     }
   }
@@ -641,7 +661,7 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
     if (skin === state.themeSkin) { toast('이미 이 스킨을 쓰고 있어요'); return; }
     api('/admin/theme', { method: 'PUT', body: { themeSkin: skin } }).then(function(res){
       applyTheme(res.themeSkin);
-      toast(skin === 'white-lime' ? '아이보리 + 라임으로 바꿨어요' : '블랙 + 라임으로 바꿨어요');
+      toast(skinLabel(res.themeSkin) + ' 스킨으로 바꿨어요');
     }).catch(function(err){ toast(err.message || '스킨을 바꾸지 못했어요'); });
   }
 

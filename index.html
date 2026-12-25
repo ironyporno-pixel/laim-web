@@ -498,6 +498,40 @@ select.input{appearance:none;-webkit-appearance:none;background-image:url("data:
    · 박스 외곽선은 없애고 미색 바탕과 흰 박스의 면 대비로 나눈다 (선은 입력칸·구분선에만)
    · 글자용 라임은 --lime-ink(#365C00)로 고대비 유지
    ===================================================================== */
+html[data-theme="laser"]{
+  --bg:#090A0B;
+  --bg-2:#0D0F11;
+  --surface:#111315;
+  --surface-2:#171A1D;
+  --surface-3:#202428;
+  --line:rgba(200,255,62,.14);
+  --line-2:rgba(200,255,62,.30);
+  --ink:#F4F6F4;
+  --ink-2:#D2D8D4;
+  --ink-3:#A9B2AC;
+  --ink-4:#7D8680;
+  --lime:#C8FF3E;
+  --lime-2:#B9FF1E;
+  --lime-ink:#C8FF3E;
+  --lime-dim:rgba(185,255,30,.15);
+  --lime-line:rgba(185,255,30,.68);
+  --on-lime:#090A0B;
+  --danger:#FF6B5E;
+  color-scheme:dark;
+}
+html[data-theme="laser"]{
+  background:
+    linear-gradient(rgba(185,255,30,.028) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(185,255,30,.028) 1px,transparent 1px),
+    #090A0B;
+  background-size:28px 28px;
+}
+html[data-theme="laser"] #topbar{
+  background:rgba(9,10,11,.94);
+  border-bottom:1px solid rgba(185,255,30,.55);
+  box-shadow:0 1px 16px rgba(185,255,30,.22);
+}
+
 html[data-theme="white-lime"]{
   --bg:#F1EADB;
   --bg-2:#EAE2D2;
