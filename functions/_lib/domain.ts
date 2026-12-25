@@ -7,6 +7,10 @@ export const PROCESSES = [
 
 export const ROLES = ['반장/팀', '기공', '준기공', '조공', '인부'] as const;
 export const ACCOUNT_TYPES = ['작업자', '인테리어 업체', '건축업체', '건축가·설계자', '디자이너', '발주자', '기타'] as const;
+/** 작업자가 아닌 회원의 역할 — 회원 유형에서 '작업자'를 뺀 것 */
+export const MEMBER_ROLES = ACCOUNT_TYPES.filter((t) => t !== '작업자') as Exclude<(typeof ACCOUNT_TYPES)[number], '작업자'>[];
+/** 앱이 아는 모든 역할 — 현장 역할 5종 + 회원 유형 6종 (앱의 domain/roles.ts 목록과 같다) */
+export const ALL_ROLES = [...ROLES, ...MEMBER_ROLES] as const;
 export const PAY_TYPES = ['일당', '도급', '팀', '협의'] as const;
 
 export const REVIEW_TAGS = [

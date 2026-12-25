@@ -1,5 +1,5 @@
 import { createSession, getUserById, hashPin, randomHex } from '../../_lib/auth';
-import { DONG_NAMES, PROCESSES, ROLES, parseJsonArray } from '../../_lib/domain';
+import { ALL_ROLES, DONG_NAMES, PROCESSES, parseJsonArray } from '../../_lib/domain';
 import { ApiError, conflict, json, normPhone, readJson, vEnum, vStr } from '../../_lib/http';
 import { isAdminUser } from '../../_lib/admin';
 import { toProfile } from '../../_lib/repo';
@@ -20,7 +20,7 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
   }
 
   const dong = body.dong !== undefined && body.dong !== '' ? vEnum(body.dong, '동네', DONG_NAMES) : '잠실동';
-  const role = body.role !== undefined && body.role !== '' ? vEnum(body.role, '역할', ROLES) : '기공';
+  const role = body.role !== undefined && body.role !== '' ? vEnum(body.role, '역할', ALL_ROLES) : '기공';
   let processes: string[] = ['목공'];
   if (body.processes !== undefined) {
     if (!Array.isArray(body.processes) || body.processes.length < 1 || body.processes.length > 5) {

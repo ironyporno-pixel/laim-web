@@ -1,6 +1,6 @@
 import { isAdminUser } from '../_lib/admin';
 import { getUserById, requireUser } from '../_lib/auth';
-import { ACCOUNT_TYPES, DONG_NAMES, PROCESSES, ROLES } from '../_lib/domain';
+import { ACCOUNT_TYPES, ALL_ROLES, DONG_NAMES, PROCESSES } from '../_lib/domain';
 import { badRequest, json, readJson, vEnum, vInt, vStr } from '../_lib/http';
 import { toProfile } from '../_lib/repo';
 import type { PagesContext, UserRow } from '../_lib/types';
@@ -47,7 +47,7 @@ export const onRequestPatch = async ({ request, env }: PagesContext): Promise<Re
     bind.push(JSON.stringify(processes));
   }
   if (body.role !== undefined) {
-    const role = vEnum(body.role, '역할', ROLES);
+    const role = vEnum(body.role, '역할', ALL_ROLES);
     sets.push('role = ?');
     bind.push(role);
   }
