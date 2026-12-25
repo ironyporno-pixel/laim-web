@@ -2,6 +2,7 @@ import { requireUser } from '../../../_lib/auth';
 import { isAdminUser } from '../../../_lib/admin';
 import { COMPLETE_DELTA, clampTemp, round1 } from '../../../_lib/domain';
 import { ApiError, json } from '../../../_lib/http';
+import { sendPushToUser } from '../../../_lib/push';
 import { pushPeerRoomEvent, pushRoomDto } from '../../../_lib/realtime';
 import type { RoomDtoShape } from '../../../_lib/realtime';
 import { getRoomDto, noticeStmt, toProfile } from '../../../_lib/repo';
@@ -67,6 +68,11 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
         { notices: true },
       ),
       pushRoomDto(env, user.id, dto, 'complete', { notices: true }),
+      sendPushToUser(env, peerId, {
+        title: '작업이 완료됐어요',
+        body: `${job.title} · 추천 태그를 남겨 보세요`,
+        data: { type: 'complete', roomId: room.id },
+      }),
     ]);
   }
   return json({ ok: true, room: dto, me: toProfile(updatedMe, isAdminUser(updatedMe, env)) });

@@ -1,6 +1,7 @@
 import { requireUser } from '../../../_lib/auth';
 import { formatNumber } from '../../../_lib/domain';
 import { badRequest, conflict, json, notFound, readJson, vInt, vStr } from '../../../_lib/http';
+import { sendPushToUser } from '../../../_lib/push';
 import { pushRoomEvent } from '../../../_lib/realtime';
 import { noticeStmt } from '../../../_lib/repo';
 import type { ApplicationRow, D1PreparedStatement, JobRow, PagesContext, UserRow } from '../../../_lib/types';
@@ -67,6 +68,11 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
   await Promise.all([
     pushRoomEvent(env, roomId, job.owner_id, 'room', { notices: true }),
     pushRoomEvent(env, roomId, user.id, 'room', { notices: true }),
+    sendPushToUser(env, job.owner_id, {
+      title: '새 지원자가 왔어요',
+      body: `${job.title} · ${user.name}`,
+      data: { type: 'apply', roomId, jobId },
+    }),
   ]);
 
   return json(

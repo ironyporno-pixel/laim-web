@@ -1,5 +1,6 @@
 import { requireUser } from '../../../_lib/auth';
 import { ApiError, json, readJson, vStr } from '../../../_lib/http';
+import { sendPushToUser } from '../../../_lib/push';
 import { pushPeerRoomEvent } from '../../../_lib/realtime';
 import type { RoomDtoShape } from '../../../_lib/realtime';
 import { getRoomDto, noticeStmt } from '../../../_lib/repo';
@@ -60,5 +61,10 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
       { notices: true, messageId: msgId },
     );
   }
+  await sendPushToUser(env, peerId, {
+    title: user.name,
+    body: text.slice(0, 80),
+    data: { type: 'chat', roomId: room.id },
+  });
   return json({ ok: true, messageId: msgId, room: dto, jobTitle: job.title }, 201);
 };
