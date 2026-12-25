@@ -1849,7 +1849,7 @@ html[data-share-pending] #consumerView{display:none !important}
       <p class="sec-desc" id="consDesc">추가로 함께 고민해 볼 부분이 있으시다면 아래에 편하게 적어 주세요. 적어 주신 내용을 반영하도록 하겠습니다.</p>
     </div>
     <div class="cons-list" id="consList" hidden></div>
-    <textarea class="cons-note" id="consNote" rows="4" maxlength="500" placeholder="추가로 함께 고민해 볼 부분을 편하게 적어 주세요."></textarea>
+    <textarea class="cons-note" id="consNote" rows="4" maxlength="500" placeholder="아직 확정되지 않은 항목이나 변경 사항이 있으면 편하게 적어 주세요."></textarea>
     <button type="button" class="cons-send" id="consSendBtn" hidden>상담 신청 보내기</button>
     <p class="cons-sent" id="consSent" hidden role="status">상담 신청이 접수됐어요. 수공간에서 확인하고 연락드릴게요.</p>
     <p class="cons-count" id="consCount"></p>
@@ -4763,6 +4763,11 @@ function buildTimeline(q){
   }
   var names = active.map(function(o){ return o.p.name; });
   var weeks = calcWeeks(q);
+  if (Array.isArray(q.weekPlan) && q.weekPlan.length) {
+    return q.weekPlan.map(function(w){
+      return { title: String((w && w.title) || ''), desc: String((w && w.desc) || '') };
+    });
+  }
   if (weeks === 5 && names.length === 8) return WEEK_PLAN.slice();
   var chunks = [];
   for (var i = 0; i < weeks; i++) chunks.push([]);
