@@ -563,10 +563,10 @@ input[type=date]{text-align:left;min-width:0}
 #consumerView .publish-banner:not([hidden]) + .hero{padding-top:30px}
 #consumerView .hero-total-card{margin-top:calc(30px * var(--sp-scale,1));padding:calc(28px * var(--sp-scale,1)) calc(28px * var(--sp-scale,1)) calc(26px * var(--sp-scale,1))}
 #consumerView .gallery-card{padding:0 0 calc(10px * var(--sp-scale,1))}
-#consumerView .room-tabs{padding:calc(10px * var(--sp-scale,1)) 14px 2px;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;scroll-snap-type:x proximity}
+#consumerView .room-tabs{padding:calc(10px * var(--sp-scale,1)) 14px 2px;gap:6px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:none}
 #consumerView .room-tabs::-webkit-scrollbar{display:none}
 #consumerView .room-tabs.has-more{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),rgba(0,0,0,.15));mask-image:linear-gradient(90deg,#000 calc(100% - 40px),rgba(0,0,0,.15))}
-#consumerView .rtab{flex:0 0 auto;padding:0 17px;white-space:nowrap;text-align:center;scroll-snap-align:start}
+#consumerView .rtab{flex:0 0 auto;padding:0 17px;white-space:nowrap;text-align:center;}
 #consumerView .mood{margin:calc(12px * var(--sp-scale,1)) 4px 2px;padding:calc(20px * var(--sp-scale,1)) calc(20px * var(--sp-scale,1)) calc(18px * var(--sp-scale,1))}
 #consumerView .mood-desc{margin-top:calc(8px * var(--sp-scale,1))}
 #consumerView .mood-specs{margin-top:calc(14px * var(--sp-scale,1));gap:calc(8px * var(--sp-scale,1))}
@@ -4839,11 +4839,14 @@ function updateRoomTabsScroll(){
   if (!wrap) return;
   var more = wrap.scrollWidth - wrap.clientWidth - wrap.scrollLeft > 8;
   wrap.classList.toggle('has-more', more);
+}
+function centerActiveRoomTab(){
+  var wrap = $('#roomTabs');
+  if (!wrap || wrap.scrollWidth <= wrap.clientWidth + 8) return;
   var act = wrap.querySelector('.rtab.is-active');
-  if (act && act.scrollIntoView && wrap.scrollWidth > wrap.clientWidth + 8) {
-    var l = act.offsetLeft - (wrap.clientWidth - act.offsetWidth) / 2;
-    if (l + act.offsetWidth > wrap.scrollLeft + wrap.clientWidth || act.offsetLeft < wrap.scrollLeft) wrap.scrollLeft = Math.max(0, l);
-  }
+  if (!act) return;
+  var l = act.offsetLeft - (wrap.clientWidth - act.offsetWidth) / 2;
+  wrap.scrollTo({ left: Math.max(0, l), behavior: 'smooth' });
 }
 function setComparePos(p){
   var v = clamp(Number(p) || 0, 0, 100);
@@ -4915,6 +4918,8 @@ function selectRoom(id, opts){
     b.classList.toggle('is-active', on);
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
+  centerActiveRoomTab();
+  updateRoomTabsScroll();
   var motionOff = normalizeDesign(q.design).motion === 'off';
   var frame = $('#photoFrame');
   var title = $('#photoRoomName');
