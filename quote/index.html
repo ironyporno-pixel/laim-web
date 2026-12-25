@@ -4305,9 +4305,6 @@ function renderProcesses(q){
       + stepsHtml
       + (items.length ? '<div class="pway"><h4>이런 점을 꼼꼼히 챙겨요</h4><ul class="pitems">' + items.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : '')
       + (p.way ? '<div class="pway"><h4>이렇게 진행해요</h4><p>' + esc(p.way) + '</p></div>' : '')
-      + '<button type="button" class="imgbtn" data-img="' + esc(key) + '" data-idx="' + i + '">그림으로 보기'
-      + '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h12M11 5l5 5-5 5"/></svg>'
-      + '</button>'
       + '</div></div></div>'
       + '</article>';
   }).join('');
