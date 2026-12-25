@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>라임 현장 도구</title>
+<style>
+  :root{
+    --bg:#090A0B;
+    --panel:#111315;
+    --panel2:#171A1D;
+    --ink:#F4F6F4;
+    --ink2:#B7BFBA;
+    --ink3:#7D8680;
+    --lime:#C8FF3E;
+    --laser:#B9FF1E;
+    --glow:0 0 8px rgba(185,255,30,.75), 0 0 22px rgba(185,255,30,.35);
+    --line:rgba(255,255,255,.07);
+    --font:"Pretendard",-apple-system,"Apple SD Gothic Neo","Helvetica Neue",Arial,sans-serif;
+    --mono:"SF Mono","Menlo","Monaco",ui-monospace,monospace;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;min-height:100%}
+  body{
+    background:
+      radial-gradient(ellipse 90% 45% at 50% -10%, rgba(200,255,62,.10), transparent 65%),
+      linear-gradient(rgba(200,255,62,.028) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(200,255,62,.028) 1px, transparent 1px),
+      var(--bg);
+    background-size:100% 100%, 28px 28px, 28px 28px, 100% 100%;
+    color:var(--ink);font-family:var(--font);-webkit-font-smoothing:antialiased;
+    padding:calc(16px + env(safe-area-inset-top)) 16px calc(88px + env(safe-area-inset-bottom));
+  }
+
+  .top{
+    display:flex;align-items:flex-end;justify-content:space-between;gap:12px;
+    padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:12px;position:relative;
+  }
+  .top::after{
+    content:"";position:absolute;left:0;bottom:-1px;width:72px;height:2px;
+    background:var(--laser);box-shadow:var(--glow);
+  }
+  .brand-row{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+  .led{
+    width:7px;height:7px;border-radius:50%;background:var(--laser);
+    box-shadow:0 0 8px var(--laser),0 0 14px rgba(185,255,30,.7);
+    animation:pulse 2.2s ease-in-out infinite;
+  }
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+  .kicker{font-family:var(--mono);font-size:10.5px;font-weight:700;letter-spacing:1.6px;color:var(--lime)}
+  h1{margin:0;font-size:25px;line-height:31px;font-weight:800;letter-spacing:-.5px}
+  .badge{
+    font-family:var(--mono);font-size:10.5px;font-weight:700;letter-spacing:1px;
+    color:var(--lime);padding:6px 10px;border-radius:8px;
+    background:rgba(200,255,62,.08);border:1px solid rgba(200,255,62,.28);white-space:nowrap;
+  }
+
+  /* 7개 도구 가로 스크롤 탭 */
+  .tabs{
+    display:flex;gap:6px;padding:4px;border-radius:14px;overflow-x:auto;
+    background:rgba(255,255,255,.04);border:1px solid var(--line);margin-bottom:14px;
+    -webkit-overflow-scrolling:touch;scrollbar-width:none;
+  }
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{
+    flex:0 0 auto;min-height:40px;border:none;border-radius:10px;cursor:pointer;padding:0 13px;
+    background:transparent;color:var(--ink3);font-size:12.5px;font-weight:700;font-family:var(--font);
+    transition:all .18s ease;white-space:nowrap;
+  }
+  .tab:active{transform:scale(.97)}
+  .tab.on{background:var(--lime);color:#090A0B;box-shadow:0 0 14px rgba(200,255,62,.28)}
+
+  .panel{display:none;flex-direction:column;gap:12px}
+  .panel.on{display:flex}
+
+  .card{
+    position:relative;background:rgba(17,19,21,.92);border-radius:18px;padding:18px;
+    border:1px solid var(--line);box-shadow:inset 0 1px 0 rgba(255,255,255,.04);
+  }
+  .card.reticle::before,.card.reticle::after{
+    content:"";position:absolute;width:12px;height:12px;pointer-events:none;
+    border-color:rgba(200,255,62,.55);border-style:solid;
+  }
+  .card.reticle::before{top:9px;left:9px;border-width:1.5px 0 0 1.5px;border-radius:2px 0 0 0}
+  .card.reticle::after{bottom:9px;right:9px;border-width:0 1.5px 1.5px 0;border-radius:0 0 2px 0}
+
+  .card-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .card-title{margin:0;font-size:16.5px;font-weight:700;letter-spacing:-.2px}
+  .card-code{font-family:var(--mono);font-size:10px;letter-spacing:1.2px;color:var(--ink3)}
+  .card-sub{margin:5px 0 0;font-size:12px;color:var(--ink3)}
+
+  .row3{display:flex;gap:8px;margin-top:12px}
+  .row2{display:flex;gap:8px;margin-top:12px}
+  .col{flex:1;min-width:0}
+  label.lbl{
+    display:flex;align-items:center;justify-content:space-between;
+    font-size:11.5px;font-weight:600;color:var(--ink2);margin-bottom:6px;
+  }
+  label.lbl span{font-family:var(--mono);font-size:10px;color:var(--ink3)}
+  input[type="number"],input[type="text"]{
+    width:100%;min-height:46px;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:0 12px;
+    background:#0B0D0E;color:var(--lime);font-size:16.5px;font-weight:700;
+    font-family:var(--mono);font-variant-numeric:tabular-nums;outline:none;
+  }
+  input[type="text"]{color:var(--ink);font-family:var(--font);font-size:15px}
+  input[type="number"]:focus,input[type="text"]:focus{
+    border-color:rgba(200,255,62,.65);box-shadow:0 0 0 3px rgba(200,255,62,.10);
+  }
+  .chips{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+  .chip{
+    flex:1;min-width:56px;min-height:38px;border:1px solid rgba(255,255,255,.08);border-radius:10px;cursor:pointer;
+    background:#0B0D0E;color:var(--ink2);font-size:12px;font-weight:700;font-family:var(--font);padding:0 6px;
+  }
+  .chip.on{
+    background:rgba(200,255,62,.14);color:var(--lime);border-color:rgba(200,255,62,.6);
+    box-shadow:inset 0 0 12px rgba(200,255,62,.12);
+  }
+
+  .summary{
+    margin-top:14px;display:flex;align-items:center;border-radius:14px;
+    background:#0A0B0C;border:1px solid rgba(200,255,62,.20);padding:13px 0;position:relative;overflow:hidden;
+  }
+  .summary::before{
+    content:"";position:absolute;left:0;right:0;top:0;height:1px;
+    background:linear-gradient(90deg,transparent,var(--laser),transparent);opacity:.75;
+  }
+  .sum-item{flex:1;text-align:center;padding:0 6px;min-width:0}
+  .sum-val{
+    font-family:var(--mono);font-size:19.5px;font-weight:700;color:var(--lime);
+    font-variant-numeric:tabular-nums;text-shadow:0 0 12px rgba(200,255,62,.35);white-space:nowrap;
+  }
+  .sum-key{font-size:11px;color:var(--ink3);margin-top:3px}
+  .sum-div{width:1px;height:32px;background:rgba(200,255,62,.16)}
+
+  .big-readout{
+    margin-top:12px;border-radius:14px;padding:14px 16px;
+    background:#0A0B0C;border:1px solid rgba(200,255,62,.24);
+    display:flex;align-items:baseline;justify-content:space-between;gap:12px;
+  }
+  .big-readout .k{font-size:13px;font-weight:700;color:var(--ink2)}
+  .big-readout .v{
+    font-family:var(--mono);font-size:24px;font-weight:700;color:var(--lime);
+    font-variant-numeric:tabular-nums;text-shadow:0 0 14px rgba(200,255,62,.4);white-space:nowrap;
+  }
+  .big-readout .subv{font-size:11.5px;color:var(--ink3);margin-top:2px;text-align:right}
+
+  .list{margin-top:10px}
+  .item{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:11px 0;border-bottom:1px solid var(--line);
+  }
+  .item:last-child{border-bottom:none;padding-bottom:2px}
+  .item-name{font-size:14px;font-weight:700;color:var(--ink)}
+  .item-note{font-size:11.5px;color:var(--ink3);margin-top:2px}
+  .item-val{
+    font-family:var(--mono);font-size:17px;font-weight:700;color:var(--lime);
+    font-variant-numeric:tabular-nums;white-space:nowrap;
+  }
+
+  .btn-row{display:flex;gap:8px;margin-top:12px}
+  .btn{
+    flex:1;min-height:44px;border:1px solid rgba(255,255,255,.10);border-radius:12px;cursor:pointer;
+    background:#171A1D;color:var(--ink);font-size:13.5px;font-weight:700;font-family:var(--font);
+    display:inline-flex;align-items:center;justify-content:center;
+  }
+  .btn.pri{
+    background:var(--lime);color:#090A0B;border-color:var(--lime);
+    box-shadow:0 0 18px rgba(200,255,62,.26);
+  }
+
+  /* 미니 SVG 뷰어 (계단·타일) */
+  .viz{
+    margin-top:12px;border-radius:14px;overflow:hidden;padding:12px;
+    background:
+      linear-gradient(rgba(185,255,30,.04) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(185,255,30,.04) 1px,transparent 1px),
+      #070809;
+    background-size:20px 20px;border:1px solid rgba(200,255,62,.22);
+  }
+  .viz svg{display:block;width:100%;height:auto}
+  .ok-pill{
+    display:inline-block;padding:3px 9px;border-radius:999px;font-family:var(--mono);font-size:10.5px;font-weight:700;
+    background:rgba(185,255,30,.15);color:var(--lime);border:1px solid rgba(185,255,30,.45);
+  }
+  .warn-pill{
+    display:inline-block;padding:3px 9px;border-radius:999px;font-family:var(--mono);font-size:10.5px;font-weight:700;
+    background:rgba(255,160,60,.16);color:#FFBA66;border:1px solid rgba(255,160,60,.45);
+  }
+
+  /* 현장 은어 사전 */
+  .dict-card{
+    background:#0A0B0C;border:1px solid rgba(200,255,62,.16);border-radius:14px;
+    padding:13px 14px;margin-top:9px;
+  }
+  .dict-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .dict-term{font-size:16px;font-weight:800;color:var(--lime)}
+  .dict-cat{
+    font-family:var(--mono);font-size:10.5px;font-weight:700;color:var(--ink2);
+    padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.07);white-space:nowrap;
+  }
+  .dict-mean{font-size:13.5px;font-weight:600;color:var(--ink);margin-top:5px;line-height:1.45}
+  .dict-ex{font-size:12px;color:var(--ink3);margin-top:5px;line-height:1.45}
+  .dict-tip{font-size:11.5px;color:#FFBA66;margin-top:5px;line-height:1.4}
+
+  /* 컬러 스포이드 */
+  .color-stage{
+    position:relative;margin-top:12px;border-radius:14px;overflow:hidden;
+    background:linear-gradient(rgba(200,255,62,.04) 1px, transparent 1px),linear-gradient(90deg, rgba(200,255,62,.04) 1px, transparent 1px),#090A0B;
+    background-size:24px 24px;border:1px solid rgba(200,255,62,.24);
+    min-height:220px;display:flex;align-items:center;justify-content:center;
+    touch-action:none;
+  }
+  .color-stage canvas{display:none;width:100%;height:auto;max-height:360px;object-fit:contain;cursor:crosshair}
+  .reticle-pin{
+    position:absolute;width:28px;height:28px;border-radius:50%;pointer-events:none;display:none;
+    transform:translate(-50%,-50%);border:2px solid #FFFFFF;
+    box-shadow:0 0 0 2px #090A0B, 0 0 12px rgba(185,255,30,.75);
+  }
+  .swatch-box{
+    display:flex;align-items:center;gap:14px;margin-top:14px;padding:12px;
+    border-radius:14px;background:#0A0B0C;border:1px solid rgba(200,255,62,.22);
+  }
+  .swatch-chip{
+    width:58px;height:58px;border-radius:12px;flex:0 0 58px;background:#E8E3D9;
+    border:1px solid rgba(255,255,255,.2);
+  }
+  .swatch-hex{
+    font-family:var(--mono);font-size:22px;font-weight:800;color:var(--lime);
+    user-select:text;-webkit-user-select:text;letter-spacing:.4px;
+  }
+  .swatch-rgb{
+    font-family:var(--mono);font-size:12px;color:var(--ink2);margin-top:2px;
+    user-select:text;-webkit-user-select:text;
+  }
+  .swatch-tone{font-size:12px;color:var(--ink3);margin-top:3px}
+  .pal-row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .pal-dot{
+    flex:1;min-width:44px;height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.16);
+    cursor:pointer;position:relative;
+  }
+
+  /* 수평·각도 */
+  .level-stage{
+    position:relative;margin-top:14px;height:250px;border-radius:16px;overflow:hidden;
+    background:radial-gradient(circle at 50% 50%, rgba(185,255,30,.12), transparent 60%),linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px),linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px),#070809;
+    background-size:100% 100%, 30px 30px, 30px 30px, 100% 100%;
+    border:1px solid rgba(200,255,62,.28);display:flex;flex-direction:column;align-items:center;justify-content:center;
+  }
+  .ref-h{position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(255,255,255,.12)}
+  .ref-v{position:absolute;top:0;bottom:0;left:50%;width:1px;background:rgba(255,255,255,.12)}
+  .beam-wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;transition:transform .08s linear}
+  .beam-h{position:absolute;width:130%;height:2px;background:var(--laser);box-shadow:var(--glow)}
+  .beam-v{position:absolute;height:130%;width:1.5px;background:rgba(185,255,30,.65);box-shadow:0 0 8px rgba(185,255,30,.5)}
+  .beam-wrap.flat .beam-h{height:2.5px;box-shadow:0 0 10px var(--laser), 0 0 28px rgba(185,255,30,.65), 0 0 46px rgba(185,255,30,.28)}
+  .ring{position:absolute;width:168px;height:168px;border-radius:50%;border:1px dashed rgba(200,255,62,.28);pointer-events:none}
+  .ring-inner{position:absolute;width:96px;height:96px;border-radius:50%;border:1px solid rgba(200,255,62,.18);pointer-events:none}
+  .center-dot{position:absolute;width:10px;height:10px;border-radius:50%;background:var(--laser);box-shadow:var(--glow)}
+  .readout{position:relative;z-index:3;text-align:center;padding:8px 16px;border-radius:12px;background:rgba(7,8,9,.72);border:1px solid rgba(200,255,62,.24);backdrop-filter:blur(6px)}
+  .angle{font-family:var(--mono);font-size:38px;font-weight:700;letter-spacing:-1px;line-height:1.05;color:var(--ink);font-variant-numeric:tabular-nums}
+  .angle.flat{color:var(--lime);text-shadow:0 0 18px rgba(200,255,62,.55)}
+  .state{font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:1.2px;color:var(--ink2);margin-top:4px}
+  .state.flat{color:var(--lime)}
+  .tube{position:relative;margin-top:12px;height:28px;border-radius:999px;background:#070809;border:1px solid rgba(200,255,62,.24);display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .tube-mark{position:absolute;top:0;bottom:0;width:30px;border-left:1px solid rgba(200,255,62,.45);border-right:1px solid rgba(200,255,62,.45)}
+  .tube-bubble{width:20px;height:16px;border-radius:999px;background:var(--laser);box-shadow:0 0 10px var(--laser);transition:transform .08s linear}
+  .sensor-btn{width:100%;min-height:46px;margin-top:12px;border:none;border-radius:12px;cursor:pointer;background:var(--lime);color:#090A0B;font-size:14px;font-weight:800;font-family:var(--font);box-shadow:0 0 20px rgba(200,255,62,.28)}
+  .nudge{display:flex;gap:6px;margin-top:10px}
+  .nudge button{flex:1;min-height:38px;border:1px solid rgba(255,255,255,.08);border-radius:10px;cursor:pointer;background:#0B0D0E;color:var(--ink2);font-size:12px;font-weight:700;font-family:var(--mono)}
+  .nudge button.zero{border-color:rgba(200,255,62,.45);color:var(--lime);background:rgba(200,255,62,.08)}
+
+  .hint{background:rgba(17,19,21,.82);border:1px solid var(--line);border-radius:14px;padding:13px 15px;font-size:12px;line-height:1.55;color:var(--ink3)}
+  .hint b{color:var(--lime)}
+</style>
+</head>
+<body>
+  <div class="top">
+    <div>
+      <div class="brand-row"><span class="led"></span><span class="kicker">LAIM · LASER TOOL</span></div>
+      <h1>현장 도구</h1>
+    </div>
+    <div class="badge">9 TOOLS</div>
+  </div>
+
+  <div class="tabs" id="mainTabs">
+    <button class="tab on" data-tab="wmcam" type="button">워터마크 캠</button>
+    <button class="tab" data-tab="dict" type="button">은어 사전</button>
+    <button class="tab" data-tab="pay" type="button">일당·정산</button>
+    <button class="tab" data-tab="stair" type="button">계단·경사</button>
+    <button class="tab" data-tab="tile" type="button">타일 분할</button>
+    <button class="tab" data-tab="unit" type="button">평·헤베·루베</button>
+    <button class="tab" data-tab="level" type="button">수평·각도</button>
+    <button class="tab" data-tab="calc" type="button">물량 계산</button>
+    <button class="tab" data-tab="color" type="button">컬러 스포이드</button>
+  </div>
+
+  <!-- ★ 0. 현장 워터마크 캠 (날짜·시간·위치·현장 각인 + 공유 시트) -->
+  <section class="panel on" id="panel-wmcam">
+    <div class="card reticle">
+      <div class="card-head"><h2 class="card-title">현장 워터마크 캠</h2><span class="card-code">SITE LOG</span></div>
+      <p class="card-sub">촬영한 사진에 현장명 · 공정 · 시간 · 위치를 자동으로 박아 드려요</p>
+
+      <div class="row2">
+        <div class="col"><label class="lbl" for="wmSite">현장명</label><input id="wmSite" type="text" value="잠실 현장"></div>
+        <div class="col"><label class="lbl" for="wmProc">공정 / 내용</label><input id="wmProc" type="text" value="목공 완료"></div>
+      </div>
+
+      <div class="row2">
+        <div class="col" style="flex:1.7"><label class="lbl" for="wmLoc">위치 메모</label><input id="wmLoc" type="text" value="서울 송파구 잠실동"></div>
+        <div class="col" style="flex:1;display:flex;align-items:flex-end">
+          <button class="btn" id="gpsBtn" type="button" style="width:100%;min-height:46px;font-size:12.5px">위치 자동</button>
+        </div>
+      </div>
+
+      <label class="lbl" style="margin-top:12px">워터마크 위치 <span>STYLE</span></label>
+      <div class="chips" id="wmPosChips">
+        <button class="chip on" data-pos="bl" type="button">좌측 하단</button>
+        <button class="chip" data-pos="bar" type="button">하단 전체 바</button>
+        <button class="chip" data-pos="tl" type="button">좌측 상단</button>
+      </div>
+
+      <div class="color-stage" id="wmStage" style="min-height:240px">
+        <canvas id="wmCanvas"></canvas>
+        <div class="stage-empty" id="wmEmpty">아래 버튼으로 현장 사진을 촬영하거나<br>불러오면 워터마크가 바로 합성돼요</div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn pri" id="wmPickBtn" type="button">사진 촬영 / 불러오기</button>
+        <a class="btn" id="wmShareBtn" download="laim-site-log.jpg" href="#" style="display:none;text-decoration:none;border-color:rgba(200,255,62,.5);color:var(--lime)">저장 / 공유</a>
+      </div>
+      <input id="wmFile" type="file" accept="image/*" style="display:none">
+    </div>
+    <div class="hint">사진 합성 후 <b>저장 / 공유</b> 버튼을 누르면 아이폰 공유 창이 바로 열려 카톡으로 고객님·반장님께 전송할 수 있어요.</div>
+  </section>
+
+  <!-- ★ 현장 은어 사전 -->
+  <section class="panel" id="panel-dict">
+    <div class="card reticle">
+      <div class="card-head"><h2 class="card-title">현장 은어 · 용어 사전</h2><span class="card-code" id="dictCount">48개</span></div>
+      <p class="card-sub">단어·뜻·초성(예: ㅎㅅㄹ, ㅈㄷㅇ)으로 1초 만에 찾아보세요</p>
+
+      <input id="dictSearch" type="text" placeholder="검색어 또는 초성 입력 (예: 하스리, ㅎㅅㄹ, 루베)" style="margin-top:12px">
+
+      <div class="chips" id="dictCats" style="margin-top:10px;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none">
+        <button class="chip on" data-cat="전체" type="button" style="flex:0 0 auto;min-width:52px">전체</button>
+        <button class="chip" data-cat="공통" type="button" style="flex:0 0 auto;min-width:52px">공통</button>
+        <button class="chip" data-cat="철거" type="button" style="flex:0 0 auto;min-width:52px">철거</button>
+        <button class="chip" data-cat="목공" type="button" style="flex:0 0 auto;min-width:52px">목공</button>
+        <button class="chip" data-cat="타일" type="button" style="flex:0 0 auto;min-width:52px">타일</button>
+        <button class="chip" data-cat="설비" type="button" style="flex:0 0 auto;min-width:52px">설비</button>
+        <button class="chip" data-cat="전기" type="button" style="flex:0 0 auto;min-width:52px">전기</button>
+        <button class="chip" data-cat="도장" type="button" style="flex:0 0 auto;min-width:52px">도장</button>
+      </div>
+
+      <div id="dictList" style="margin-top:6px"></div>
+
+      <div class="hint" style="margin-top:14px;border-color:rgba(185,255,30,.28)">
+        <b>없는 현장 은어가 있나요?</b><br>
+        정식 앱 연동 시 AI가 <b>뜻 · 현장 예문 · 주의 팁</b>을 자동으로 찾아 공용 사전에 누적해요.
+        <div class="btn-row" style="margin-top:10px">
+          <a class="btn pri" href="/laser-preview/" style="text-decoration:none">레이저 홈 미리보기</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ★ 1. 품셈 · 일당 · 3.3% · VAT 정산기 -->
+  <section class="panel" id="panel-pay">
+    <div class="card reticle">
+      <div class="card-head">
+        <h2 class="card-title">품셈 · 일당 · VAT 정산기</h2>
+        <span class="card-code">PAY / TAX</span>
+      </div>
+      <div class="row2">
+        <div class="col">
+          <label class="lbl" for="payRate">일당 (원)</label>
+          <input id="payRate" type="number" step="10000" value="320000">
+        </div>
+        <div class="col">
+          <label class="lbl" for="payPeople">인원 (명)</label>
+          <input id="payPeople" type="number" step="1" min="1" value="1">
+        </div>
+      </div>
+
+      <label class="lbl" style="margin-top:12px">공수 <span>MAN-DAY</span></label>
+      <div class="chips" id="gongsuChips">
+        <button class="chip" data-g="0.5" type="button">0.5품</button>
+        <button class="chip on" data-g="1" type="button">1.0품</button>
+        <button class="chip" data-g="1.5" type="button">1.5품</button>
+        <button class="chip" data-g="2" type="button">2.0품</button>
+      </div>
+
+      <div class="row2">
+        <div class="col">
+          <label class="lbl" for="payMeal">식대/경비 (원)</label>
+          <input id="payMeal" type="number" step="1000" value="0">
+        </div>
+        <div class="col">
+          <label class="lbl" for="payDays">작업일수 (일)</label>
+          <input id="payDays" type="number" step="0.5" min="0.5" value="1">
+        </div>
+      </div>
+
+      <label class="lbl" style="margin-top:12px">정산 방식 <span>TAX</span></label>
+      <div class="chips" id="taxChips">
+        <button class="chip on" data-t="none" type="button">세전 그대로</button>
+        <button class="chip" data-t="33" type="button">3.3% 공제</button>
+        <button class="chip" data-t="vat" type="button">VAT +10%</button>
+      </div>
+
+      <div class="big-readout">
+        <div>
+          <div class="k" id="payLabel">최종 지급 금액</div>
+          <div style="font-size:11.5px;color:var(--ink3);margin-top:3px" id="payBreakdown">노무비 320,000원</div>
+        </div>
+        <div>
+          <div class="v" id="payTotal">320,000원</div>
+          <div class="subv" id="payTaxNote">세금 조정 없음</div>
+        </div>
+      </div>
+
+      <div class="list" id="payDetailList"></div>
+      <div style="margin-top:12px;padding:12px 14px;border-radius:12px;background:#090A0B;border:1px solid rgba(200,255,62,.20);">
+        <div style="font-size:11px;font-weight:700;color:var(--ink3);margin-bottom:6px">카톡 공유용 요약 (길게 눌러 복사)</div>
+        <pre id="payCopyText" style="margin:0;white-space:pre-wrap;font-family:var(--font);font-size:12.5px;line-height:1.55;color:var(--ink2);user-select:text;-webkit-user-select:text"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ★ 2. 계단 · 단차 · 경사 계산기 -->
+  <section class="panel" id="panel-stair">
+    <div class="card reticle">
+      <div class="card-head">
+        <h2 class="card-title">계단 · 단차 · 경사 계산기</h2>
+        <span id="stairBadge" class="ok-pill">쾌적 범위</span>
+      </div>
+      <div class="row3">
+        <div class="col">
+          <label class="lbl" for="stH">층고 <span>mm</span></label>
+          <input id="stH" type="number" step="10" value="2800">
+        </div>
+        <div class="col">
+          <label class="lbl" for="stL">수평길이 <span>mm</span></label>
+          <input id="stL" type="number" step="10" value="3900">
+        </div>
+        <div class="col">
+          <label class="lbl" for="stTarget">목표단고 <span>mm</span></label>
+          <input id="stTarget" type="number" step="5" value="180">
+        </div>
+      </div>
+
+      <div class="summary">
+        <div class="sum-item">
+          <div class="sum-val" id="stSteps">16단</div>
+          <div class="sum-key">권장 단수</div>
+        </div>
+        <div class="sum-div"></div>
+        <div class="sum-item">
+          <div class="sum-val" id="stRise">175mm</div>
+          <div class="sum-key">단높이 (R)</div>
+        </div>
+        <div class="sum-div"></div>
+        <div class="sum-item">
+          <div class="sum-val" id="stRun">260mm</div>
+          <div class="sum-key">디딤판 (T)</div>
+        </div>
+      </div>
+
+      <div class="viz" id="stairViz"></div>
+
+      <div class="list">
+        <div class="item">
+          <div><div class="item-name">경사각 / 경사도</div><div class="item-note">수평 대비 기울기</div></div>
+          <div class="item-val" id="stSlope">35.7° / 71.8%</div>
+        </div>
+        <div class="item">
+          <div><div class="item-name">보폭 지수 (2R + T)</div><div class="item-note">권장 600 ~ 650mm</div></div>
+          <div class="item-val" id="stComfort">610mm</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ★ 3. 타일 · 마루 분할 & 스타팅 치수 계산기 -->
+  <section class="panel" id="panel-tile">
+    <div class="card reticle">
+      <div class="card-head">
+        <h2 class="card-title">타일 · 마루 분할 계산기</h2>
+        <span class="card-code">LAYOUT</span>
+      </div>
+      <div class="row3">
+        <div class="col">
+          <label class="lbl" for="tlW">공간가로 <span>mm</span></label>
+          <input id="tlW" type="number" step="10" value="3200">
+        </div>
+        <div class="col">
+          <label class="lbl" for="tlD">공간세로 <span>mm</span></label>
+          <input id="tlD" type="number" step="10" value="2400">
+        </div>
+        <div class="col">
+          <label class="lbl" for="tlGrout">줄눈 <span>mm</span></label>
+          <input id="tlGrout" type="number" step="0.5" value="2">
+        </div>
+      </div>
+
+      <label class="lbl" style="margin-top:12px">타일 규격 <span>SIZE</span></label>
+      <div class="chips" id="tileSizeChips">
+        <button class="chip on" data-tw="600" data-th="600" type="button">600×600</button>
+        <button class="chip" data-tw="300" data-th="600" type="button">300×600</button>
+        <button class="chip" data-tw="600" data-th="1200" type="button">600×1200</button>
+        <button class="chip" data-tw="800" data-th="800" type="button">800×800</button>
+      </div>
+
+      <div class="summary">
+        <div class="sum-item">
+          <div class="sum-val" id="tlQty">24장</div>
+          <div class="sum-key" id="tlLossQty">여유 +10%: 27장</div>
+        </div>
+        <div class="sum-div"></div>
+        <div class="sum-item">
+          <div class="sum-val" id="tlCutX">398mm</div>
+          <div class="sum-key">가로 양끝 첫장</div>
+        </div>
+        <div class="sum-div"></div>
+        <div class="sum-item">
+          <div class="sum-val" id="tlCutY">598mm</div>
+          <div class="sum-key">세로 양끝 첫장</div>
+        </div>
+      </div>
+
+      <div class="viz" id="tileViz"></div>
+      <div class="hint" id="tileNote" style="margin-top:10px">중앙 기준선(그린 레이저) 대칭 배치 시 양쪽 끝 잘리는 조각 크기를 미리 보여 드려요.</div>
+    </div>
+  </section>
+
+  <!-- 4. 평·헤베(㎡)·루베(㎥) 통합 계산기 -->
+  <section class="panel" id="panel-unit">
+    <div class="card reticle">
+      <div class="card-head">
+        <h2 class="card-title">평 · 헤베(㎡) · 루베(㎥) 계산기</h2>
+        <span class="card-code">AREA / VOL</span>
+      </div>
+      <label class="lbl" style="margin-top:12px">계산 종류 <span>MODE</span></label>
+      <div class="chips" id="modeChips">
+        <button class="chip on" data-mode="area" type="button">평 · 헤베(㎡)</button>
+        <button class="chip" data-mode="vol" type="button">루베(㎥)</button>
+        <button class="chip" data-mode="both" type="button">둘 다 보기</button>
+      </div>
+      <label class="lbl" style="margin-top:12px">입력 단위 <span>UNIT</span></label>
+      <div class="chips" id="unitChips">
+        <button class="chip" data-unit="mm" type="button">mm</button>
+        <button class="chip" data-unit="cm" type="button">cm</button>
+        <button class="chip on" data-unit="m" type="button">m</button>
+      </div>
+      <div class="row3">
+        <div class="col"><label class="lbl" for="uW">가로 <span id="uLabel1">m</span></label><input id="uW" type="number" step="any" value="4.5"></div>
+        <div class="col"><label class="lbl" for="uD">세로 <span id="uLabel2">m</span></label><input id="uD" type="number" step="any" value="3.6"></div>
+        <div class="col" id="uHCol"><label class="lbl" for="uH">높이 <span id="uLabel3">m</span></label><input id="uH" type="number" step="any" value="2.3"></div>
+      </div>
+      <div id="areaResult">
+        <div class="summary">
+          <div class="sum-item"><div class="sum-val" id="resPyeong">4.90평</div><div class="sum-key">평형</div></div>
+          <div class="sum-div"></div>
+          <div class="sum-item"><div class="sum-val" id="resHebe">16.20㎡</div><div class="sum-key">헤베 (㎡)</div></div>
+        </div>
+      </div>
+      <div id="volResult" style="display:none">
+        <div class="big-readout">
+          <div><div class="k">루베 (체적 ㎥)</div><div style="font-size:11.5px;color:var(--ink3);margin-top:3px" id="volFormula">4.5m × 3.6m × 2.3m</div></div>
+          <div><div class="v" id="resLube">37.26㎥</div><div class="subv" id="truckHint">1톤 트럭 약 15~19대분</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2 class="card-title">빠른 평 ↔ 헤베 변환</h2><span class="card-code">QUICK</span></div>
+      <div class="row2">
+        <div class="col"><label class="lbl" for="qPyeong">평 입력</label><input id="qPyeong" type="number" step="any" value="17"></div>
+        <div class="col"><label class="lbl" for="qHebe">헤베(㎡) 입력</label><input id="qHebe" type="number" step="any" value="56.2"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. 레이저 수평·각도기 -->
+  <section class="panel" id="panel-level">
+    <div class="card reticle">
+      <div class="card-head"><h2 class="card-title">레이저 수평 · 각도기</h2><span class="card-code">AXIS-G</span></div>
+      <p class="card-sub" id="levelSub">버튼을 눌러 기기 기울기 센서를 켜 보세요</p>
+      <div class="level-stage">
+        <div class="ref-h"></div><div class="ref-v"></div><div class="ring"></div><div class="ring-inner"></div>
+        <div class="beam-wrap flat" id="beamWrap"><div class="beam-h"></div><div class="beam-v"></div></div>
+        <div class="center-dot"></div>
+        <div class="readout"><div class="angle flat" id="angleVal">0.0°</div><div class="state flat" id="angleState">LEVEL LOCK</div></div>
+      </div>
+      <div class="tube"><div class="tube-mark"></div><div class="tube-bubble" id="tubeBubble"></div></div>
+      <button class="sensor-btn" id="sensorBtn" type="button">레이저 센서 켜기</button>
+      <div class="nudge">
+        <button data-d="-5" type="button">-5°</button><button data-d="-0.5" type="button">-0.5°</button>
+        <button class="zero" id="zeroBtn" type="button">0°</button>
+        <button data-d="0.5" type="button">+0.5°</button><button data-d="5" type="button">+5°</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. 물량 계산기 -->
+  <section class="panel" id="panel-calc">
+    <div class="card reticle">
+      <div class="card-head"><h2 class="card-title">공간 치수 입력</h2><span class="card-code">UNIT: M</span></div>
+      <div class="row3">
+        <div class="col"><label class="lbl" for="wIn">가로 <span>W</span></label><input id="wIn" type="number" step="0.1" value="4.5"></div>
+        <div class="col"><label class="lbl" for="dIn">세로 <span>D</span></label><input id="dIn" type="number" step="0.1" value="3.6"></div>
+        <div class="col"><label class="lbl" for="hIn">천장고 <span>H</span></label><input id="hIn" type="number" step="0.05" value="2.35"></div>
+      </div>
+      <label class="lbl" style="margin-top:14px">로스율 <span>LOSS</span></label>
+      <div class="chips" id="lossChips">
+        <button class="chip" data-loss="5" type="button">+5%</button>
+        <button class="chip on" data-loss="10" type="button">+10%</button>
+        <button class="chip" data-loss="15" type="button">+15%</button>
+      </div>
+      <div class="summary">
+        <div class="sum-item"><div class="sum-val" id="pyeongVal">4.9평</div><div class="sum-key" id="floorM2Val">바닥 16.2㎡</div></div>
+        <div class="sum-div"></div>
+        <div class="sum-item"><div class="sum-val" id="wallM2Val">38.1㎡</div><div class="sum-key">벽면 전체</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2 class="card-title">예상 필요 물량</h2><span class="card-code" id="lossCode">+10%</span></div>
+      <p class="card-sub">개구부(창문·도어) 미차감 기준</p>
+      <div class="list" id="resultList"></div>
+    </div>
+  </section>
+
+  <!-- 7. 컬러 스포이드 -->
+  <section class="panel" id="panel-color">
+    <div class="card reticle">
+      <div class="card-head"><h2 class="card-title">컬러 스포이드</h2><span class="card-code">PIPETTE</span></div>
+      <p class="card-sub">사진을 촬영하거나 불러온 뒤 원하는 곳을 콕 찍어 보세요</p>
+
+      <div class="color-stage" id="colorStage">
+        <canvas id="colorCanvas"></canvas>
+        <div class="reticle-pin" id="reticlePin"></div>
+        <div class="stage-empty" id="colorEmpty">아래 버튼으로 벽지·타일·도장 사진을<br>촬영하거나 선택해 주세요</div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn pri" id="pickPhotoBtn" type="button">사진 촬영 / 불러오기</button>
+      </div>
+      <input id="colorFile" type="file" accept="image/*" style="display:none">
+
+      <div class="swatch-box">
+        <div class="swatch-chip" id="swatchChip"></div>
+        <div style="min-width:0;flex:1">
+          <div class="swatch-hex" id="swatchHex">#E8E3D9</div>
+          <div class="swatch-rgb" id="swatchRgb">RGB(232, 227, 217)</div>
+          <div class="swatch-tone" id="swatchTone">웜 아이보리 · 도배/도장 인기 톤</div>
+        </div>
+      </div>
+
+      <label class="lbl" style="margin-top:14px">최근 추출한 컬러 <span>HISTORY</span></label>
+      <div class="pal-row" id="palRow"></div>
+    </div>
+    <div class="hint">사진 위에서 손가락을 떼지 않고 움직이면 픽셀 색이 실시간으로 바뀌어요. <b>HEX 코드</b>를 길게 눌러 바로 복사할 수 있어요.</div>
+  </section>
+
+<script>
+(function(){
+  var $ = function(s){ return document.querySelector(s); };
+  var $$ = function(s){ return Array.prototype.slice.call(document.querySelectorAll(s)); };
+  var won = function(n){ return Math.round(n).toLocaleString('ko-KR') + '원'; };
+  var PYEONG = 3.305785;
+
+  // 탭 전환
+  $$('.tab').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var key = btn.getAttribute('data-tab');
+      $$('.tab').forEach(function(b){ b.classList.toggle('on', b === btn); });
+      $$('.panel').forEach(function(p){ p.classList.toggle('on', p.id === 'panel-' + key); });
+    });
+  });
+
+  // ★ 0. 현장 워터마크 캠
+  var wmCanvas = $('#wmCanvas'), wmCtx = wmCanvas.getContext('2d');
+  var wmImg = null, wmPos = 'bl';
+  function nowStamp(){
+    var d = new Date();
+    var pad = function(n){ return String(n).padStart(2, '0'); };
+    var days = ['일','월','화','수','목','금','토'];
+    return d.getFullYear() + '.' + pad(d.getMonth()+1) + '.' + pad(d.getDate()) +
+      ' (' + days[d.getDay()] + ') ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  function drawWm(){
+    if (!wmImg) return;
+    var maxW = 1440;
+    var sc = wmImg.width > maxW ? (maxW / wmImg.width) : 1;
+    var W = Math.round(wmImg.width * sc), H = Math.round(wmImg.height * sc);
+    wmCanvas.width = W; wmCanvas.height = H;
+    wmCtx.drawImage(wmImg, 0, 0, W, H);
+
+    var site = ($('#wmSite').value || '현장').trim();
+    var proc = ($('#wmProc').value || '작업 기록').trim();
+    var loc = ($('#wmLoc').value || '').trim();
+    var ts = nowStamp();
+    var unit = Math.max(18, Math.round(W * 0.032));
+    var sm = Math.round(unit * 0.68);
+    var pad = Math.round(unit * 0.9);
+
+    wmCtx.textBaseline = 'top';
+    if (wmPos === 'bar'){
+      var barH = Math.round(unit * 3.15);
+      wmCtx.fillStyle = 'rgba(9,10,11,0.78)';
+      wmCtx.fillRect(0, H - barH, W, barH);
+      wmCtx.fillStyle = '#B9FF1E';
+      wmCtx.fillRect(0, H - barH, W, Math.max(3, Math.round(unit * 0.1)));
+      wmCtx.fillStyle = '#FFFFFF';
+      wmCtx.font = '800 ' + unit + 'px Pretendard, -apple-system, sans-serif';
+      wmCtx.fillText(site + ' · ' + proc, pad, H - barH + Math.round(unit * 0.55));
+      wmCtx.fillStyle = '#D2D8D4';
+      wmCtx.font = '600 ' + sm + 'px Pretendard, -apple-system, sans-serif';
+      wmCtx.fillText(ts + (loc ? ('  |  ' + loc) : ''), pad, H - barH + Math.round(unit * 1.85));
+      wmCtx.fillStyle = '#C8FF3E';
+      wmCtx.font = '800 ' + sm + 'px monospace';
+      var brand = 'LAIM';
+      var bw = wmCtx.measureText(brand).width;
+      wmCtx.fillText(brand, W - bw - pad, H - barH + Math.round(unit * 0.62));
+    } else {
+      var boxW = Math.min(W - pad * 2, Math.max(Math.round(W * 0.54), 320));
+      var boxH = Math.round(unit * (loc ? 3.55 : 2.7));
+      var bx = pad, by = wmPos === 'tl' ? pad : (H - boxH - pad);
+      wmCtx.fillStyle = 'rgba(9,10,11,0.74)';
+      wmCtx.fillRect(bx, by, boxW, boxH);
+      wmCtx.fillStyle = '#B9FF1E';
+      wmCtx.fillRect(bx, by, Math.max(4, Math.round(unit * 0.16)), boxH);
+      var tx = bx + Math.round(unit * 0.65);
+      wmCtx.fillStyle = '#C8FF3E';
+      wmCtx.font = '800 ' + Math.round(sm * 0.9) + 'px monospace';
+      wmCtx.fillText('LAIM · ' + ts, tx, by + Math.round(unit * 0.38));
+      wmCtx.fillStyle = '#FFFFFF';
+      wmCtx.font = '800 ' + unit + 'px Pretendard, -apple-system, sans-serif';
+      wmCtx.fillText(site + ' · ' + proc, tx, by + Math.round(unit * 1.2));
+      if (loc){
+        wmCtx.fillStyle = '#D2D8D4';
+        wmCtx.font = '600 ' + sm + 'px Pretendard, -apple-system, sans-serif';
+        wmCtx.fillText(loc, tx, by + Math.round(unit * 2.48));
+      }
+    }
+
+    wmCanvas.style.display = 'block';
+    $('#wmEmpty').style.display = 'none';
+    var url = wmCanvas.toDataURL('image/jpeg', 0.9);
+    var shareBtn = $('#wmShareBtn');
+    shareBtn.href = url;
+    shareBtn.download = 'LAIM_' + site.replace(/\s+/g,'_') + '.jpg';
+    shareBtn.style.display = 'inline-flex';
+  }
+  $('#wmPickBtn').addEventListener('click', function(){ $('#wmFile').click(); });
+  $('#wmFile').addEventListener('change', function(e){
+    var f = e.target.files && e.target.files[0]; if (!f) return;
+    var im = new Image();
+    im.onload = function(){ wmImg = im; drawWm(); };
+    im.src = URL.createObjectURL(f);
+  });
+  ['#wmSite','#wmProc','#wmLoc'].forEach(function(id){ $(id).addEventListener('input', drawWm); });
+  $$('#wmPosChips .chip').forEach(function(c){
+    c.addEventListener('click', function(){
+      wmPos = c.getAttribute('data-pos');
+      $$('#wmPosChips .chip').forEach(function(x){ x.classList.toggle('on', x === c); });
+      drawWm();
+    });
+  });
+  $('#gpsBtn').addEventListener('click', function(){
+    var btn = $('#gpsBtn');
+    if (!navigator.geolocation){ btn.textContent = '위치 불가'; return; }
+    btn.textContent = '확인 중…';
+    navigator.geolocation.getCurrentPosition(function(pos){
+      $('#wmLoc').value = pos.coords.latitude.toFixed(5) + ', ' + pos.coords.longitude.toFixed(5);
+      btn.textContent = '위치 입력됨';
+      drawWm();
+    }, function(){
+      btn.textContent = '권한 거부됨';
+    }, { enableHighAccuracy: true, timeout: 8000 });
+  });
+
+  // ★ 현장 은어 · 용어 사전 (48개 + 초성 검색)
+  var CHO = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+  function toCho(str){
+    var out = '';
+    for (var i = 0; i < str.length; i++){
+      var code = str.charCodeAt(i) - 44032;
+      if (code >= 0 && code <= 11171) out += CHO[Math.floor(code / 588)];
+      else out += str[i];
+    }
+    return out;
+  }
+  var DICT = [
+    ['헤베 (㎡)','공통','제곱미터(㎡)를 뜻하는 일본어 유래 현장 단위. 바닥·벽 면적 계산에 쓰임.','예: "거실 도배 몇 헤베 나와?"','팁: 1평 ≈ 3.3058헤베(㎡)'],
+    ['루베 (㎥)','공통','세제곱미터(㎥)를 뜻하는 체적 단위. 몰탈·레미콘·폐기물 양에 쓰임.','예: "폐기물 2루베 좀 넘을 것 같아."','팁: 1톤 트럭 약 2~2.5루베'],
+    ['야리끼리','공통','일당제가 아니라 정해진 물량(구역)을 끝내면 일과를 마치는 도급/물량 방식.','예: "오늘 타일은 야리끼리로 갑니다."','팁: 추가 작업 범위를 미리 합의해야 분쟁 없음'],
+    ['품 (공수)','공통','작업자 1명이 하루(보통 8시간) 일하는 노동량 단위.','예: "목공 두 품만 잡으면 돼."','팁: 반나절 0.5품, 연장 시 1.5품'],
+    ['노무비','공통','자재비를 뺀 순수 인건비(일당·품삯).','예: "자재 별도, 노무비만 35만 원입니다."',''],
+    ['기공 / 조공','공통','기공은 숙련 기술자(메인), 조공은 보조 작업자.','예: "기공 1명에 조공 1명 붙여 줘."',''],
+    ['오야지 / 반장','공통','팀을 이끌고 현장을 총괄하는 우두머리(팀장).','예: "목공 반장님한테 치수 먼저 확인해."',''],
+    ['단도리','공통','일 진행을 위해 미리 준비·정리·조율하는 것.','예: "내일 양중 단도리 다 해 놨어?"',''],
+    ['데모도','공통','기공 옆에서 자재 나르고 돕는 보조 인력(조공).','예: "오늘 데모도 하나 더 필요해요."',''],
+    ['아시바','공통','높은 곳 작업을 위해 세우는 임시 비계·작업 발판.','예: "박공 천장은 아시바 안 치면 안 닿아."',''],
+    ['양중','공통','자재·장비를 위층이나 현장 안으로 운반해 올리는 작업.','예: "석고보드 양중비 별도예요."',''],
+    ['보양','공통','공사 중 기존 마감재(바닥·엘리베이터·가구)가 상하지 않게 보호재로 덮는 작업.','예: "엘리베이터 보양 먼저 치고 철거 들어가."',''],
+    ['마무리 / 데마찌','공통','앞 공정이 안 끝나서 다음 작업자가 대기하거나 멈추는 상황.','예: "전기 배선 안 돼서 데마찌 탔어."','팁: 공정 스케줄 겹치지 않게 사전 체크'],
+    ['시공 퀄리티 / 아다리','공통','부자재나 면이 딱 맞아떨어짐을 뜻하는 말.','예: "문선 라인 아다리 기가 막히게 맞았네."',''],
+    ['도모도리 / 원청','공통','공사 중간 하도급 없이 직접 계약·진행하는 것.','예: "이번 현장은 건축주랑 직접 하는 거야."',''],
+    ['하자 (A/S)','공통','완공 후 들뜸·누수·균열·불량 등 수정해야 할 문제.','예: "도배 실밥 터진 거 하자 보수 잡아 줘."',''],
+    ['실측','공통','도면이 아닌 실제 현장에서 줄자·레이저로 정확한 치수를 재는 것.','예: "싱크대 실측 다시 따고 발주 넣어."',''],
+    ['먹매김 (먹줄)','공통','시공 기준선을 바닥·벽에 표시하는 작업.','예: "가벽 자리 먹부터 정확히 놓고 가자."',''],
+    ['하스리','철거','콘크리트·타일·벽체 표면을 함마드릴(뿌레카) 등으로 깨내고 까내는 작업.','예: "욕실 바닥 구배 안 맞아서 하스리 쳐야 돼."','팁: 소음 민원·관리사무소 허가 필수'],
+    ['뿌레카','철거','콘크리트·타일을 부수는 전동 파쇄기(브레이커).','예: "뿌레카 돌리기 전에 아랫집 안내했어?"',''],
+    ['올철거 / 부분철거','철거','내부 구조체(골조)만 남기고 전부 철거 vs 일부만 철거.','예: "이번 잠실 현장은 올철거 기준이에요."',''],
+    ['샌딩 / 갈아내기','철거','거친 면이나 접착제 자국을 연마기로 평탄하게 갈아내는 작업.','예: "본드 자국 센딩 한 번 더 밀어야 마루 깔려."',''],
+    ['폐기물 마대','철거','철거 잔재를 담는 튼튼한 자루.','예: "철거 마대 40장 정도 나올 것 같아."',''],
+    ['다루끼','목공','목공 가벽·천장 틀을 짜는 30×30mm 각재(한치각).','예: "천장 상 걸 때 다루끼 두 단으로 보강해."',''],
+    ['투바이 (2×4)','목공','다루끼보다 두껍고 튼튼한 구조용 각재(38×89mm).','예: "중문 벽체는 투바이로 힘 받게 세워."',''],
+    ['석고보드 (9.5T)','목공','벽·천장 마감 바탕재. 1장 표준 900×1800mm.','예: "방음 필요한 벽은 석고 투피(2겹)로 쳐."',''],
+    ['합판 / MDF / PB','목공','목재 판재 종류. 합판은 강함, MDF는 매끈함, PB는 가구 내부용.','예: "TV 걸 자리는 합판으로 보강 넣어 둬."','팁: 물 닿는 곳엔 일반 MDF 피하기'],
+    ['무몰딩 / 마이너스몰딩','목공','천장·벽 모서리 몰딩을 없애거나 숨겨 깔끔하게 마감하는 방식.','예: "무몰딩은 퍼티·면 작업이 핵심이야."',''],
+    ['무문선 / 히든도어','목공','문틀 테두리(문선) 없이 벽과 일체감 있게 마감하는 문.','예: "무문선 작업이라 수직·수평 진짜 잘 봐야 돼."',''],
+    ['우레탄폼','목공','창호·문틀 틈새를 메우고 단열·기밀을 잡는 발포 충진재.','예: "샷시 주변 우레탄폼 빈틈없이 쏴 줘."',''],
+    ['가네','목공','직각(90°)이 맞는지 뜻하는 현장 은어.','예: "이 벽 가네가 15mm나 틀어져 있어."',''],
+    ['구배','타일','물이 잘 빠지도록 주는 바닥 기울기(경사).','예: "욕실 바닥 유가 쪽으로 구배 확실히 잡아."',''],
+    ['유가','타일','욕실·베란다 바닥 배수구(트랩).','예: "타일 유가로 깔끔하게 맞춰 주세요."',''],
+    ['젠다이','타일','세면대·변기 뒤쪽에 벽을 한 단 쌓아 만든 선반 턱.','예: "젠다이 상판은 대리석 대신 졸리컷으로 빼."',''],
+    ['졸리컷 (마이터컷)','타일','타일 모서리를 45°로 깎아 코너비드 없이 깔끔하게 잇는 고급 마감.','예: "코너 전체 45도 졸리컷으로 마감할게요."',''],
+    ['메지 / 줄눈','타일','타일과 타일 사이 틈새를 채우는 마감재.','예: "비둘기색 메지로 얇게 넣어 주세요."',''],
+    ['떠붙임 / 압착','타일','벽돌·울퉁불퉁한 면엔 모르타르로 떠붙임, 평탄한 면엔 본드 압착 시공.','예: "덧방은 압착, 조적 벽은 떠붙임으로 가."',''],
+    ['덧방','타일','기존 타일을 철거하지 않고 그 위에 새 타일을 덮어 붙이는 시공.','예: "방수 문제 없으면 덧방으로 비용 아껴도 돼."',''],
+    ['비드 (코너비드)','타일','타일이나 벽체 모서리 깨짐을 막고 각을 살리는 마감 몰딩.','예: "졸리컷 대신 슬림 실버 비드로 넣을게."',''],
+    ['설비 (입배수)','설비','급수·배수·난방 배관을 설치하거나 위치를 옮기는 공정.','예: "아일랜드 싱크대라 설비 배관 바닥으로 빼야 돼."',''],
+    ['방수 (1·2차)','설비','욕실·발코니 누수를 막는 도막/액체 방수 작업.','예: "방수 2차 말리고 담수 테스트까지 봐."','팁: 양생 시간 충분히 지켜야 하자 없음'],
+    ['엑셀 (XL) 파이프','설비','바닥 난방(보일러) 배관에 쓰는 내열 호스.','예: "타일 하스리할 때 엑셀 찍지 않게 조심해."',''],
+    ['조적','설비','벽돌이나 블록을 쌓아 벽·욕조 턱·파티션을 만드는 작업.','예: "샤워부스 대신 조적 파티션으로 올릴게."',''],
+    ['입선 / 배선','전기','전선관 안에 전선을 넣는 작업(입선)과 회로 배치(배선).','예: "천장 막기 전에 전기 1차 배선 다 빼 놔."',''],
+    ['타공','전기','다운라이트·스위치·콘센트를 달기 위해 천장·벽에 구멍 뚫는 작업.','예: "2인치 다운라이트 간격 맞춰서 타공해 줘."',''],
+    ['전구색 / 주백색 / 주광색','전기','조명 색온도. 3000K 따뜻한 노란빛 / 4000K 자연빛 / 6500K 하얀빛.','예: "주거는 3000K~4000K가 제일 예뻐."',''],
+    ['퍼티 / 줄퍼티 / 올퍼티','도장','석고보드 이음새(줄퍼티) 또는 벽 전체(올퍼티)를 매끈하게 잡는 밑작업.','예: "도장 벽면은 올퍼티 안 치면 도장 퀄리티 안 나와."',''],
+    ['초배 / 정배','도장','도배 전 벽면 평탄화 밑지 작업(초배)과 실제 벽지 마감(정배).','예: "디아망은 부직포 초배 띄움 시공으로 깔끔하게 가."','']
+  ];
+  var dictCat = '전체';
+  function renderDict(){
+    var q = ($('#dictSearch').value || '').trim().toLowerCase();
+    var qCho = toCho(q);
+    var hits = DICT.filter(function(item){
+      if (dictCat !== '전체' && item[1] !== dictCat) return false;
+      if (!q) return true;
+      var hay = (item[0] + ' ' + item[1] + ' ' + item[2] + ' ' + item[3]).toLowerCase();
+      var hayCho = toCho(item[0]);
+      return hay.indexOf(q) >= 0 || hayCho.indexOf(qCho) >= 0;
+    });
+    $('#dictCount').textContent = hits.length + '개';
+    if (!hits.length){
+      var safeQ = q.replace(/[&<>"']/g, function(ch){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]; });
+      $('#dictList').innerHTML =
+        '<div style="padding:22px 10px;text-align:center;color:var(--ink3);font-size:13px;line-height:1.55">' +
+        '<b>"' + safeQ + '"</b> 용어가 아직 사전에 없어요.<br>아래 <b>새 은어 AI로 찾아 추가하기</b>를 눌러 주시면 바로 뜻과 예문을 찾아 넣어 드려요!' +
+        '</div>';
+      return;
+    }
+    $('#dictList').innerHTML = hits.map(function(it){
+      return '<div class="dict-card">' +
+        '<div class="dict-top"><span class="dict-term">' + it[0] + '</span><span class="dict-cat">' + it[1] + '</span></div>' +
+        '<div class="dict-mean">' + it[2] + '</div>' +
+        '<div class="dict-ex">' + it[3] + '</div>' +
+        (it[4] ? ('<div class="dict-tip">' + it[4] + '</div>') : '') +
+        '</div>';
+    }).join('');
+  }
+  $('#dictSearch').addEventListener('input', renderDict);
+  $$('#dictCats .chip').forEach(function(c){
+    c.addEventListener('click', function(){
+      dictCat = c.getAttribute('data-cat');
+      $$('#dictCats .chip').forEach(function(x){ x.classList.toggle('on', x === c); });
+      renderDict();
+    });
+  });
+  renderDict();
+
+  // ★ 1. 품셈·일당·3.3%·VAT 정산기
+  var gongsu = 1, taxMode = 'none', lastCopy = '';
+  function renderPay(){
+    var rate = Math.max(0, parseFloat($('#payRate').value) || 0);
+    var people = Math.max(1, parseFloat($('#payPeople').value) || 1);
+    var meal = Math.max(0, parseFloat($('#payMeal').value) || 0);
+    var days = Math.max(0.5, parseFloat($('#payDays').value) || 1);
+    var labor = rate * gongsu * people * days;
+    var sub = labor + meal;
+    var tax = 0, final = sub, label = '최종 지급 금액', note = '세금 조정 없음';
+    if (taxMode === '33'){
+      tax = Math.round(labor * 0.033);
+      final = sub - tax;
+      label = '실수령액 (3.3% 공제)';
+      note = '원천징수 -' + won(tax);
+    } else if (taxMode === 'vat'){
+      tax = Math.round(sub * 0.1);
+      final = sub + tax;
+      label = '청구 금액 (VAT 포함)';
+      note = '부가세 +' + won(tax);
+    }
+    $('#payLabel').textContent = label;
+    $('#payTotal').textContent = won(final);
+    $('#payBreakdown').textContent = '노무비 ' + won(labor) + (meal ? (' + 경비 ' + won(meal)) : '');
+    $('#payTaxNote').textContent = note;
+    $('#payDetailList').innerHTML = [
+      ['노무비 (' + people + '명 × ' + gongsu + '품 × ' + days + '일)', won(labor), '기준 일당 ' + won(rate)],
+      ['식대 / 경비', won(meal), '현장 별도 비용'],
+      ['세금 조정', taxMode === 'none' ? '0원' : (taxMode === '33' ? '-' + won(tax) : '+' + won(tax)), taxMode === '33' ? '소득세 3% + 지방세 0.3%' : (taxMode === 'vat' ? '부가가치세 10%' : '세전 원금')],
+    ].map(function(r){
+      return '<div class="item"><div><div class="item-name">' + r[0] + '</div><div class="item-note">' + r[2] + '</div></div><div class="item-val">' + r[1] + '</div></div>';
+    }).join('');
+    lastCopy = '[라임 정산] ' + label + '\n일당 ' + won(rate) + ' × ' + people + '명 × ' + gongsu + '품 × ' + days + '일 = ' + won(labor) +
+      (meal ? ('\n식대/경비: ' + won(meal)) : '') +
+      (tax ? ('\n' + note) : '') +
+      '\n합계: ' + won(final);
+    $('#payCopyText').textContent = lastCopy;
+  }
+  ['#payRate','#payPeople','#payMeal','#payDays'].forEach(function(id){ $(id).addEventListener('input', renderPay); });
+  $$('#gongsuChips .chip').forEach(function(c){
+    c.addEventListener('click', function(){
+      gongsu = parseFloat(c.getAttribute('data-g'));
+      $$('#gongsuChips .chip').forEach(function(x){ x.classList.toggle('on', x === c); });
+      renderPay();
+    });
+  });
+  $$('#taxChips .chip').forEach(function(c){
+    c.addEventListener('click', function(){
+      taxMode = c.getAttribute('data-t');
+      $$('#taxChips .chip').forEach(function(x){ x.classList.toggle('on', x === c); });
+      renderPay();
+    });
+  });
+  renderPay();
+
+  // ★ 2. 계단·단차·경사 계산기
+  function renderStair(){
+    var H = Math.max(100, parseFloat($('#stH').value) || 2800);
+    var L = Math.max(300, parseFloat($('#stL').value) || 3900);
+    var target = Math.max(100, Math.min(240, parseFloat($('#stTarget').value) || 180));
+    var steps = Math.max(2, Math.round(H / target));
+    var rise = H / steps;
+    var treads = Math.max(1, steps - 1);
+    var run = L / treads;
+    var angleDeg = Math.atan2(H, L) * 180 / Math.PI;
+    var slopePct = (H / L) * 100;
+    var comfort = 2 * rise + run;
+    var ok = comfort >= 590 && comfort <= 660 && rise <= 200;
+
+    $('#stSteps').textContent = steps + '단';
+    $('#stRise').textContent = Math.round(rise) + 'mm';
+    $('#stRun').textContent = Math.round(run) + 'mm';
+    $('#stSlope').textContent = angleDeg.toFixed(1) + '° / ' + slopePct.toFixed(1) + '%';
+    $('#stComfort').textContent = Math.round(comfort) + 'mm';
+    var badge = $('#stairBadge');
+    badge.textContent = ok ? '쾌적 범위' : '조정 권장';
+    badge.className = ok ? 'ok-pill' : 'warn-pill';
+
+    // 미니 SVG 계단 단면도
+    var W = 320, VH = 130, pad = 18;
+    var drawN = Math.min(steps, 10);
+    var sw = (W - pad * 2) / drawN;
+    var sh = (VH - pad * 2) / drawN;
+    var pts = ['M ' + pad + ' ' + (VH - pad)];
+    for (var i = 0; i < drawN; i++){
+      var x = pad + i * sw;
+      var y = VH - pad - (i + 1) * sh;
+      pts.push('L ' + x.toFixed(1) + ' ' + y.toFixed(1));
+      pts.push('L ' + (x + sw).toFixed(1) + ' ' + y.toFixed(1));
+    }
+    var d = pts.join(' ');
+    $('#stairViz').innerHTML =
+      '<svg viewBox="0 0 ' + W + ' ' + VH + '">' +
+      '<line x1="' + pad + '" y1="' + (VH - pad) + '" x2="' + (W - pad) + '" y2="' + pad + '" stroke="#B9FF1E" stroke-width="1" stroke-dasharray="4 4" opacity=".65"/>' +
+      '<path d="' + d + '" fill="none" stroke="#C8FF3E" stroke-width="2.5" stroke-linejoin="round"/>' +
+      '<text x="' + pad + '" y="14" fill="#A9B2AC" font-size="10" font-family="monospace">R ' + Math.round(rise) + 'mm · T ' + Math.round(run) + 'mm · ' + angleDeg.toFixed(1) + '°</text>' +
+      '</svg>';
+  }
+  ['#stH','#stL','#stTarget'].forEach(function(id){ $(id).addEventListener('input', renderStair); });
+  renderStair();
+
+  // ★ 3. 타일·마루 분할 & 스타팅 치수 계산기
+  var tw = 600, th = 600;
+  function renderTile(){
+    var W = Math.max(300, parseFloat($('#tlW').value) || 3200);
+    var D = Math.max(300, parseFloat($('#tlD').value) || 2400);
+    var g = Math.max(0, parseFloat($('#tlGrout').value) || 2);
+    var pitchX = tw + g, pitchY = th + g;
+    // 중앙 대칭 배치 기준
+    var halfX = W / 2, halfY = D / 2;
+    var fullSideX = Math.floor((halfX - g / 2) / pitchX);
+    var remX = halfX - g / 2 - fullSideX * pitchX;
+    if (remX < 1) { remX = tw; }
+    var countX = Math.ceil(W / pitchX);
+
+    var fullSideY = Math.floor((halfY - g / 2) / pitchY);
+    var remY = halfY - g / 2 - fullSideY * pitchY;
+    if (remY < 1) { remY = th; }
+    var countY = Math.ceil(D / pitchY);
+
+    var qty = countX * countY;
+    var qtyLoss = Math.ceil(qty * 1.1);
+
+    $('#tlQty').textContent = qty + '장';
+    $('#tlLossQty').textContent = '여유 +10%: ' + qtyLoss + '장';
+    $('#tlCutX').textContent = Math.round(remX) + 'mm';
+    $('#tlCutY').textContent = Math.round(remY) + 'mm';
+
+    // 경고 (끝 조각 100mm 미만이면 반 장 이동 추천!)
+    var warn = remX < 100 || remY < 100;
+    $('#tileNote').innerHTML = warn
+      ? '<b>주의:</b> 끝 조각이 100mm 미만이에요! 중앙선을 타일 <b>가운데</b>로 옮겨(반 장 이동) 다시 재단하면 훨씬 깔끔해요.'
+      : '양쪽 끝 조각이 <b>' + Math.round(remX) + 'mm × ' + Math.round(remY) + 'mm</b>로 안정적인 대칭 레이아웃이에요.';
+
+    // SVG 타일 배치 미리보기 (중심 그린 레이저선 포함)
+    var VW = 320, VH = 180, pad = 16;
+    var scale = Math.min((VW - pad * 2) / W, (VH - pad * 2) / D);
+    var rw = W * scale, rh = D * scale;
+    var ox = (VW - rw) / 2, oy = (VH - rh) / 2;
+    var rects = '';
+    var cols = Math.min(20, Math.ceil(W / pitchX) + 2);
+    var rows = Math.min(20, Math.ceil(D / pitchY) + 2);
+    var startX = W / 2 - Math.ceil(cols / 2) * pitchX;
+    var startY = D / 2 - Math.ceil(rows / 2) * pitchY;
+    for (var r = 0; r < rows; r++){
+      for (var c = 0; c < cols; c++){
+        var x = startX + c * pitchX;
+        var y = startY + r * pitchY;
+        var x1 = Math.max(0, x), y1 = Math.max(0, y);
+        var x2 = Math.min(W, x + tw), y2 = Math.min(D, y + th);
+        if (x2 <= x1 || y2 <= y1) continue;
+        var isCut = (x < 0 || x + tw > W || y < 0 || y + th > D);
+        rects += '<rect x="' + (ox + x1 * scale).toFixed(1) + '" y="' + (oy + y1 * scale).toFixed(1) +
+          '" width="' + ((x2 - x1) * scale).toFixed(1) + '" height="' + ((y2 - y1) * scale).toFixed(1) +
+          '" fill="' + (isCut ? 'rgba(200,255,62,0.13)' : 'rgba(255,255,255,0.05)') +
+          '" stroke="rgba(255,255,255,0.22)" stroke-width="0.8"/>';
+      }
+    }
+    $('#tileViz').innerHTML =
+      '<svg viewBox="0 0 ' + VW + ' ' + VH + '">' + rects +
+      '<line x1="' + (VW / 2) + '" y1="' + (oy - 6) + '" x2="' + (VW / 2) + '" y2="' + (oy + rh + 6) + '" stroke="#B9FF1E" stroke-width="1.2"/>' +
+      '<line x1="' + (ox - 6) + '" y1="' + (VH / 2) + '" x2="' + (ox + rw + 6) + '" y2="' + (VH / 2) + '" stroke="#B9FF1E" stroke-width="1.2"/>' +
+      '</svg>';
+  }
+  ['#tlW','#tlD','#tlGrout'].forEach(function(id){ $(id).addEventListener('input', renderTile); });
+  $$('#tileSizeChips .chip').forEach(function(c){
+    c.addEventListener('click', function(){
+      tw = parseInt(c.getAttribute('data-tw'), 10);
+      th = parseInt(c.getAttribute('data-th'), 10);
+      $$('#tileSizeChips .chip').forEach(function(x){ x.classList.toggle('on', x === c); });
+      renderTile();
+    });
+  });
+  renderTile();
+
+  // 4. 평·헤베·루베
+  var mode = 'area', unit = 'm';
+  function toMeters(v){ return unit === 'mm' ? v / 1000 : unit === 'cm' ? v / 100 : v; }
+  function renderUnit(){
+    var showArea = (mode === 'area' || mode === 'both'), showVol = (mode === 'vol' || mode === 'both');
+    $('#areaResult').style.display = showArea ? 'block' : 'none';
+    $('#volResult').style.display = showVol ? 'block' : 'none';
+    $('#uHCol').style.opacity = showVol ? '1' : '0.45';
+    $('#uLabel1').textContent = unit; $('#uLabel2').textContent = unit; $('#uLabel3').textContent = unit;
+    var w = toMeters(Math.max(0, parseFloat($('#uW').value) || 0));
+    var d = toMeters(Math.max(0, parseFloat($('#uD').value) || 0));
+    var h = toMeters(Math.max(0, parseFloat($('#uH').value) || 0));
+    var area = w * d, vol = area * h;
+    $('#resPyeong').textContent = (area / PYEONG).toFixed(2) + '평';
+    $('#resHebe').textContent = area.toFixed(2) + '㎡';
+    $('#resLube').textContent = vol.toFixed(3).replace(/\.?0+$/, '') + '㎥';
+    $('#volFormula').textContent = w.toFixed(2) + 'm × ' + d.toFixed(2) + 'm × ' + h.toFixed(2) + 'm';
+    var lo = Math.max(1, Math.ceil(vol / 2.5)), hi = Math.max(1, Math.ceil(vol / 2.0));
+    $('#truckHint').textContent = vol > 0 ? (lo === hi ? '1톤 트럭 약 ' + lo + '대분 참고' : '1톤 트럭 약 ' + lo + '~' + hi + '대분 참고') : '치수 입력';
+  }
+  $$('#modeChips .chip').forEach(function(c){
+    c.addEventListener('click', function(){ mode = c.getAttribute('data-mode'); $$('#modeChips .chip').forEach(function(x){ x.classList.toggle('on', x === c); }); renderUnit(); });
+  });
+  $$('#unitChips .chip').forEach(function(c){
+    c.addEventListener('click', function(){
+      var next = c.getAttribute('data-unit'); if (next === unit) return;
+      var wM = toMeters(parseFloat($('#uW').value) || 0), dM = toMeters(parseFloat($('#uD').value) || 0), hM = toMeters(parseFloat($('#uH').value) || 0);
+      unit = next; var mult = unit === 'mm' ? 1000 : unit === 'cm' ? 100 : 1;
+      $('#uW').value = Math.round(wM * mult * 100) / 100; $('#uD').value = Math.round(dM * mult * 100) / 100; $('#uH').value = Math.round(hM * mult * 100) / 100;
+      $$('#unitChips .chip').forEach(function(x){ x.classList.toggle('on', x === c); }); renderUnit();
+    });
+  });
+  ['#uW','#uD','#uH'].forEach(function(id){ $(id).addEventListener('input', renderUnit); });
+  var sq = false;
+  $('#qPyeong').addEventListener('input', function(){ if (sq) return; sq = true; $('#qHebe').value = ((parseFloat($('#qPyeong').value) || 0) * PYEONG).toFixed(2); sq = false; });
+  $('#qHebe').addEventListener('input', function(){ if (sq) return; sq = true; $('#qPyeong').value = ((parseFloat($('#qHebe').value) || 0) / PYEONG).toFixed(2); sq = false; });
+  renderUnit();
+
+  // 5. 레이저 수평·각도기
+  var angle = 0;
+  function renderAngle(val){
+    angle = Math.max(-45, Math.min(45, Math.round(val * 10) / 10));
+    var flat = Math.abs(angle) < 0.6;
+    $('#beamWrap').style.transform = 'rotate(' + angle + 'deg)';
+    $('#beamWrap').classList.toggle('flat', flat);
+    $('#angleVal').classList.toggle('flat', flat);
+    $('#angleState').classList.toggle('flat', flat);
+    $('#angleVal').textContent = (angle > 0 ? '+' : '') + angle.toFixed(1) + '°';
+    $('#angleState').textContent = flat ? 'LEVEL LOCK' : (angle > 0 ? 'RIGHT TILT' : 'LEFT TILT');
+    $('#tubeBubble').style.transform = 'translateX(' + Math.max(-96, Math.min(96, angle * 2.8)) + 'px)';
+  }
+  $$('.nudge button[data-d]').forEach(function(b){ b.addEventListener('click', function(){ renderAngle(angle + parseFloat(b.getAttribute('data-d'))); }); });
+  $('#zeroBtn').addEventListener('click', function(){ renderAngle(0); });
+  var listening = false;
+  function attachSensor(){
+    if (listening) return; listening = true;
+    $('#levelSub').textContent = '실시간 기울기 감지 중 · 기준 0.0°'; $('#sensorBtn').textContent = '레이저 작동 중';
+    window.addEventListener('deviceorientation', function(e){ if (typeof e.gamma === 'number') renderAngle(e.gamma); });
+  }
+  $('#sensorBtn').addEventListener('click', function(){
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function'){
+      DeviceOrientationEvent.requestPermission().then(function(s){ if (s === 'granted') attachSensor(); else $('#levelSub').textContent = '센서 권한이 허용되지 않았어요'; })
+        .catch(function(){ $('#levelSub').textContent = '이 화면에서는 센서 권한 요청이 지원되지 않아요'; });
+    } else if (typeof DeviceOrientationEvent !== 'undefined') attachSensor();
+    else $('#levelSub').textContent = '이 기기에서는 센서를 지원하지 않아요';
+  });
+  renderAngle(0);
+
+  // 6. 물량 계산기
+  var loss = 10;
+  function calc(){
+    var w = Math.max(0.5, parseFloat($('#wIn').value) || 0), d = Math.max(0.5, parseFloat($('#dIn').value) || 0), h = Math.max(1.8, parseFloat($('#hIn').value) || 2.35);
+    var f = 1 + loss / 100, fm = w * d, wm = 2 * (w + d) * h;
+    $('#pyeongVal').textContent = (fm / PYEONG).toFixed(1) + '평';
+    $('#floorM2Val').textContent = '바닥 ' + fm.toFixed(1) + '㎡';
+    $('#wallM2Val').textContent = wm.toFixed(1) + '㎡';
+    $('#lossCode').textContent = '+' + loss + '%';
+    $('#resultList').innerHTML = [
+      ['실크 도배지 (벽+천장)', Math.ceil(((wm + fm) * f) / 15) + '롤', '1롤 ≈ 15㎡'],
+      ['600×600 타일 (바닥)', Math.ceil((fm * f) / 1.44) + '박스', '1박스 4장 · 1.44㎡'],
+      ['강마루 (바닥)', Math.ceil((fm * f) / 3.2) + '박스', '1박스 ≈ 3.2㎡'],
+      ['수성 페인트 (2회)', Math.ceil((wm * f) / 18) + '통', '4L 1통 ≈ 18㎡'],
+      ['석고보드 9.5T', Math.ceil((wm * f) / 1.62) + '장', '900×1800 · 1.62㎡']
+    ].map(function(r){ return '<div class="item"><div><div class="item-name">' + r[0] + '</div><div class="item-note">' + r[2] + '</div></div><div class="item-val">' + r[1] + '</div></div>'; }).join('');
+  }
+  ['#wIn','#dIn','#hIn'].forEach(function(id){ $(id).addEventListener('input', calc); });
+  $$('#lossChips .chip').forEach(function(c){ c.addEventListener('click', function(){ loss = parseInt(c.getAttribute('data-loss'), 10); $$('#lossChips .chip').forEach(function(x){ x.classList.toggle('on', x === c); }); calc(); }); });
+  calc();
+
+  // 7. 컬러 스포이드
+  var colorCanvas = $('#colorCanvas');
+  var colorCtx = colorCanvas.getContext('2d', { willReadFrequently: true });
+  var colorStage = $('#colorStage');
+  var reticlePin = $('#reticlePin');
+  var hasPhoto = false, picking = false;
+  var history = ['#E8E3D9', '#D6D0C4', '#A89F91', '#6E685F', '#2E3033'];
+
+  function toHex(n){ return Math.max(0, Math.min(255, Math.round(n))).toString(16).toUpperCase().padStart(2, '0'); }
+  function classifyTone(r, g, b){
+    var avg = (r + g + b) / 3;
+    var max = Math.max(r, g, b), min = Math.min(r, g, b), sat = max ? (max - min) / max : 0;
+    if (avg > 238 && sat < 0.08) return '퓨어 화이트 계열';
+    if (avg > 205 && r >= g && g >= b) return '웜 아이보리 · 크림 계열';
+    if (avg > 195 && sat < 0.12) return '오프화이트 · 라이트 그레이';
+    if (avg < 55) return '딥 차콜 · 블랙 계열';
+    if (sat < 0.12) return avg > 130 ? '미드 그레이 · 스톤 계열' : '다크 그레이 · 슬레이트 계열';
+    if (r > g && g > b && (r - b) > 35) return avg > 140 ? '라이트 우드 · 베이지 톤' : '월넛 · 브라운 우드 톤';
+    if (b > r + 15) return '쿨 블루 · 네이비 톤';
+    if (g > r + 10 && g > b + 10) return '세이지 · 그린 포인트 톤';
+    return '포인트 컬러 톤';
+  }
+  function setColor(r, g, b, save){
+    var hex = '#' + toHex(r) + toHex(g) + toHex(b);
+    $('#swatchChip').style.background = hex;
+    $('#swatchHex').textContent = hex;
+    $('#swatchRgb').textContent = 'RGB(' + r + ', ' + g + ', ' + b + ')';
+    $('#swatchTone').textContent = classifyTone(r, g, b);
+    if (save && history[0] !== hex){
+      history = [hex].concat(history.filter(function(h){ return h !== hex; })).slice(0, 6);
+      renderPal();
+    }
+  }
+  function renderPal(){
+    $('#palRow').innerHTML = history.map(function(h){
+      return '<button type="button" class="pal-dot" data-hex="' + h + '" style="background:' + h + '" title="' + h + '"></button>';
+    }).join('');
+    $$('#palRow .pal-dot').forEach(function(b){
+      b.addEventListener('click', function(){
+        var h = b.getAttribute('data-hex');
+        var r = parseInt(h.slice(1,3),16), g = parseInt(h.slice(3,5),16), bl = parseInt(h.slice(5,7),16);
+        setColor(r, g, bl, false);
+      });
+    });
+  }
+  function sampleAt(clientX, clientY, save){
+    if (!hasPhoto) return;
+    var rect = colorCanvas.getBoundingClientRect();
+    var rx = Math.max(0, Math.min(rect.width - 1, clientX - rect.left));
+    var ry = Math.max(0, Math.min(rect.height - 1, clientY - rect.top));
+    var cx = Math.floor((rx / rect.width) * colorCanvas.width);
+    var cy = Math.floor((ry / rect.height) * colorCanvas.height);
+    var d = colorCtx.getImageData(cx, cy, 1, 1).data;
+    var stageRect = colorStage.getBoundingClientRect();
+    reticlePin.style.left = (rect.left - stageRect.left + rx) + 'px';
+    reticlePin.style.top = (rect.top - stageRect.top + ry) + 'px';
+    reticlePin.style.display = 'block';
+    reticlePin.style.background = 'rgb(' + d[0] + ',' + d[1] + ',' + d[2] + ')';
+    setColor(d[0], d[1], d[2], save);
+  }
+  $('#pickPhotoBtn').addEventListener('click', function(){ $('#colorFile').click(); });
+  $('#colorFile').addEventListener('change', function(e){
+    var f = e.target.files && e.target.files[0]; if (!f) return;
+    var img = new Image();
+    img.onload = function(){
+      var maxW = 900;
+      var sc = img.width > maxW ? (maxW / img.width) : 1;
+      colorCanvas.width = Math.round(img.width * sc);
+      colorCanvas.height = Math.round(img.height * sc);
+      colorCtx.drawImage(img, 0, 0, colorCanvas.width, colorCanvas.height);
+      colorCanvas.style.display = 'block';
+      $('#colorEmpty').style.display = 'none';
+      hasPhoto = true;
+      var c = colorCtx.getImageData(Math.floor(colorCanvas.width/2), Math.floor(colorCanvas.height/2), 1, 1).data;
+      setColor(c[0], c[1], c[2], true);
+      reticlePin.style.display = 'none';
+    };
+    img.src = URL.createObjectURL(f);
+  });
+  colorCanvas.addEventListener('pointerdown', function(e){
+    if (!hasPhoto) return; picking = true; colorCanvas.setPointerCapture && colorCanvas.setPointerCapture(e.pointerId);
+    sampleAt(e.clientX, e.clientY, false);
+  });
+  colorCanvas.addEventListener('pointermove', function(e){ if (picking) sampleAt(e.clientX, e.clientY, false); });
+  colorCanvas.addEventListener('pointerup', function(e){ if (!picking) return; picking = false; sampleAt(e.clientX, e.clientY, true); });
+  colorCanvas.addEventListener('pointercancel', function(){ picking = false; });
+  renderPal();
+})();
+</script>
+</body>
+</html>
