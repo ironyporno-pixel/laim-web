@@ -76,7 +76,10 @@
     background:var(--panel);border:1px solid rgba(200,255,62,.14);border-radius:14px;
     padding:14px 4px;text-align:center;font-size:12.5px;font-weight:700;color:var(--ink);
   }
-  .tile i{display:block;font-style:normal;font-size:20px;margin-bottom:6px;color:var(--lime)}
+  .tile{color:var(--lime)}
+
+  .ico{width:22px;height:22px;display:block;margin:0 auto 6px;stroke:var(--lime);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .tabbar .ico{width:19px;height:19px;margin:0 auto 3px;stroke:currentColor}
 
   .sec-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
   .sec-head h2{margin:0;font-size:17px;font-weight:800;display:flex;align-items:center;gap:7px}
@@ -121,7 +124,6 @@
   }
   .tabbar a{flex:1;text-align:center;text-decoration:none;color:var(--ink3);font-size:11px;font-weight:600}
   .tabbar a.on{color:var(--lime)}
-  .tabbar i{display:block;font-style:normal;font-size:17px;margin-bottom:2px}
 
   .sweep{position:fixed;left:0;right:0;top:0;height:2px;pointer-events:none;z-index:50;
     background:#C8FF3E;box-shadow:0 0 8px rgba(185,255,30,.9),0 0 22px rgba(185,255,30,.45);
@@ -131,6 +133,7 @@
 </style>
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-mok" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5-9 5-9-5z"/><path d="M3 12l9 5 9-5"/><path d="M3 16l9 5 9-5"/></symbol><symbol id="i-tile" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></symbol><symbol id="i-paper" viewBox="0 0 24 24"><path d="M5 5h14v4H5z"/><path d="M12 9v6"/><rect x="9" y="15" width="6" height="5" rx="1"/></symbol><symbol id="i-elec" viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6l1-7z"/></symbol><symbol id="i-pipe" viewBox="0 0 24 24"><path d="M12 3c3 4 5 6.5 5 9a5 5 0 01-10 0c0-2.5 2-5 5-9z"/></symbol><symbol id="i-paint" viewBox="0 0 24 24"><path d="M5 20h9v-6H5z"/><path d="M7 14V5h9v4h-9"/></symbol><symbol id="i-demo" viewBox="0 0 24 24"><path d="M14 4l6 6-3 3-6-6z"/><path d="M11 7L4 14l3 3 7-7"/></symbol><symbol id="i-all" viewBox="0 0 24 24"><circle cx="7" cy="7" r="2"/><circle cx="17" cy="7" r="2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></symbol><symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 10v9h12v-9"/></symbol><symbol id="i-job" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="11" rx="2"/><path d="M9 8V6a2 2 0 012-2h2a2 2 0 012 2v2"/></symbol><symbol id="i-comm" viewBox="0 0 24 24"><path d="M4 6h16v10H9l-5 4z"/></symbol><symbol id="i-tool" viewBox="0 0 24 24"><path d="M4 18L14 8"/><path d="M13 4l7 7"/><path d="M11 6l7 7"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-6 4z"/><path d="M8 10h8"/></symbol><symbol id="i-me" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0114 0"/></symbol></svg>
   <div class="sweep"></div>
   <header class="hdr">
     <div class="brand"><b>LAIM</b><span class="dot"></span><span>라임</span></div>
@@ -147,14 +150,14 @@
   </section>
 
   <div class="grid">
-    <div class="tile"><i>🔨</i>목공</div>
-    <div class="tile"><i>▦</i>타일</div>
-    <div class="tile"><i>🖌</i>도배</div>
-    <div class="tile"><i>⚡</i>전기</div>
-    <div class="tile"><i>🔧</i>설비</div>
-    <div class="tile"><i>◫</i>도장</div>
-    <div class="tile"><i>⚒</i>철거</div>
-    <div class="tile"><i>⊞</i>전체</div>
+    <div class="tile"><svg class="ico"><use href="#i-mok"/></svg>목공</div>
+    <div class="tile"><svg class="ico"><use href="#i-tile"/></svg>타일</div>
+    <div class="tile"><svg class="ico"><use href="#i-paper"/></svg>도배</div>
+    <div class="tile"><svg class="ico"><use href="#i-elec"/></svg>전기</div>
+    <div class="tile"><svg class="ico"><use href="#i-pipe"/></svg>설비</div>
+    <div class="tile"><svg class="ico"><use href="#i-paint"/></svg>도장</div>
+    <div class="tile"><svg class="ico"><use href="#i-demo"/></svg>철거</div>
+    <div class="tile"><svg class="ico"><use href="#i-all"/></svg>전체</div>
   </div>
 
   <div id="jobs">
@@ -200,12 +203,12 @@
   </div>
 
   <nav class="tabbar">
-    <a class="on" href="#top"><i>⬓</i>홈</a>
-    <a href="#jobs"><i>💼</i>구인구직</a>
-    <a href="#jobs"><i>💬</i>커뮤니티</a>
-    <a href="#calc"><i>📏</i>도구</a>
-    <a href="#jobs"><i>💭</i>채팅</a>
-    <a href="https://laim.co.kr/ops-k9m2/"><i>👤</i>콘솔</a>
+    <a class="on" href="#top"><svg class="ico"><use href="#i-home"/></svg>홈</a>
+    <a href="#jobs"><svg class="ico"><use href="#i-job"/></svg>구인구직</a>
+    <a href="#jobs"><svg class="ico"><use href="#i-comm"/></svg>커뮤니티</a>
+    <a href="#calc"><svg class="ico"><use href="#i-tool"/></svg>도구</a>
+    <a href="#jobs"><svg class="ico"><use href="#i-chat"/></svg>채팅</a>
+    <a href="https://laim.co.kr/ops-k9m2/"><svg class="ico"><use href="#i-me"/></svg>콘솔</a>
   </nav>
 
 <script>
