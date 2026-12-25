@@ -1,0 +1,108 @@
+/* 라임 LAIM — 약관·정책 공통 문서 스타일
+   딥 차콜 · 애시드 라임 · 큰 글씨(당근 SEED 기준) */
+@font-face{font-family:"Pretendard";font-weight:45 930;font-display:swap;src:url("/fonts/PretendardVariable.woff") format("woff")}
+:root{
+  --bg:#0E0F10; --surface:#181A1C; --surface2:#202327;
+  --line:rgba(255,255,255,.10); --line2:rgba(255,255,255,.18);
+  --ink:#FFFFFF; --ink2:#E2E6EA; --ink3:#B9C0C7; --ink4:#8E969E;
+  --lime:#C8FF3E; --lime-dim:rgba(200,255,62,.12); --lime-line:rgba(200,255,62,.45);
+  --on-lime:#0E0F10;
+  --sans:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;
+  --mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{
+  margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
+  font-size:17px;line-height:1.75;letter-spacing:-.1px;-webkit-font-smoothing:antialiased;
+  word-break:keep-all;overflow-wrap:anywhere;
+}
+a{color:var(--lime);text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:3px}
+
+/* 상단 바 */
+.topbar{
+  position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;
+  padding:calc(12px + env(safe-area-inset-top)) 20px 12px;
+  background:rgba(14,15,16,.86);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);
+}
+.back{
+  display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px 0 10px;
+  border-radius:999px;background:var(--surface2);border:1px solid var(--line2);
+  color:var(--ink);font-size:14.5px;font-weight:700;white-space:nowrap;
+}
+.back:hover{text-decoration:none;border-color:var(--lime-line);color:var(--lime)}
+.brand{margin-left:auto;display:flex;align-items:center;gap:8px;font-weight:800;letter-spacing:-.2px}
+.brand .dot{width:9px;height:9px;border-radius:50%;background:var(--lime);box-shadow:0 0 10px rgba(200,255,62,.8)}
+.brand small{font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:1.4px;color:var(--ink4);font-family:var(--mono)}
+
+/* 본문 래퍼 */
+.wrap{max-width:820px;margin:0 auto;padding:34px 20px 90px}
+
+.kicker{font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:1.8px;color:var(--lime);margin:0 0 10px}
+h1{margin:0;font-size:34px;line-height:1.25;font-weight:830;letter-spacing:-1.1px}
+.lead{margin:16px 0 0;font-size:18px;color:var(--ink2)}
+.meta{margin-top:18px;display:flex;flex-wrap:wrap;gap:8px}
+.chip{
+  font-size:13px;font-size:13px;font-weight:650;color:var(--ink3);
+  padding:5px 11px;border-radius:999px;border:1px solid var(--line2);background:var(--surface);
+}
+.chip.on{color:var(--on-lime);background:var(--lime);border-color:var(--lime-level,#C8FF3E);border-color:var(--lime);font-weight:750}
+h1 + .rule{margin-top:26px}
+
+/* 목차 */
+.toc{
+  margin:26px 0 8px;padding:18px 20px;border-radius:18px;background:var(--surface);border:1px solid var(--line);
+}
+.toc b{display:block;font-size:13px;letter-spacing:1px;color:var(--ink4);font-family:var(--mono);margin-bottom:10px}
+.toc ol{margin:0;padding:0;list-style:none;display:grid;gap:2px}
+.toc a{display:block;display:flex;gap:10px;padding:7px 4px;border-radius:8px;color:var(--ink2);font-size:15.5px;font-weight:600}
+.toc a:hover{background:var(--lime-dim);background:var(--lime-dim);color:var(--lime);text-decoration:none}
+.toc a span{color:var(--ink4);font-family:var(--mono);font-size:12.5px;padding-top:3px;min-width:22px}
+
+/* 조문 */
+section.art{padding:28px 0;border-top:1px solid var(--line);border-top:1px solid var(--line)}
+section.art:first-of-type{border-top:none}
+h2{margin:0 0 12px;font-size:22px;line-height:1.35;font-weight:800;letter-spacing:-.5px}
+h3{margin:22px 0 8px;font-size:17.5px;font-weight:750;color:var(--ink)}
+p{margin:0 0 12px;color:var(--ink2)}
+ul,ol{margin:0 0 14px;padding-left:22px;color:var(--ink2)}
+li{margin:6px 0}
+strong{color:var(--ink);font-weight:750}
+.note{
+  margin:18px 0;padding:16px 18px;border-radius:14px;background:var(--lime-dim);
+  border:1px solid var(--lime-line);color:var(--ink2);font-size:15.5px;
+}
+.note b{color:var(--lime)}
+table{width:100%;border-collapse:collapse;margin:8px 0 18px;font-size:15px}
+th,td{padding:10px 12px;border:1px solid var(--line);text-align:left;vertical-align:top;color:var(--ink2)}
+th{background:var(--surface2);color:var(--ink);font-weight:700;white-space:nowrap}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+
+/* 늑푸터 */
+.foot{margin-top:56px;padding-top:26px;border-top:1px solid var(--line);color:var(--ink4);font-size:14px;line-height:1.8}
+.foot b{color:var(--ink);font-size:16px}
+.foot .en{font-family:var(--mono);letter-spacing:1.4px;color:var(--lime);font-size:12px;margin-left:8px}
+.foot .links{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:12px}
+.foot .links a{color:var(--ink3);font-weight:650;font-size:15px}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:52px;padding:0 24px;border-radius:14px;background:var(--lime);color:var(--on-lime);
+  font-size:17px;font-weight:800;letter-spacing:-.2px;
+}
+.btn:hover{text-decoration:none;filter:brightness(1.06)}
+.btn.ghost{background:var(--surface2);color:var(--ink);border:1px solid var(--line2)}
+
+@media (max-width:560px){
+  body{font-size:16.5px}
+  h1{font-size:29px}
+  .wrap{padding:26px 18px 80px}
+  h2{font-size:20px}
+  .brand small{display:none}
+}
+@media print{
+  body{background:#fff;color:#000;-webkit-print-color-adjust:exact}
+  .topbar{position:static;background:#fff;border-color:#ccc}
+  .toc{display:none}
+}
