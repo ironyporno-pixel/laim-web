@@ -1,6 +1,12 @@
-import { createSession, hashPin, verifyPin } from '../../_lib/auth';
+import { createSession, hashPin, isUserBanned, bannedApiError, verifyPin } from '../../_lib/auth';
 import { ApiError, json, normPhone, readJson, vStr } from '../../_lib/http';
-import { isAdminUser } from '../../_lib/admin';
+import {
+  adminLoginIpHash,
+  clearAdminLoginFailures,
+  isAdminLoginLimited,
+  isAdminUser,
+  recordAdminLoginFailure,
+} from '../../_lib/admin';
 import { toProfile } from '../../_lib/repo';
 import type { PagesContext, UserRow } from '../../_lib/types';
 
@@ -18,10 +24,19 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
     await hashPin(pin, DUMMY_SALT).catch(() => '');
     throw new ApiError(401, 'login_failed', '휴대폰 번호 또는 비밀번호가 맞지 않아요.');
   }
+  const adminUser = isAdminUser(user, env);
+  const ipHash = adminUser ? await adminLoginIpHash(request) : '';
+  if (adminUser && (await isAdminLoginLimited(env.DB, ipHash))) {
+    throw new ApiError(429, 'too_many_attempts', '로그인 실패가 너무 많아요. 10분 뒤 다시 시도해 주세요.');
+  }
+
   const ok = await verifyPin(pin, user.pin_salt, user.pin_hash);
   if (!ok) {
+    if (adminUser) await recordAdminLoginFailure(env.DB, ipHash);
     throw new ApiError(401, 'login_failed', '휴대폰 번호 또는 비밀번호가 맞지 않아요.');
   }
+  if (isUserBanned(user)) throw bannedApiError(user);
+  if (adminUser) await clearAdminLoginFailures(env.DB, ipHash);
 
   const now = Date.now();
   const token = await createSession(env.DB, user.id, now);

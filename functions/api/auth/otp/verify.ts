@@ -1,6 +1,12 @@
-import { createSession, getUserById, hashPin, randomHex, safeEqual, sha256Hex } from '../../../_lib/auth';
+import { createSession, getUserById, hashPin, isUserBanned, bannedApiError, randomHex, safeEqual, sha256Hex } from '../../../_lib/auth';
 import { ApiError, json, normPhone, readJson, vStr } from '../../../_lib/http';
-import { isAdminUser } from '../../../_lib/admin';
+import {
+  adminLoginIpHash,
+  clearAdminLoginFailures,
+  isAdminLoginLimited,
+  isAdminUser,
+  recordAdminLoginFailure,
+} from '../../../_lib/admin';
 import { ACCOUNT_TYPES, ROLES } from '../../../_lib/domain';
 import { toProfile } from '../../../_lib/repo';
 import type { PagesContext, UserRow } from '../../../_lib/types';
@@ -25,14 +31,26 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
   if (otp.attempts >= 5) {
     throw new ApiError(429, 'otp_locked', '인증번호를 여러 번 틀렸어요. 다시 받아 주세요.');
   }
+
+  // 관리자 번호로그인은 IP 해시당 10분에 5번까지만 틀릴 수 있다
+  const candidate = await env.DB.prepare('SELECT * FROM users WHERE phone = ?').bind(phone).first<UserRow>();
+  const isAdminPhone = !!candidate && isAdminUser(candidate, env);
+  const ipHash = isAdminPhone ? await adminLoginIpHash(request) : '';
+  if (isAdminPhone && (await isAdminLoginLimited(env.DB, ipHash))) {
+    throw new ApiError(429, 'too_many_attempts', '로그인 실패가 너무 많아요. 10분 뒤 다시 시도해 주세요.');
+  }
+
   const actual = await sha256Hex(`${phone}:${code}`);
   if (!safeEqual(actual, otp.code_hash)) {
     await env.DB.prepare('UPDATE phone_otps SET attempts = attempts + 1 WHERE phone = ?').bind(phone).run();
+    if (isAdminPhone) await recordAdminLoginFailure(env.DB, ipHash);
     throw new ApiError(401, 'otp_mismatch', '인증번호가 맞지 않아요.');
   }
 
-  let user = await env.DB.prepare('SELECT * FROM users WHERE phone = ?').bind(phone).first<UserRow>();
+  let user = candidate;
   if (user) {
+    if (isUserBanned(user)) throw bannedApiError(user);
+    if (isAdminPhone) await clearAdminLoginFailures(env.DB, ipHash);
     await env.DB.prepare('DELETE FROM phone_otps WHERE phone = ?').bind(phone).run();
     const token = await createSession(env.DB, user.id, now);
     return json({ ok: true, token, profile: toProfile(user, isAdminUser(user, env)), isNew: false });

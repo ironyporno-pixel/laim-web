@@ -13,7 +13,7 @@ import type { PagesContext, UserRow } from '../../../_lib/types';
 export const onRequestPost = async ({ request, env, params }: PagesContext): Promise<Response> => {
   const { user } = await requireUser(request, env.DB);
   const { room, job, peerId } = await roomContext(env.DB, params.roomId, user.id);
-  if (room.status !== '작업확정') {
+  if (room.cancelled_at || room.status !== '작업확정') {
     throw new ApiError(409, 'invalid_state', '작업 확정 상태일 때만 완료 처리할 수 있어요.');
   }
 

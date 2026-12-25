@@ -1,0 +1,136 @@
+/**
+ * 운영 콘솔 · 플랫폼 확장 스키마를 지연 보강(lazy ensure)한다.
+ *
+ * 마이그레이션 파일(migrations/0012_admin_enhancements.sql · 0013_platform_features.sql)을
+ * 손으로 먼저 돌리지 않아도, 첫 요청에서 필요한 컬럼/테이블을 안전하게 만든다.
+ *
+ *  · users.banned_at / banned_until / banned_reason   — 회원 정지 (banned_until NULL + banned_at 있음 = 영구 정지)
+ *  · reports.evidence_url                             — 신고 증거 사진 (data URL · https URL)
+ *  · rooms.cancelled_at / cancel_kind / cancel_reason / cancelled_by
+ *  · applications.cancelled_at                        — 작업 확정 취소 · 노쇼
+ *      ※ rooms.status · applications.status 는 CHECK 제약으로 '취소' 값을 받지 못한다(D1 에서는 CHECK 를 바꾸려면
+ *        테이블을 다시 만들어야 하고, 부모 테이블 DROP 시 ON DELETE CASCADE 로 메시지까지 지워진다).
+ *        그래서 상태 자체는 그대로 두고 cancelled_at 으로 취소를 표시하며, API 응답(DTO)에서 status 를 '취소' 로 내려준다.
+ *  · admin_logs                                       — 관리자 작업 로그
+ *  · admin_login_attempts                             — 관리자 로그인 실패 횟수 제한
+ *  · verification_requests                            — 사업자/자격 인증 서류 접수
+ *  · user_blocks                                      — 차단 목록
+ *  · community_posts                                  — 커뮤니티 글
+ */
+
+import type { D1Database } from './types';
+
+let ensured = false;
+
+async function ensureColumns(db: D1Database, table: string, cols: [string, string][]): Promise<void> {
+  try {
+    const res = await db.prepare(`PRAGMA table_info(${table})`).all<{ name: string }>();
+    const names = new Set((res.results ?? []).map((c) => c.name));
+    for (const [name, type] of cols) {
+      if (names.has(name)) continue;
+      try {
+        await db.prepare(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`).run();
+      } catch {
+        // 다른 요청이 먼저 추가했을 수 있다 — 계속 진행
+      }
+    }
+  } catch {
+    // 테이블이 아직 없으면 그냥 지나간다
+  }
+}
+
+const DDL: string[] = [
+  // ── 관리자 작업 로그 ──
+  `CREATE TABLE IF NOT EXISTS admin_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    admin_id TEXT NOT NULL,
+    admin_name TEXT NOT NULL DEFAULT '',
+    action TEXT NOT NULL,
+    target_type TEXT NOT NULL DEFAULT '',
+    target_id TEXT NOT NULL DEFAULT '',
+    detail TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_admin_logs_created ON admin_logs(created_at DESC)',
+
+  // ── 관리자 로그인 실패 횟수 제한 (IP 해시별 실패 시각) ──
+  `CREATE TABLE IF NOT EXISTS admin_login_attempts (
+    ip_hash TEXT NOT NULL,
+    at INTEGER NOT NULL
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_admin_login_attempts_ip ON admin_login_attempts(ip_hash, at)',
+
+  // ── 사업자/자격 인증 서류 접수 ──
+  `CREATE TABLE IF NOT EXISTS verification_requests (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'biz',
+    doc_data_url TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT '대기',
+    admin_note TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    reviewed_at INTEGER,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_verification_requests_status ON verification_requests(status, created_at DESC)',
+  'CREATE INDEX IF NOT EXISTS idx_verification_requests_user ON verification_requests(user_id, created_at DESC)',
+
+  // ── 차단 목록 ──
+  `CREATE TABLE IF NOT EXISTS user_blocks (
+    blocker_id TEXT NOT NULL,
+    blocked_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (blocker_id, blocked_id),
+    FOREIGN KEY (blocker_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (blocked_id) REFERENCES users(id) ON DELETE CASCADE
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_user_blocks_blocked ON user_blocks(blocked_id)',
+
+  // ── 커뮤니티 글 ──
+  `CREATE TABLE IF NOT EXISTS community_posts (
+    id TEXT PRIMARY KEY,
+    author_id TEXT NOT NULL,
+    cat TEXT NOT NULL DEFAULT 'review',
+    title TEXT NOT NULL,
+    body TEXT NOT NULL DEFAULT '',
+    images_json TEXT NOT NULL DEFAULT '[]',
+    likes INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    deleted_at INTEGER,
+    FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE CASCADE
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_community_posts_created ON community_posts(created_at DESC)',
+  'CREATE INDEX IF NOT EXISTS idx_community_posts_author ON community_posts(author_id, created_at DESC)',
+];
+
+/** 확장 스키마 보강 — 격리 프로세스당 한 번만 실제로 확인한다 */
+export async function ensurePlatformSchema(db: D1Database): Promise<void> {
+  if (ensured) return;
+  try {
+    await ensureColumns(db, 'users', [
+      ['banned_at', 'INTEGER'],
+      ['banned_until', 'INTEGER'],
+      ['banned_reason', 'TEXT'],
+    ]);
+    await ensureColumns(db, 'reports', [['evidence_url', 'TEXT']]);
+    await ensureColumns(db, 'rooms', [
+      ['cancelled_at', 'INTEGER'],
+      ['cancel_kind', 'TEXT'],
+      ['cancel_reason', 'TEXT'],
+      ['cancelled_by', 'TEXT'],
+    ]);
+    await ensureColumns(db, 'applications', [['cancelled_at', 'INTEGER']]);
+
+    for (const sql of DDL) {
+      try {
+        await db.prepare(sql).run();
+      } catch {
+        // 하나가 실패해도 나머지는 진행
+      }
+    }
+    ensured = true;
+  } catch {
+    // 다음 요청에서 다시 시도
+  }
+}

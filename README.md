@@ -199,3 +199,24 @@ wrangler d1 execute laim-db --remote --command "SELECT COUNT(*) FROM users"
 - 인증은 `Authorization: Bearer <token>` 헤더. 토큰 원문은 로그인 응답에서만 내려가고 D1 에는 SHA-256 해시만 저장한다.
 - 클라이언트는 토큰을 sessionStorage(`iqp_admin_session`)에만 두고, 새로고침하면 `GET /api/quote-admin/me` 로 `state.admin = {id, role, token}` 을 복원한다.
 - **운영**: 테스트로 만든 계정·세션 정리 — `wrangler d1 execute laim-db --remote --command "DELETE FROM quote_admin_session; DELETE FROM quote_admin; DELETE FROM quote_admin_login_attempt"` (owner 가 0명이 되면 다음 첫 로그인이 다시 대표 부트스트랩이 된다).
+
+---
+
+## 운영 콘솔 확장 — 12종 기능 (2026-12-26)
+
+- **콘솔 메뉴 11개**: 운영 현황판 · 회원/인증 관리 · 공고 관리 · 구직글 관리 · 신고/분쟁함 · 인증 심사 · 커뮤니티 · 견적 상담 · 공지 · 푸시 · 작업 로그 · 스킨/설정
+- **지연 스키마 보강**: `functions/_lib/schema.ts` 의 `ensurePlatformSchema()` 가 첫 요청에서 컬럼/테이블을 자동 보강한다(`migrations/0012_admin_enhancements.sql` · `0013_platform_features.sql` 은 같은 내용의 수동 마이그레이션).
+- **회원 정지(기간제 · 영구)**: `users.banned_at / banned_until / banned_reason`. `PATCH /api/admin/users/:id` 에 `banned: true` + `bannedDays`(1~3650, `bannedUntil` epoch ms 도 가능) → 기간 정지, `bannedDays: null/0/생략` → 영구 정지, `banned: false` → 해제. 정지 즉시 세션 삭제, `requireUser` · PIN/OTP 로그인에서 정지 차단(만료된 `banned_until` 은 자동 해제로 간주). 관리자 · 본인 계정은 정지/삭제 불가.
+- **회원 강제 탈퇴**: `DELETE /api/admin/users/:id` (관리자 · 본인 불가, 세션 · 푸시 토큰 정리 후 삭제).
+- **구직글 관리**: `GET /api/admin/seekers?q=` · `DELETE /api/admin/seekers/:id`.
+- **신고 상세**: `GET /api/admin/reports/:id` — 대상 회원 · 공고 · 구직글 · 채팅방 + 최근 메시지 50건 + 증거 사진. 채팅 메시지는 이 신고 상세를 통해서만 열리고, 열리면 `admin_logs` 에 `report.view_chat`(target_type `report`, target_id 신고 id, detail roomId)으로 반드시 기록된다. 상태 변경 시 신고자에게 앱 알림 + 푸시.
+- **신고 증거 사진**: `POST /api/reports` 에 `evidenceUrl`(data:image/… 또는 https://) — `reports.evidence_url`.
+- **공지 · 전체 푸시**: `POST /api/admin/broadcast` `{ title, body, sendNotice, sendPush }`. 앱 알림은 `notices`(kind `system`) 로 정지 중이 아닌 회원 전원, 푸시는 `push_tokens` 로 100건 단위 발송(`DeviceNotRegistered` 토큰 정리).
+- **견적 상담**: `GET /api/admin/quote-requests` — `quote_request` + `quote_share` 를 합쳐 최근 100건.
+- **작업 로그 · 샘플 정리**: `GET /api/admin/logs` (최근 100건), `GET /api/admin/seed-cleanup` (미리보기), `POST /api/admin/seed-cleanup` `{ confirm: 'DELETE_SEED' }` — `id LIKE 'seed-%'` 인 회원/공고/구직글만 삭제. 관리자 동작(회원 정지/해제/수정/삭제 · 공고 상태/삭제 · 구직글 삭제 · 신고 상태/채팅 열람 · 공지·푸시 · 샘플 정리 · 인증 심사 · 커뮤니티 삭제)은 `admin_logs` 에 남는다.
+- **사업자/자격 인증 서류**: `POST /api/me/verify-request` `{ kind: 'biz'|'license', docDataUrl, note? }`, `GET /api/me/verify-request`, `GET /api/admin/verifications`, `PATCH /api/admin/verifications/:id` `{ status: '승인'|'반려', adminNote? }` — 승인 시 `users.verified_biz = 1`, 승인/반려 모두 회원에게 알림 + 푸시. `verification_requests` 테이블.
+- **작업 확정 취소 · 노쇼**: `POST /api/rooms/:roomId/cancel` `{ reason, kind: 'cancel'|'noshow' }` — `room.status === '작업확정'` 이고 취소 전일 때만. `rooms.status` · `applications.status` 는 CHECK 제약으로 `'취소'` 를 저장할 수 없어 `rooms.cancelled_at / cancel_*` · `applications.cancelled_at` 으로 표시하고 DTO `status` 를 `'취소'` 로 내려준다(테이블 재생성은 D1 ON DELETE CASCADE 로 메시지가 지워질 수 있어 하지 않음). 공고는 `모집중` 복구 + `confirmed_with` 해제, 시스템 메시지 · 상대 알림/푸시 · 실시간 갱신. `noshow` 면 `reports` 에 `노쇼` 접수 초안(target_type `chat`)을 만들어 운영진이 확인한다(신뢰도 자동 차감 없음).
+- **devCode 안전 스위치**: `auth/otp/request` — 알리고 자격증명(`ALIGO_API_KEY` · `ALIGO_USER_ID` · `ALIGO_SENDER`)이 없을 때만 `devCode` 를 돌려주고, 설정되면 발송 실패 시에도 절대 내려주지 않는다(실패 시 502 `sms_failed`).
+- **커뮤니티 · 차단 목록 D1**: `GET/POST /api/blocks`, `DELETE /api/blocks/:id` (`user_blocks`), `GET/POST /api/community`, `DELETE /api/community/:id` (`community_posts`, 소프트 삭제), 관리자 `GET /api/admin/community`, `DELETE /api/admin/community/:id`.
+- **관리자 로그인 실패 제한**: 관리자 휴대폰 번호의 PIN/OTP 로그인 실패를 IP 해시 기준 10분에 5회로 제한(`admin_login_attempts`), 초과 시 429 `too_many_attempts`.
+- **CSV 내보내기**: 콘솔에서 회원 목록 · 신고 내역을 UTF-8 BOM CSV 로 내려받는다(클라이언트 생성).

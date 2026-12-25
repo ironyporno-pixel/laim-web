@@ -57,6 +57,103 @@ export async function deletePushToken(db: D1Database, userId: string, token?: st
   }
 }
 
+export interface BroadcastPushResult {
+  /** 푸시 토큰을 가진 대상자(토큰) 수 */
+  targeted: number;
+  /** Expo 가 접수한 알림 수 */
+  sent: number;
+  /** 실패한 알림 수 */
+  failed: number;
+  /** DeviceNotRegistered 로 정리한 토큰 수 */
+  removed: number;
+}
+
+const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
+/** Expo Push API 는 요청당 최대 100건 */
+const BROADCAST_CHUNK = 100;
+
+/**
+ * 전체(또는 비정지 회원) 푸시 발송 — 100개 단위로 나눠 보내고 DeviceNotRegistered 토큰은 정리한다.
+ * 정지 중인 회원의 토큰은 건너뛴다(banned_at 컬럼이 없으면 단순 조회로 폴백).
+ */
+export async function sendBroadcastPush(env: Env, payload: PushPayload): Promise<BroadcastPushResult> {
+  const result: BroadcastPushResult = { targeted: 0, sent: 0, failed: 0, removed: 0 };
+  try {
+    await ensurePushTokensTable(env.DB);
+    const now = Date.now();
+    let rows: { token: string }[] = [];
+    try {
+      const out = await env.DB.prepare(
+        `SELECT pt.token FROM push_tokens pt JOIN users u ON u.id = pt.user_id
+          WHERE u.banned_at IS NULL OR (u.banned_until IS NOT NULL AND u.banned_until <= ?)`,
+      )
+        .bind(now)
+        .all<{ token: string }>();
+      rows = out.results ?? [];
+    } catch {
+      // 정지 컬럼이 아직 없을 때 — 전체 토큰으로 발송
+      const out = await env.DB.prepare('SELECT token FROM push_tokens').all<{ token: string }>();
+      rows = out.results ?? [];
+    }
+
+    const tokens = rows.map((r) => r.token).filter(isValidExpoPushToken);
+    result.targeted = tokens.length;
+    if (tokens.length === 0) return result;
+
+    for (let i = 0; i < tokens.length; i += BROADCAST_CHUNK) {
+      const batch = tokens.slice(i, i + BROADCAST_CHUNK);
+      const messages = batch.map((to) => ({
+        to,
+        sound: 'default',
+        title: payload.title,
+        body: payload.body,
+        data: payload.data ?? {},
+      }));
+      try {
+        const res = await fetch(EXPO_PUSH_URL, {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Accept-Encoding': 'gzip, deflate',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(messages),
+        });
+        if (!res.ok) {
+          result.failed += batch.length;
+          continue;
+        }
+        const out = (await res.json().catch(() => null)) as {
+          data?: { status?: string; details?: { error?: string } }[];
+        } | null;
+        if (out?.data && Array.isArray(out.data)) {
+          const dead: string[] = [];
+          out.data.forEach((ticket, j) => {
+            if (ticket?.status === 'ok') {
+              result.sent += 1;
+            } else {
+              result.failed += 1;
+              if (ticket?.details?.error === 'DeviceNotRegistered' && batch[j]) dead.push(batch[j]);
+            }
+          });
+          if (out.data.length < batch.length) result.failed += batch.length - out.data.length;
+          if (dead.length > 0) {
+            await env.DB.batch(dead.map((t) => env.DB.prepare('DELETE FROM push_tokens WHERE token = ?').bind(t)));
+            result.removed += dead.length;
+          }
+        } else {
+          result.failed += batch.length;
+        }
+      } catch {
+        result.failed += batch.length;
+      }
+    }
+  } catch {
+    // 푸시 실패는 본 응답에 영향 주지 않음
+  }
+  return result;
+}
+
 export interface PushPayload {
   title: string;
   body: string;

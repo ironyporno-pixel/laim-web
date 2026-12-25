@@ -68,6 +68,34 @@ function bearerToken(request: Request): string | null {
   return match ? match[1].toLowerCase() : null;
 }
 
+/* ───────────── 회원 정지 ───────────── */
+
+/** 지금 정지 중인가 — banned_at 이 있고, 영구(NULL)이거나 banned_until 이 지금보다 뒤면 정지 */
+export function isUserBanned(
+  user: Pick<UserRow, 'banned_at' | 'banned_until'>,
+  now = Date.now(),
+): boolean {
+  const at = user.banned_at;
+  if (at === null || at === undefined || Number(at) <= 0) return false;
+  const until = user.banned_until;
+  if (until === null || until === undefined) return true;
+  return Number(until) > now;
+}
+
+function fmtKstMonthDay(ms: number): string {
+  const d = new Date(ms + 9 * 3600 * 1000);
+  return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`;
+}
+
+export function bannedApiError(user: Pick<UserRow, 'banned_until'>, now = Date.now()): ApiError {
+  const until = user.banned_until;
+  const message =
+    until !== null && until !== undefined && Number(until) > now
+      ? `이용이 제한된 계정이에요. ${fmtKstMonthDay(Number(until))}까지 로그인할 수 없어요.`
+      : '이용이 제한된 계정이에요. 운영진에게 문의해 주세요.';
+  return new ApiError(403, 'banned', message);
+}
+
 export async function optionalUser(request: Request, db: D1Database): Promise<UserRow | null> {
   const token = bearerToken(request);
   if (!token) return null;
@@ -79,7 +107,8 @@ export async function optionalUser(request: Request, db: D1Database): Promise<Us
     )
     .bind(tokenHash, Date.now())
     .first<UserRow>();
-  return row ?? null;
+  if (!row) return null;
+  return isUserBanned(row) ? null : row;
 }
 
 export async function requireUser(
@@ -97,6 +126,7 @@ export async function requireUser(
     .bind(tokenHash, Date.now())
     .first<UserRow>();
   if (!row) throw new ApiError(401, 'session_expired', '세션이 만료됐어요. 다시 로그인해 주세요.');
+  if (isUserBanned(row)) throw bannedApiError(row);
   return { user: row, tokenHash };
 }
 

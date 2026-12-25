@@ -80,6 +80,9 @@ export interface UserRow {
   verified_phone: number;
   response_rate: number;
   is_admin: number;
+  banned_at?: number | null;
+  banned_until?: number | null;
+  banned_reason?: string | null;
   created_at: number;
 }
 
@@ -115,6 +118,7 @@ export interface ApplicationRow {
   available: string;
   proposed_pay: number | null;
   status: string;
+  cancelled_at?: number | null;
   created_at: number;
 }
 
@@ -127,6 +131,10 @@ export interface RoomRow {
   status: string;
   reviewed_by_contractor: number;
   reviewed_by_applicant: number;
+  cancelled_at?: number | null;
+  cancel_kind?: string | null;
+  cancel_reason?: string | null;
+  cancelled_by?: string | null;
   created_at: number;
   updated_at: number;
 }

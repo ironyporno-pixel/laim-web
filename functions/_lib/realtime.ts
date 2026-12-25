@@ -10,7 +10,7 @@ import { levelOf, parseJsonArray, round1 } from './domain';
 import { getRoomDto, loadNotices } from './repo';
 import type { Env, UserRow } from './types';
 
-export type RoomEventName = 'message' | 'read' | 'confirm' | 'complete' | 'review' | 'room';
+export type RoomEventName = 'message' | 'read' | 'confirm' | 'complete' | 'review' | 'cancel' | 'room';
 
 export interface RoomEventPayload {
   type: 'room';

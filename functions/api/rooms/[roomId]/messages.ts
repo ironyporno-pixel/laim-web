@@ -22,6 +22,9 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
   if (room.status === '작업완료') {
     throw new ApiError(409, 'room_closed', '작업이 완료된 채팅방에는 메시지를 보낼 수 없어요.');
   }
+  if (room.cancelled_at) {
+    throw new ApiError(409, 'room_closed', '취소된 작업의 채팅방에는 메시지를 보낼 수 없어요.');
+  }
 
   const body = await readJson(request);
   const text = vStr(body.text, '메시지', { min: 1, max: 500 });

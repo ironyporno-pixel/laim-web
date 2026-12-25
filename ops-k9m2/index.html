@@ -146,6 +146,26 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
 .skin-card.on .pick{background:var(--lime);border-color:var(--lime);color:var(--on-lime)}
 .theme-status{margin-top:14px;padding:14px 16px;border-radius:16px;background:var(--panel2);font-size:14.5px;font-weight:700;color:var(--ink2)}
 
+/* ---------- 추가 입력 · 모달 · 상세 ---------- */
+textarea{font:inherit;color:inherit;width:100%;padding:14px 16px;border-radius:14px;border:1px solid var(--line2);background:var(--panel2);font-size:16px;font-weight:600;line-height:1.5;resize:vertical;min-height:120px}
+textarea::placeholder{color:var(--ink3);font-weight:500}
+input[type=number]{width:100%;min-height:52px;padding:0 16px;border-radius:14px;border:1px solid var(--line2);background:var(--panel2);color:var(--ink);font-size:17px;font-weight:600}
+.checkline{display:flex;align-items:center;gap:10px;min-height:46px;margin-top:6px;font-size:15px;font-weight:700;color:var(--ink2);cursor:pointer}
+.checkline input[type=checkbox]{width:22px;height:22px;accent-color:var(--lime);flex:none}
+.chip.on{background:var(--lime);border-color:var(--lime);color:var(--on-lime)}
+.modal{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.62);display:flex;align-items:flex-end;justify-content:center}
+@media(min-width:760px){.modal{align-items:center;padding:20px}}
+.modal-card{background:var(--panel);width:100%;max-width:720px;max-height:90vh;overflow:auto;border-radius:24px 24px 0 0;padding:18px 16px 28px;border:1px solid var(--line)}
+@media(min-width:760px){.modal-card{border-radius:24px;padding:22px}}
+.modal-card h3{margin:0;font-size:20px;letter-spacing:-.4px}
+.drawer-img{display:block;width:100%;max-height:340px;object-fit:contain;border-radius:14px;background:#0a0a0a;border:1px solid var(--line2);margin-top:8px}
+.msg{padding:8px 12px;border-radius:12px;background:var(--panel2);margin-top:6px;font-size:14.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+.msg .who{display:block;font-size:12.5px;font-weight:800;color:var(--ink3);margin-bottom:2px}
+.msg.mine{background:var(--lime-dim)}
+.subhead{font-size:15px;font-weight:900;margin:16px 0 6px;color:var(--ink2)}
+.kv{font-size:14.5px;color:var(--ink2);margin-top:4px;word-break:break-word;line-height:1.55}
+.kv b{color:var(--ink)}
+
 /* ---------- 토스트 ---------- */
 #toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,14px);opacity:0;pointer-events:none;z-index:90;background:var(--ink);color:var(--bg);font-weight:800;font-size:15px;padding:12px 18px;border-radius:999px;transition:opacity .18s,transform .18s;max-width:calc(100vw - 32px);text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
@@ -201,7 +221,13 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
       <button type="button" class="tab on" data-panel="stats">운영 현황판</button>
       <button type="button" class="tab" data-panel="users">회원/인증 관리</button>
       <button type="button" class="tab" data-panel="jobs">공고 관리</button>
+      <button type="button" class="tab" data-panel="seekers">구직글 관리</button>
       <button type="button" class="tab" data-panel="reports">신고/분쟁함</button>
+      <button type="button" class="tab" data-panel="verifications">인증 심사</button>
+      <button type="button" class="tab" data-panel="community">커뮤니티</button>
+      <button type="button" class="tab" data-panel="quotes">견적 상담</button>
+      <button type="button" class="tab" data-panel="broadcast">공지 · 푸시</button>
+      <button type="button" class="tab" data-panel="logs">작업 로그</button>
       <button type="button" class="tab" data-panel="theme">스킨/설정</button>
     </nav>
 
@@ -222,9 +248,12 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
       <div class="panel-head">
         <div>
           <h2>회원/인증 관리</h2>
-          <p>회원 목록 · 관리자 권한 · 사업자/휴대폰 인증 배지를 관리합니다.</p>
+          <p>회원 목록 · 관리자 권한 · 사업자/휴대폰 인증 배지 · 정지(기간 설정) · 강제 탈퇴를 관리합니다.</p>
         </div>
-        <button type="button" class="btn sm" data-refresh="users">새로고침</button>
+        <div class="row">
+          <button type="button" class="btn sm" id="usersCsvBtn">CSV 내보내기</button>
+          <button type="button" class="btn sm" data-refresh="users">새로고침</button>
+        </div>
       </div>
       <div class="searchbar">
         <input id="userSearch" type="search" placeholder="이름 · 전화번호 · 동네 · 역할 검색" aria-label="회원 검색">
@@ -254,9 +283,12 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
       <div class="panel-head">
         <div>
           <h2>신고/분쟁함</h2>
-          <p>안전 · 신고 센터로 접수된 신고를 확인하고 처리 상태를 바꿉니다.</p>
+          <p>접수된 신고를 확인하고 처리 상태를 바꿉니다. 상세보기에서 대상 회원 · 최근 대화 · 증거 사진을 봅니다.</p>
         </div>
-        <button type="button" class="btn sm" data-refresh="reports">새로고침</button>
+        <div class="row">
+          <button type="button" class="btn sm" id="reportsCsvBtn">CSV 내보내기</button>
+          <button type="button" class="btn sm" data-refresh="reports">새로고침</button>
+        </div>
       </div>
       <div class="row" id="reportFilter" style="margin-bottom:12px">
         <button type="button" class="chip" data-rstatus="">전체</button>
@@ -268,7 +300,109 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
       <div id="reportsBody" class="list"></div>
     </section>
 
-    <!-- 5. 스킨/설정 -->
+    <!-- 5. 구직글 관리 -->
+    <section id="panel-seekers" class="panel" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>구직글 관리</h2>
+          <p>구직자가 올린 글을 살펴보고 삭제합니다.</p>
+        </div>
+        <button type="button" class="btn sm" data-refresh="seekers">새로고침</button>
+      </div>
+      <div class="searchbar">
+        <input id="seekerSearch" type="search" placeholder="제목 · 내용 · 작성자 · 동네 검색" aria-label="구직글 검색">
+        <button type="button" class="btn" id="seekerSearchBtn">검색</button>
+      </div>
+      <div id="seekersBody" class="list"></div>
+    </section>
+
+    <!-- 6. 인증 심사 -->
+    <section id="panel-verifications" class="panel" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>인증 심사</h2>
+          <p>회원이 올린 사업자등록증 · 자격증 서류를 확인하고 승인/반려합니다. 승인하면 사업자 인증 배지가 붙고 회원에게 알림 · 푸시가 가요.</p>
+        </div>
+        <button type="button" class="btn sm" data-refresh="verifications">새로고침</button>
+      </div>
+      <div class="row" id="verifFilter" style="margin-bottom:12px">
+        <button type="button" class="chip" data-vstatus="">전체</button>
+        <button type="button" class="chip on" data-vstatus="대기">대기</button>
+        <button type="button" class="chip" data-vstatus="승인">승인</button>
+        <button type="button" class="chip" data-vstatus="반려">반려</button>
+      </div>
+      <div id="verificationsBody" class="list"></div>
+    </section>
+
+    <!-- 7. 커뮤니티 -->
+    <section id="panel-community" class="panel" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>커뮤니티</h2>
+          <p>커뮤니티 글을 살펴보고 삭제합니다.</p>
+        </div>
+        <button type="button" class="btn sm" data-refresh="community">새로고침</button>
+      </div>
+      <div class="searchbar">
+        <input id="communitySearch" type="search" placeholder="제목 · 내용 · 작성자 검색" aria-label="커뮤니티 검색">
+        <button type="button" class="btn" id="communitySearchBtn">검색</button>
+      </div>
+      <div id="communityBody" class="list"></div>
+    </section>
+
+    <!-- 8. 견적 상담 -->
+    <section id="panel-quotes" class="panel" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>견적 상담</h2>
+          <p>공유 견적서(/q/)에서 고객이 보낸 상담 신청을 확인합니다.</p>
+        </div>
+        <button type="button" class="btn sm" data-refresh="quotes">새로고침</button>
+      </div>
+      <div id="quotesBody" class="list"></div>
+    </section>
+
+    <!-- 9. 공지 · 전체 푸시 -->
+    <section id="panel-broadcast" class="panel" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>공지 · 전체 푸시</h2>
+          <p>모든 회원(정지 회원 제외)에게 앱 알림과 휴대폰 푸시를 보냅니다.</p>
+        </div>
+      </div>
+      <div class="card">
+        <label class="field" for="bcTitle">제목</label>
+        <input id="bcTitle" type="text" maxlength="80" placeholder="예) 라임 새 기능 안내">
+        <label class="field" for="bcBody">내용</label>
+        <textarea id="bcBody" maxlength="500" placeholder="앱 알림과 푸시로 보낼 내용을 적어 주세요"></textarea>
+        <label class="checkline"><input id="bcNotice" type="checkbox" checked> 앱 내 알림 보내기 (회원 알림함)</label>
+        <label class="checkline"><input id="bcPush" type="checkbox" checked> 휴대폰 푸시 보내기 (앱 설치 기기)</label>
+        <button type="button" class="btn primary block" id="bcSendBtn" style="margin-top:14px">공지 · 푸시 발송</button>
+        <div id="bcResult" class="theme-status" hidden></div>
+      </div>
+    </section>
+
+    <!-- 10. 작업 로그 · 샘플 정리 -->
+    <section id="panel-logs" class="panel" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>작업 로그 · 샘플 정리</h2>
+          <p>관리자가 한 작업 기록을 보고, seed- 샘플 데이터를 일괄 정리합니다.</p>
+        </div>
+        <button type="button" class="btn sm" data-refresh="logs">새로고침</button>
+      </div>
+      <div class="card" id="seedCard">
+        <div style="font-size:18px;font-weight:900">seed- 샘플 데이터 정리</div>
+        <div class="muted small" style="margin-top:4px">id 가 <b>seed-</b> 로 시작하는 샘플 회원 · 공고 · 구직글만 지웁니다. 실제 회원 데이터는 지워지지 않아요.</div>
+        <div id="seedPreview" class="theme-status">미리보기를 불러오는 중…</div>
+        <label class="field" for="seedConfirm">확인 문구 <b>DELETE_SEED</b> 를 입력하면 삭제 버튼이 열립니다</label>
+        <input id="seedConfirm" type="text" placeholder="DELETE_SEED" autocomplete="off">
+        <button type="button" class="btn danger block" id="seedDeleteBtn" disabled style="margin-top:12px">샘플 데이터 삭제</button>
+      </div>
+      <div id="logsBody" class="list" style="margin-top:12px"></div>
+    </section>
+
+    <!-- 11. 스킨/설정 -->
     <section id="panel-theme" class="panel" hidden>
       <div class="panel-head">
         <div>
@@ -316,6 +450,36 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
     </section>
   </section>
 
+  <!-- 회원 정지 모달 (기간 선택) -->
+  <div id="banModal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="banTitle">
+      <div class="spread"><h3 id="banTitle">회원 정지</h3><button type="button" class="btn sm" id="banCancel">닫기</button></div>
+      <div id="banTarget" class="kv"></div>
+      <label class="field">정지 기간</label>
+      <div class="row" id="banDaysRow">
+        <button type="button" class="chip" data-bandays="1">1일</button>
+        <button type="button" class="chip" data-bandays="3">3일</button>
+        <button type="button" class="chip on" data-bandays="7">7일</button>
+        <button type="button" class="chip" data-bandays="30">30일</button>
+        <button type="button" class="chip" data-bandays="0">영구정지</button>
+      </div>
+      <label class="field" for="banCustom">직접 입력 (일)</label>
+      <input id="banCustom" type="number" inputmode="numeric" min="1" max="3650" placeholder="예) 14">
+      <label class="field" for="banReason">정지 사유 (선택)</label>
+      <input id="banReason" type="text" maxlength="200" placeholder="예) 허위 공고 반복 게시">
+      <button type="button" class="btn primary block" id="banConfirmBtn" style="margin-top:16px">정지하기</button>
+      <div id="banErr" class="login-err" hidden></div>
+    </div>
+  </div>
+
+  <!-- 신고 상세 모달 -->
+  <div id="reportModal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="신고 상세">
+      <div class="spread"><h3>신고 상세</h3><button type="button" class="btn sm" id="rdClose">닫기</button></div>
+      <div id="rdBody" class="loading" style="margin-top:10px">불러오는 중…</div>
+    </div>
+  </div>
+
   <div id="toast" role="status" aria-live="polite"></div>
 </div>
 
@@ -332,8 +496,16 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
     stats: null,
     users: [],
     jobs: [],
+    seekers: [],
     reports: [],
     reportStatus: '',
+    reportDetail: null,
+    verifs: [],
+    verifStatus: '대기',
+    community: [],
+    quotes: [],
+    logs: [],
+    seedPreview: null,
     themeSkin: 'black-lime',
     panel: 'stats'
   };
@@ -353,6 +525,25 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
   }
   function fmtMoney(n){
     try { return Number(n).toLocaleString('ko-KR') + '원'; } catch (e){ return n + '원'; }
+  }
+  function fmtMd(ms){
+    try {
+      var d = new Date(ms);
+      return (d.getMonth() + 1) + '/' + d.getDate();
+    } catch (e){ return ''; }
+  }
+  function banChipHtml(u){
+    if (!u || !u.banned) return '';
+    var label = u.bannedUntil ? ('정지 (~' + fmtMd(u.bannedUntil) + ')') : '영구정지';
+    return '<span class="chip danger">' + esc(label) + '</span>';
+  }
+  function userBriefHtml(u){
+    if (!u) return '';
+    return '<div class="kv"><b>' + esc(u.name) + '</b> <span class="muted small">' + esc(u.role) + ' · ' + esc(u.dong) + '</span>' +
+      (u.isAdmin ? ' <span class="chip lime">관리자</span>' : '') + ' ' + banChipHtml(u) +
+      '<br>' + esc(u.phoneMasked) + ' · 신뢰도 ' + esc(u.temp) + '° · 완료 ' + esc(u.completedJobs) + '건 · 가입 ' + esc(fmtDate(u.createdAt)) +
+      (u.banned && u.bannedReason ? '<br>정지 사유: ' + esc(u.bannedReason) : '') +
+      '</div>';
   }
 
   var toastTimer = null;
@@ -445,16 +636,23 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
 
   function switchPanel(name){
     state.panel = name;
-    var panels = ['stats', 'users', 'jobs', 'reports', 'theme'];
+    var panels = ['stats', 'users', 'jobs', 'seekers', 'reports', 'verifications', 'community', 'quotes', 'broadcast', 'logs', 'theme'];
     panels.forEach(function(p){
       $('panel-' + p).hidden = (p !== name);
     });
+    var rm = $('reportModal'); if (rm) rm.hidden = true;
+    var bm = $('banModal'); if (bm) bm.hidden = true;
     var tabs = document.querySelectorAll('#tabs .tab');
     for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle('on', tabs[i].getAttribute('data-panel') === name);
     if (name === 'stats') loadStats();
     if (name === 'users') loadUsers();
     if (name === 'jobs') loadJobs();
+    if (name === 'seekers') loadSeekers();
     if (name === 'reports') loadReports();
+    if (name === 'verifications') loadVerifications();
+    if (name === 'community') loadCommunity();
+    if (name === 'quotes') loadQuotes();
+    if (name === 'logs') loadLogs();
     if (name === 'theme') { fetchConfig(); loadThemeState(); }
   }
 
@@ -513,20 +711,33 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
       badges += '<span class="chip ' + (u.verifiedPhone ? 'ok' : '') + '">' + (u.verifiedPhone ? '휴대폰 인증' : '휴대폰 미인증') + '</span>';
       badges += '<span class="chip ' + (u.verifiedBiz ? 'ok' : '') + '">' + (u.verifiedBiz ? '사업자 인증' : '사업자 미인증') + '</span>';
       if (u.isAdmin) badges += '<span class="chip lime">관리자' + (u.isAdminFlag ? '' : ' · 대표 번호') + '</span>';
+      if (u.banned) badges += banChipHtml(u);
       var adminBtn = '';
       if (u.isAdminFlag) {
         adminBtn = '<button type="button" class="btn sm" data-user="' + esc(u.id) + '" data-act="isAdmin" data-val="false">관리자 해제</button>';
       } else if (!u.isAdmin) {
         adminBtn = '<button type="button" class="btn sm" data-user="' + esc(u.id) + '" data-act="isAdmin" data-val="true">관리자 지정</button>';
       }
+      // 관리자 · 본인 외에는 정지(기간 설정) · 삭제 버튼
+      var banBtn = '', delBtn = '';
+      if (!u.isAdmin) {
+        if (u.banned) {
+          banBtn = '<button type="button" class="btn sm" data-user="' + esc(u.id) + '" data-act="unban" data-uname="' + esc(u.name) + '">정지 해제</button>' +
+            '<button type="button" class="btn sm" data-user="' + esc(u.id) + '" data-act="ban" data-banname="' + esc(u.name) + '">기간 변경</button>';
+        } else {
+          banBtn = '<button type="button" class="btn sm danger" data-user="' + esc(u.id) + '" data-act="ban" data-banname="' + esc(u.name) + '">정지</button>';
+        }
+        delBtn = '<button type="button" class="btn sm danger" data-user="' + esc(u.id) + '" data-act="delete" data-uname="' + esc(u.name) + '">삭제</button>';
+      }
       return '<div class="item">' +
         '<div class="spread"><div class="title">' + esc(u.name) + ' <span class="muted small" style="font-weight:600">' + esc(u.role) + ' · ' + esc(u.dong) + '</span></div>' +
         '<div class="row">' + badges + '</div></div>' +
         '<div class="meta">' + esc(u.phoneMasked) + ' · 신뢰도 ' + esc(u.temp) + '° · 완료 ' + esc(u.completedJobs) + '건 · 가입 ' + esc(fmtDate(u.createdAt)) + '</div>' +
+        (u.banned && u.bannedReason ? '<div class="meta">정지 사유: ' + esc(u.bannedReason) + (u.bannedUntil ? ' · 종료 ' + esc(fmtDate(u.bannedUntil)) : ' · 영구') + '</div>' : '') +
         '<div class="actions">' +
           '<button type="button" class="btn sm" data-user="' + esc(u.id) + '" data-act="verifiedPhone" data-val="' + (u.verifiedPhone ? 'false' : 'true') + '">' + (u.verifiedPhone ? '휴대폰 인증 해제' : '휴대폰 인증 부여') + '</button>' +
           '<button type="button" class="btn sm" data-user="' + esc(u.id) + '" data-act="verifiedBiz" data-val="' + (u.verifiedBiz ? 'false' : 'true') + '">' + (u.verifiedBiz ? '사업자 인증 해제' : '사업자 인증 부여') + '</button>' +
-          adminBtn +
+          adminBtn + banBtn + delBtn +
         '</div></div>';
     }).join('');
   }
@@ -540,6 +751,97 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
     }).catch(function(err){
       toast(err.message || '수정하지 못했어요');
     });
+  }
+
+  /* ---------- 회원 정지 (기간 선택 모달) · 정지 해제 · 강제 탈퇴 ---------- */
+  var banState = { id: null, name: '', days: 7, from: 'users' };
+
+  function banShowErr(msg){
+    $('banErr').hidden = !msg;
+    $('banErr').textContent = msg || '';
+  }
+
+  function syncBanDays(){
+    var chips = document.querySelectorAll('#banDaysRow [data-bandays]');
+    var custom = ($('banCustom').value || '').trim();
+    for (var i = 0; i < chips.length; i++) {
+      var v = Number(chips[i].getAttribute('data-bandays'));
+      chips[i].classList.toggle('on', custom === '' && v === banState.days);
+    }
+  }
+
+  function openBanModal(id, name, from){
+    banState = { id: id, name: name || id, days: 7, from: from || 'users' };
+    $('banTitle').textContent = (name || '회원') + ' 정지';
+    $('banTarget').textContent = '정지할 회원: ' + (name || id);
+    $('banCustom').value = '';
+    $('banReason').value = '';
+    banShowErr('');
+    syncBanDays();
+    $('banModal').hidden = false;
+    setTimeout(function(){ try { $('banReason').focus(); } catch (e){} }, 50);
+  }
+
+  function closeBanModal(){
+    $('banModal').hidden = true;
+    banState.id = null;
+  }
+
+  function submitBan(){
+    if (!banState.id) return;
+    var custom = ($('banCustom').value || '').trim();
+    var days = null;
+    if (custom !== '') {
+      var n = Number(custom);
+      if (!isFinite(n) || n < 1) { banShowErr('정지 기간은 1일 이상의 숫자로 입력해 주세요.'); return; }
+      if (n > 3650) { banShowErr('정지 기간은 최대 3650일까지 정할 수 있어요.'); return; }
+      days = Math.round(n);
+    } else if (banState.days > 0) {
+      days = banState.days;
+    } else {
+      days = null; // 영구 정지
+    }
+    var reason = ($('banReason').value || '').trim();
+    var durLabel = days === null ? '영구 정지' : (days + '일 정지');
+    if (!confirm(banState.name + ' 회원을 ' + durLabel + '할까요?' + (reason ? ('\n사유: ' + reason) : '') + '\n정지하면 기존 로그인 세션도 정리돼요.')) return;
+    var btn = $('banConfirmBtn');
+    btn.disabled = true;
+    btn.textContent = '정지하는 중…';
+    var targetId = banState.id;
+    var targetName = banState.name;
+    var from = banState.from;
+    var reportId = (state.reportDetail && state.reportDetail.report) ? state.reportDetail.report.id : null;
+    api('/admin/users/' + encodeURIComponent(targetId), { method: 'PATCH', body: { banned: true, bannedDays: days, bannedReason: reason } })
+      .then(function(){
+        toast(targetName + ' 회원을 ' + durLabel + '했어요');
+        closeBanModal();
+        if (state.panel === 'users') loadUsers();
+        if (from === 'report' && reportId) openReportDetail(reportId);
+        loadStats();
+      })
+      .catch(function(err){ banShowErr((err && err.message) || '정지하지 못했어요'); })
+      .then(function(){ btn.disabled = false; btn.textContent = '정지하기'; });
+  }
+
+  function unbanUser(id, name){
+    if (!confirm((name || '이 회원') + '의 정지를 해제할까요?')) return;
+    api('/admin/users/' + encodeURIComponent(id), { method: 'PATCH', body: { banned: false } }).then(function(){
+      toast('정지를 해제했어요');
+      if (state.panel === 'users') loadUsers();
+      if (state.reportDetail && state.reportDetail.report && state.reportDetail.targetUser && state.reportDetail.targetUser.id === id) {
+        openReportDetail(state.reportDetail.report.id);
+      }
+      loadStats();
+    }).catch(function(err){ toast((err && err.message) || '해제하지 못했어요'); });
+  }
+
+  function deleteUser(id, name){
+    if (!confirm((name || '이 회원') + '을(를) 강제 탈퇴시킬까요?\n회원의 공고 · 구직글 · 채팅 · 지원 내역도 함께 사라지며 되돌릴 수 없어요.')) return;
+    api('/admin/users/' + encodeURIComponent(id), { method: 'DELETE' }).then(function(){
+      toast('회원을 강제 탈퇴시켰어요');
+      loadUsers();
+      loadStats();
+    }).catch(function(err){ toast((err && err.message) || '삭제하지 못했어요'); });
   }
 
   /* ---------- 공고 관리 ---------- */
@@ -589,6 +891,44 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
     }).catch(function(err){ toast(err.message || '바꾸지 못했어요'); });
   }
 
+  /* ---------- 구직글 관리 ---------- */
+  function loadSeekers(){
+    var q = ($('seekerSearch').value || '').trim();
+    $('seekersBody').innerHTML = '<div class="loading">불러오는 중…</div>';
+    api('/admin/seekers' + (q ? ('?q=' + encodeURIComponent(q)) : '')).then(function(res){
+      state.seekers = res.seekers || [];
+      renderSeekers();
+    }).catch(function(err){ handleApiError(err, 'seekersBody'); });
+  }
+
+  function renderSeekers(){
+    var list = state.seekers;
+    if (!list.length) {
+      $('seekersBody').innerHTML = '<div class="empty">구직글이 없어요.</div>';
+      return;
+    }
+    $('seekersBody').innerHTML = list.map(function(s){
+      return '<div class="item">' +
+        '<div class="spread"><div class="title">' + esc(s.title) + '</div>' +
+        '<span class="chip">' + esc(s.role) + '</span></div>' +
+        '<div class="detail">' + esc(s.body) + '</div>' +
+        '<div class="meta">' + esc(s.process) + ' · ' + esc(s.payType) + ' ' + esc(fmtMoney(s.payAmount)) + ' · 가능 ' + esc(s.available || '협의') + '</div>' +
+        '<div class="meta">작성자 ' + esc(s.authorName) + (s.authorPhoneMasked ? ' (' + esc(s.authorPhoneMasked) + ')' : '') + ' · ' + esc(s.authorDong) + ' · ' + esc(fmtDate(s.createdAt)) + ' · ' + esc(s.id) + '</div>' +
+        '<div class="actions">' +
+          '<button type="button" class="btn sm danger" data-seeker="' + esc(s.id) + '" data-sact="delete">삭제</button>' +
+        '</div></div>';
+    }).join('');
+  }
+
+  function deleteSeeker(id){
+    if (!confirm('이 구직글을 삭제할까요?')) return;
+    api('/admin/seekers/' + encodeURIComponent(id), { method: 'DELETE' }).then(function(){
+      toast('구직글을 삭제했어요');
+      loadSeekers();
+      loadStats();
+    }).catch(function(err){ toast((err && err.message) || '삭제하지 못했어요'); });
+  }
+
   /* ---------- 신고/분쟁함 ---------- */
   function loadReports(){
     $('reportsBody').innerHTML = '<div class="loading">불러오는 중…</div>';
@@ -620,8 +960,10 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
         '<div class="spread"><div class="title">' + esc(r.reason) + ' <span class="muted small" style="font-weight:600">· ' + esc(r.targetType) + (r.targetId ? ' ' + esc(r.targetId) : '') + '</span></div>' +
         '<span class="chip ' + reportStatusCls(r.status) + '">' + esc(r.status) + '</span></div>' +
         '<div class="detail">' + esc(r.detail || '내용 없음') + '</div>' +
-        '<div class="meta">신고자 ' + esc(r.reporterName) + ' · ' + esc(fmtDate(r.createdAt)) + ' · ' + esc(r.id) + '</div>' +
-        '<div class="actions">' + btns + '</div></div>';
+        '<div class="meta">신고자 ' + esc(r.reporterName) + ' · ' + esc(fmtDate(r.createdAt)) + (r.hasEvidence ? ' · 증거 사진 있음' : '') + ' · ' + esc(r.id) + '</div>' +
+        '<div class="actions">' +
+          '<button type="button" class="btn sm" data-rdetail="' + esc(r.id) + '">상세보기</button>' + btns +
+        '</div></div>';
     }).join('');
   }
 
@@ -630,7 +972,381 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
       toast('신고 상태를 "' + status + '"(으)로 바꿨어요');
       loadReports();
       loadStats();
+      if (state.reportDetail && state.reportDetail.report && state.reportDetail.report.id === id) openReportDetail(id);
     }).catch(function(err){ toast(err.message || '바꾸지 못했어요'); });
+  }
+
+  /* ---------- 신고 상세 (대상 · 최근 대화 · 증거 사진) ---------- */
+  function openReportDetail(id){
+    $('reportModal').hidden = false;
+    $('rdBody').className = 'loading';
+    $('rdBody').textContent = '불러오는 중…';
+    api('/admin/reports/' + encodeURIComponent(id)).then(function(res){
+      state.reportDetail = res;
+      renderReportDetail();
+    }).catch(function(err){
+      $('rdBody').className = 'empty';
+      $('rdBody').textContent = (err && err.message) || '불러오지 못했어요.';
+    });
+  }
+
+  function closeReportModal(){
+    $('reportModal').hidden = true;
+    state.reportDetail = null;
+  }
+
+  function renderReportDetail(){
+    var d = state.reportDetail;
+    if (!d) return;
+    var r = d.report;
+    var html = '';
+    html += '<div class="spread"><div class="title" style="font-size:17px;font-weight:800">' + esc(r.reason) +
+      ' <span class="muted small" style="font-weight:600">· ' + esc(r.targetType) + (r.targetId ? ' ' + esc(r.targetId) : '') + '</span></div>' +
+      '<span class="chip ' + reportStatusCls(r.status) + '">' + esc(r.status) + '</span></div>';
+    html += '<div class="detail" style="margin-top:8px;font-size:15px;color:var(--ink2);white-space:pre-wrap;word-break:break-word">' + esc(r.detail || '내용 없음') + '</div>';
+    if (r.evidenceUrl) {
+      html += '<div class="subhead">증거 사진</div><a href="' + esc(r.evidenceUrl) + '" target="_blank" rel="noopener"><img class="drawer-img" src="' + esc(r.evidenceUrl) + '" alt="증거 사진"></a>';
+    }
+    html += '<div class="meta small muted" style="margin-top:8px">신고자 ' + esc(r.reporterName) + ' · 접수 ' + esc(fmtDate(r.createdAt)) + ' · ' + esc(r.id) + '</div>';
+
+    if (d.reporter) {
+      html += '<div class="subhead">신고자</div>' + userBriefHtml(d.reporter);
+    }
+    if (d.targetUser) {
+      html += '<div class="subhead">대상 회원</div>' + userBriefHtml(d.targetUser);
+      if (!d.targetUser.isAdmin) {
+        html += '<div class="row" style="margin-top:8px">';
+        if (d.targetUser.banned) {
+          html += '<button type="button" class="btn sm" data-rbanunban="' + esc(d.targetUser.id) + '" data-banname="' + esc(d.targetUser.name) + '">정지 해제</button>';
+        } else {
+          html += '<button type="button" class="btn sm danger" data-banopen="' + esc(d.targetUser.id) + '" data-banname="' + esc(d.targetUser.name) + '">정지하기</button>';
+        }
+        html += '</div>';
+      }
+    }
+    if (d.targetJob) {
+      html += '<div class="subhead">대상 공고</div><div class="kv"><b>' + esc(d.targetJob.title) + '</b> · ' + esc(d.targetJob.status) + '<br>' +
+        esc(d.targetJob.site || '현장명 없음') + ' · ' + esc(d.targetJob.dong) + ' · ' + esc(d.targetJob.pay_type) + ' ' + esc(fmtMoney(d.targetJob.pay_amount)) + ' · ' + esc(fmtDate(d.targetJob.created_at)) + '</div>';
+    }
+    if (d.targetSeeker) {
+      html += '<div class="subhead">대상 구직글</div><div class="kv"><b>' + esc(d.targetSeeker.title) + '</b> · ' + esc(d.targetSeeker.process) + ' · ' + esc(d.targetSeeker.role) + '<br>' + esc(d.targetSeeker.body) + '</div>';
+    }
+    if (d.room) {
+      html += '<div class="subhead">채팅방</div><div class="kv"><b>' + esc(d.room.jobTitle) + '</b> · ' + esc(d.room.status) +
+        (d.room.cancelled && d.room.cancelReason ? ' (' + esc(d.room.cancelReason) + ')' : '') +
+        '<br>발주자 ' + esc(d.room.contractorName) + ' ↔ 지원자 ' + esc(d.room.applicantName) + '</div>';
+      if (d.messagesIncluded && d.messages && d.messages.length) {
+        html += '<div class="subhead">최근 메시지 ' + esc(d.messages.length) + '건 <span class="muted small" style="font-weight:600">· 열람 기록이 작업 로그에 남습니다</span></div>';
+        html += d.messages.map(function(m){
+          var who = m.senderId === null ? '시스템' : m.senderName;
+          if (m.senderId && d.reporter && m.senderId === d.reporter.id) who += ' (신고자)';
+          if (m.senderId && d.targetUser && m.senderId === d.targetUser.id) who += ' (대상)';
+          var mine = (d.reporter && m.senderId === d.reporter.id) ? ' mine' : '';
+          return '<div class="msg' + mine + '"><span class="who">' + esc(who) + ' · ' + esc(fmtDate(m.createdAt)) + '</span>' + esc(m.text || ('[' + m.kind + ']')) + '</div>';
+        }).join('');
+      } else if (d.room) {
+        html += '<div class="meta small muted" style="margin-top:6px">이 채팅방에서 표시할 메시지가 없어요.</div>';
+      }
+    }
+    if (d.relatedRooms && d.relatedRooms.length) {
+      html += '<div class="subhead">신고자의 최근 채팅방 (참고)</div>' + d.relatedRooms.map(function(rr){
+        return '<div class="kv">· ' + esc(rr.jobTitle) + ' · ' + esc(rr.peerName) + ' · ' + esc(rr.status) + ' · ' + esc(fmtDate(rr.updatedAt)) + '</div>';
+      }).join('');
+    }
+
+    html += '<div class="subhead">상태 변경</div><div class="row">' + ['검토중', '처리완료', '기각'].map(function(st){
+      return '<button type="button" class="btn sm" data-report="' + esc(r.id) + '" data-rval="' + esc(st) + '"' + (r.status === st ? ' disabled' : '') + '>' + esc(st) + '</button>';
+    }).join('') + '</div>';
+
+    $('rdBody').className = '';
+    $('rdBody').innerHTML = html;
+  }
+
+  /* ---------- 인증 심사 ---------- */
+  function loadVerifications(){
+    $('verificationsBody').innerHTML = '<div class="loading">불러오는 중…</div>';
+    var qs = state.verifStatus ? ('?status=' + encodeURIComponent(state.verifStatus)) : '';
+    api('/admin/verifications' + qs).then(function(res){
+      state.verifs = res.requests || [];
+      renderVerifications();
+    }).catch(function(err){ handleApiError(err, 'verificationsBody'); });
+  }
+
+  function renderVerifications(){
+    var list = state.verifs;
+    if (!list.length) {
+      $('verificationsBody').innerHTML = '<div class="empty">인증 신청이 없어요.</div>';
+      return;
+    }
+    $('verificationsBody').innerHTML = list.map(function(v){
+      var cls = v.status === '대기' ? 'warn' : v.status === '승인' ? 'ok' : 'danger';
+      var acts = '';
+      if (v.status === '대기') {
+        acts = '<button type="button" class="btn sm" data-verif="' + esc(v.id) + '" data-vact="approve">승인</button>' +
+          '<button type="button" class="btn sm danger" data-verif="' + esc(v.id) + '" data-vact="reject">반려</button>';
+      }
+      return '<div class="item">' +
+        '<div class="spread"><div class="title">' + esc(v.kindLabel) + ' <span class="muted small" style="font-weight:600">· ' + esc(v.userName) + ' (' + esc(v.userPhoneMasked) + ')</span></div>' +
+        '<span class="chip ' + cls + '">' + esc(v.status) + '</span></div>' +
+        '<div class="meta">' + esc(v.userRole) + ' · ' + esc(v.userDong) + ' · 신청 ' + esc(fmtDate(v.createdAt)) +
+          (v.userVerifiedBiz ? ' · 사업자 인증됨' : '') + (v.reviewedAt ? ' · 처리 ' + esc(fmtDate(v.reviewedAt)) : '') + '</div>' +
+        (v.note ? '<div class="detail">' + esc(v.note) + '</div>' : '') +
+        (v.adminNote ? '<div class="meta">심사 메모: ' + esc(v.adminNote) + '</div>' : '') +
+        (v.docDataUrl ? '<a href="' + esc(v.docDataUrl) + '" target="_blank" rel="noopener"><img class="drawer-img" src="' + esc(v.docDataUrl) + '" alt="' + esc(v.kindLabel) + ' 서류 사진" loading="lazy"></a>' : '') +
+        (acts ? '<div class="actions">' + acts + '</div>' : '') +
+        '</div>';
+    }).join('');
+  }
+
+  function verifAction(id, act){
+    var status = act === 'approve' ? '승인' : '반려';
+    var note = '';
+    if (status === '반려') {
+      note = prompt('반려 사유를 적어 주세요. (회원에게 그대로 전달돼요)');
+      if (note === null) return;
+      note = note.trim();
+      if (!note) { toast('반려할 때는 사유를 적어 주세요'); return; }
+    } else {
+      if (!confirm('이 서류를 승인할까요?\n승인하면 회원에게 사업자 인증 배지가 붙고 알림 · 푸시가 전송돼요.')) return;
+    }
+    api('/admin/verifications/' + encodeURIComponent(id), { method: 'PATCH', body: { status: status, adminNote: note } }).then(function(){
+      toast(status === '승인' ? '인증을 승인했어요' : '인증을 반려했어요');
+      loadVerifications();
+      loadStats();
+    }).catch(function(err){ toast((err && err.message) || '처리하지 못했어요'); });
+  }
+
+  /* ---------- 커뮤니티 ---------- */
+  var CAT_LABEL = { review: '작업후기', tip: '기술공유', market: '중고장터', promo: '셀프홍보' };
+
+  function loadCommunity(){
+    var q = ($('communitySearch').value || '').trim();
+    $('communityBody').innerHTML = '<div class="loading">불러오는 중…</div>';
+    api('/admin/community' + (q ? ('?q=' + encodeURIComponent(q)) : '')).then(function(res){
+      state.community = res.posts || [];
+      renderCommunity();
+    }).catch(function(err){ handleApiError(err, 'communityBody'); });
+  }
+
+  function renderCommunity(){
+    var list = state.community;
+    if (!list.length) {
+      $('communityBody').innerHTML = '<div class="empty">커뮤니티 글이 없어요.</div>';
+      return;
+    }
+    $('communityBody').innerHTML = list.map(function(p){
+      var imgs = (p.images || []).slice(0, 3).map(function(src){
+        return '<img class="drawer-img" src="' + esc(src) + '" alt="첨부 사진" loading="lazy">';
+      }).join('');
+      return '<div class="item">' +
+        '<div class="spread"><div class="title">' + esc(p.title) + '</div>' +
+        '<span class="chip ' + (p.deleted ? '' : 'lime') + '">' + (p.deleted ? '삭제됨' : esc(CAT_LABEL[p.cat] || p.cat)) + '</span></div>' +
+        '<div class="detail">' + esc(p.body || '내용 없음') + '</div>' + imgs +
+        '<div class="meta">' + esc(p.authorName) + ' · ' + esc(p.authorRole) + ' · ' + esc(p.authorDong) + (p.authorPhoneMasked ? ' · ' + esc(p.authorPhoneMasked) : '') + ' · 좋아요 ' + esc(p.likes) + ' · ' + esc(fmtDate(p.createdAt)) + '</div>' +
+        (p.deleted ? '' : '<div class="actions"><button type="button" class="btn sm danger" data-post="' + esc(p.id) + '" data-pact="delete">삭제</button></div>') +
+        '</div>';
+    }).join('');
+  }
+
+  function deleteCommunityPost(id){
+    if (!confirm('이 커뮤니티 글을 삭제할까요?')) return;
+    api('/admin/community/' + encodeURIComponent(id), { method: 'DELETE' }).then(function(){
+      toast('커뮤니티 글을 삭제했어요');
+      loadCommunity();
+    }).catch(function(err){ toast((err && err.message) || '삭제하지 못했어요'); });
+  }
+
+  /* ---------- 견적 상담 ---------- */
+  function loadQuotes(){
+    $('quotesBody').innerHTML = '<div class="loading">불러오는 중…</div>';
+    api('/admin/quote-requests').then(function(res){
+      state.quotes = res.requests || [];
+      renderQuotes();
+    }).catch(function(err){ handleApiError(err, 'quotesBody'); });
+  }
+
+  function renderQuotes(){
+    var list = state.quotes;
+    if (!list.length) {
+      $('quotesBody').innerHTML = '<div class="empty">견적 상담 신청이 없어요.</div>';
+      return;
+    }
+    $('quotesBody').innerHTML = list.map(function(q){
+      var opts = (q.options || []).map(function(o){
+        return esc(o.name) + (o.amount ? ' (+' + esc(fmtMoney(o.amount)) + ')' : '');
+      }).join(', ');
+      return '<div class="item">' +
+        '<div class="spread"><div class="title">' + esc(q.site || '현장명 없음') + ' <span class="muted small" style="font-weight:600">· ' + esc(q.customer || '고객명 없음') + '</span></div>' +
+        '<span class="chip lime">' + esc(fmtMoney(q.total)) + '</span></div>' +
+        '<div class="meta">' + esc(q.unit || '평형 미입력') + (q.gradeName ? ' · ' + esc(q.gradeName) : '') + ' · 갱신 ' + esc(fmtDate(q.updatedAt)) + '</div>' +
+        (q.summary ? '<div class="detail">요약: ' + esc(q.summary) + '</div>' : '') +
+        (opts ? '<div class="meta">옵션: ' + opts + '</div>' : '') +
+        (q.note ? '<div class="detail">고객 메모: ' + esc(q.note) + '</div>' : '') +
+        '<div class="meta"><a href="' + esc(q.shareUrl) + '" target="_blank" rel="noopener">공유 견적서 열기 (/q/' + esc(q.shareId) + ')</a></div>' +
+        '</div>';
+    }).join('');
+  }
+
+  /* ---------- 공지 · 전체 푸시 ---------- */
+  function sendBroadcast(){
+    var title = ($('bcTitle').value || '').trim();
+    var text = ($('bcBody').value || '').trim();
+    var sendNotice = $('bcNotice').checked;
+    var sendPush = $('bcPush').checked;
+    if (!title) { toast('제목을 입력해 주세요'); $('bcTitle').focus(); return; }
+    if (!sendNotice && !sendPush) { toast('앱 내 알림 또는 휴대폰 푸시 중 하나 이상 골라 주세요'); return; }
+    if (sendPush && !text) { toast('푸시 알림에는 내용을 입력해 주세요'); $('bcBody').focus(); return; }
+    var desc = [];
+    if (sendNotice) desc.push('앱 내 알림');
+    if (sendPush) desc.push('휴대폰 푸시');
+    if (!confirm('[' + desc.join(' + ') + ']로 모든 회원에게 보낼까요?\n\n제목: ' + title + '\n내용: ' + (text || '(없음)') + '\n\n보낸 알림은 되돌릴 수 없어요.')) return;
+    var btn = $('bcSendBtn');
+    btn.disabled = true;
+    btn.textContent = '발송하는 중…';
+    api('/admin/broadcast', { method: 'POST', body: { title: title, body: text, sendNotice: sendNotice, sendPush: sendPush } })
+      .then(function(res){
+        var p = res.push || {};
+        var msg = '발송 완료 — 앱 알림 ' + (res.noticeCount || 0) + '명';
+        if (sendPush) {
+          msg += ' · 푸시 ' + (p.sent || 0) + '/' + (p.targeted || 0) + '건' +
+            (p.failed ? ' (실패 ' + p.failed + ')' : '') +
+            (p.removed ? ' · 만료 토큰 ' + p.removed + '개 정리' : '');
+        }
+        $('bcResult').hidden = false;
+        $('bcResult').textContent = msg;
+        toast('공지 · 푸시를 보냈어요');
+        $('bcTitle').value = '';
+        $('bcBody').value = '';
+      })
+      .catch(function(err){ toast((err && err.message) || '발송하지 못했어요'); })
+      .then(function(){ btn.disabled = false; btn.textContent = '공지 · 푸시 발송'; });
+  }
+
+  /* ---------- 작업 로그 · 샘플 정리 ---------- */
+  var ACTION_LABEL = {
+    'user.ban': '회원 정지',
+    'user.unban': '정지 해제',
+    'user.update': '회원 정보 수정',
+    'user.delete': '회원 강제 탈퇴',
+    'job.status': '공고 상태 변경',
+    'job.delete': '공고 삭제',
+    'seeker.delete': '구직글 삭제',
+    'report.status': '신고 상태 변경',
+    'report.view_chat': '신고 채팅 열람',
+    'broadcast.send': '공지 · 푸시 발송',
+    'seed.cleanup': '샘플 데이터 정리',
+    'verification.approve': '인증 승인',
+    'verification.reject': '인증 반려',
+    'community.delete': '커뮤니티 글 삭제'
+  };
+
+  function loadLogs(){
+    loadSeedPreview();
+    $('logsBody').innerHTML = '<div class="loading">불러오는 중…</div>';
+    api('/admin/logs').then(function(res){
+      state.logs = res.logs || [];
+      renderLogs();
+    }).catch(function(err){ handleApiError(err, 'logsBody'); });
+  }
+
+  function loadSeedPreview(){
+    api('/admin/seed-cleanup').then(function(res){
+      state.seedPreview = res.preview || { users: 0, jobs: 0, seekers: 0 };
+      $('seedPreview').textContent = '미리보기 — 샘플 회원 ' + state.seedPreview.users + '명 · 공고 ' + state.seedPreview.jobs + '건 · 구직글 ' + state.seedPreview.seekers + '건';
+    }).catch(function(err){
+      $('seedPreview').textContent = (err && err.message) || '미리보기를 불러오지 못했어요.';
+    });
+  }
+
+  function renderLogs(){
+    var list = state.logs;
+    if (!list.length) {
+      $('logsBody').innerHTML = '<div class="empty">아직 작업 로그가 없어요.</div>';
+      return;
+    }
+    $('logsBody').innerHTML = list.map(function(l){
+      var label = ACTION_LABEL[l.action] || l.action;
+      return '<div class="item">' +
+        '<div class="spread"><div class="title" style="font-size:16px">' + esc(label) + ' <span class="muted small" style="font-weight:600">' + esc(l.action) + '</span></div>' +
+        '<span class="muted small">' + esc(fmtDate(l.createdAt)) + '</span></div>' +
+        '<div class="detail">' + esc(l.detail || '') + '</div>' +
+        '<div class="meta">' + esc(l.adminName || '관리자') + (l.targetType ? ' · ' + esc(l.targetType) : '') + (l.targetId ? ' ' + esc(l.targetId) : '') + '</div>' +
+        '</div>';
+    }).join('');
+  }
+
+  function seedConfirmChanged(){
+    $('seedDeleteBtn').disabled = (($('seedConfirm').value || '').trim() !== 'DELETE_SEED');
+  }
+
+  function runSeedCleanup(){
+    if (($('seedConfirm').value || '').trim() !== 'DELETE_SEED') return;
+    var p = state.seedPreview || { users: 0, jobs: 0, seekers: 0 };
+    if (!confirm('seed- 샘플 회원 ' + p.users + '명 · 공고 ' + p.jobs + '건 · 구직글 ' + p.seekers + '건을 정말 삭제할까요?\n되돌릴 수 없어요.')) return;
+    var btn = $('seedDeleteBtn');
+    btn.disabled = true;
+    btn.textContent = '정리하는 중…';
+    api('/admin/seed-cleanup', { method: 'POST', body: { confirm: 'DELETE_SEED' } })
+      .then(function(res){
+        var d = res.deleted || {};
+        toast('샘플 정리 완료 — 회원 ' + (d.users || 0) + '명 · 공고 ' + (d.jobs || 0) + '건 · 구직글 ' + (d.seekers || 0) + '건');
+        $('seedConfirm').value = '';
+        btn.textContent = '샘플 데이터 삭제';
+        seedConfirmChanged();
+        loadLogs();
+        loadStats();
+      })
+      .catch(function(err){
+        toast((err && err.message) || '정리하지 못했어요');
+        btn.textContent = '샘플 데이터 삭제';
+        seedConfirmChanged();
+      });
+  }
+
+  /* ---------- CSV 내보내기 (UTF-8 BOM) ---------- */
+  function csvCell(v){
+    var s = (v === undefined || v === null) ? '' : String(v);
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+  function downloadCsv(filename, header, rows){
+    var lines = [header.map(csvCell).join(',')];
+    rows.forEach(function(r){ lines.push(r.map(csvCell).join(',')); });
+    var blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(url); }, 200);
+  }
+  function csvStamp(){
+    var d = new Date();
+    function p(n){ return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate());
+  }
+  function exportUsersCsv(){
+    var list = state.users || [];
+    if (!list.length) { toast('내보낼 회원이 없어요'); return; }
+    var header = ['id','이름','전화번호(마스킹)','동네','역할','신뢰도','완료작업','휴대폰인증','사업자인증','관리자','정지','정지종료','정지사유','가입일'];
+    var rows = list.map(function(u){
+      return [u.id, u.name, u.phoneMasked, u.dong, u.role, u.temp, u.completedJobs,
+        u.verifiedPhone ? 'Y' : 'N', u.verifiedBiz ? 'Y' : 'N', u.isAdmin ? 'Y' : 'N',
+        u.banned ? 'Y' : 'N', u.banned && u.bannedUntil ? fmtDate(u.bannedUntil) : (u.banned ? '영구' : ''),
+        u.bannedReason || '', fmtDate(u.createdAt)];
+    });
+    downloadCsv('laim-users-' + csvStamp() + '.csv', header, rows);
+    toast('회원 목록 CSV를 내려받았어요');
+  }
+  function exportReportsCsv(){
+    var list = state.reports || [];
+    if (!list.length) { toast('내보낼 신고가 없어요'); return; }
+    var header = ['id','접수일','상태','신고유형','대상종류','대상ID','신고자','내용','증거사진'];
+    var rows = list.map(function(r){
+      return [r.id, fmtDate(r.createdAt), r.status, r.reason, r.targetType, r.targetId, r.reporterName, r.detail, r.hasEvidence ? 'Y' : 'N'];
+    });
+    downloadCsv('laim-reports-' + csvStamp() + '.csv', header, rows);
+    toast('신고 내역 CSV를 내려받았어요');
   }
 
   /* ---------- 스킨 / 설정 ---------- */
@@ -919,23 +1635,41 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
   });
 
   document.addEventListener('click', function(e){
-    var t = e.target && e.target.closest ? e.target.closest('[data-refresh],[data-goto],[data-user],[data-job],[data-report],[data-rstatus],[data-skin]') : null;
+    var t = e.target && e.target.closest ? e.target.closest('[data-refresh],[data-goto],[data-user],[data-job],[data-report],[data-rstatus],[data-skin],[data-seeker],[data-verif],[data-vstatus],[data-post],[data-rdetail],[data-banopen],[data-rbanunban]') : null;
     if (!t) return;
     if (t.hasAttribute('data-refresh')) {
       var r = t.getAttribute('data-refresh');
       if (r === 'stats') loadStats();
       if (r === 'users') loadUsers();
       if (r === 'jobs') loadJobs();
+      if (r === 'seekers') loadSeekers();
       if (r === 'reports') loadReports();
+      if (r === 'verifications') loadVerifications();
+      if (r === 'community') loadCommunity();
+      if (r === 'quotes') loadQuotes();
+      if (r === 'logs') loadLogs();
       if (r === 'theme') loadThemeState();
       return;
     }
     if (t.hasAttribute('data-goto')) { switchPanel(t.getAttribute('data-goto')); return; }
     if (t.hasAttribute('data-skin')) { saveTheme(t.getAttribute('data-skin')); return; }
-    if (t.hasAttribute('data-user')) { patchUser(t.getAttribute('data-user'), t.getAttribute('data-act'), t.getAttribute('data-val')); return; }
+    if (t.hasAttribute('data-user')) {
+      var act = t.getAttribute('data-act');
+      var uid = t.getAttribute('data-user');
+      var uname = t.getAttribute('data-uname') || t.getAttribute('data-banname') || '';
+      if (act === 'ban') { openBanModal(uid, uname, 'users'); return; }
+      if (act === 'unban') { unbanUser(uid, uname); return; }
+      if (act === 'delete') { deleteUser(uid, uname); return; }
+      patchUser(uid, act, t.getAttribute('data-val'));
+      return;
+    }
     if (t.hasAttribute('data-job')) {
       var ja = t.getAttribute('data-jact');
       jobAction(t.getAttribute('data-job'), ja, t.getAttribute('data-val'));
+      return;
+    }
+    if (t.hasAttribute('data-seeker')) {
+      if (t.getAttribute('data-sact') === 'delete') deleteSeeker(t.getAttribute('data-seeker'));
       return;
     }
     if (t.hasAttribute('data-report')) { patchReport(t.getAttribute('data-report'), t.getAttribute('data-rval')); return; }
@@ -946,12 +1680,63 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
       loadReports();
       return;
     }
+    if (t.hasAttribute('data-rdetail')) { openReportDetail(t.getAttribute('data-rdetail')); return; }
+    if (t.hasAttribute('data-banopen')) {
+      openBanModal(t.getAttribute('data-banopen'), t.getAttribute('data-banname') || '', 'report');
+      return;
+    }
+    if (t.hasAttribute('data-rbanunban')) {
+      unbanUser(t.getAttribute('data-rbanunban'), t.getAttribute('data-banname') || '');
+      return;
+    }
+    if (t.hasAttribute('data-verif')) { verifAction(t.getAttribute('data-verif'), t.getAttribute('data-vact')); return; }
+    if (t.hasAttribute('data-vstatus')) {
+      state.verifStatus = t.getAttribute('data-vstatus') || '';
+      var vchips = document.querySelectorAll('#verifFilter .chip');
+      for (var j = 0; j < vchips.length; j++) vchips[j].classList.toggle('on', vchips[j].getAttribute('data-vstatus') === state.verifStatus);
+      loadVerifications();
+      return;
+    }
+    if (t.hasAttribute('data-post')) {
+      if (t.getAttribute('data-pact') === 'delete') deleteCommunityPost(t.getAttribute('data-post'));
+      return;
+    }
   });
+
+  /* ---------- 모달 · 추가 버튼 ---------- */
+  $('banCancel').addEventListener('click', closeBanModal);
+  $('banConfirmBtn').addEventListener('click', submitBan);
+  $('banDaysRow').addEventListener('click', function(e){
+    var t = e.target && e.target.closest ? e.target.closest('[data-bandays]') : null;
+    if (!t) return;
+    banState.days = Number(t.getAttribute('data-bandays'));
+    $('banCustom').value = '';
+    syncBanDays();
+  });
+  $('banCustom').addEventListener('input', syncBanDays);
+  $('banModal').addEventListener('click', function(e){ if (e.target === $('banModal')) closeBanModal(); });
+  $('rdClose').addEventListener('click', closeReportModal);
+  $('reportModal').addEventListener('click', function(e){ if (e.target === $('reportModal')) closeReportModal(); });
+  document.addEventListener('keydown', function(e){
+    if (e.key !== 'Escape') return;
+    if (!$('banModal').hidden) closeBanModal();
+    if (!$('reportModal').hidden) closeReportModal();
+  });
+
+  $('usersCsvBtn').addEventListener('click', exportUsersCsv);
+  $('reportsCsvBtn').addEventListener('click', exportReportsCsv);
+  $('bcSendBtn').addEventListener('click', sendBroadcast);
+  $('seedConfirm').addEventListener('input', seedConfirmChanged);
+  $('seedDeleteBtn').addEventListener('click', runSeedCleanup);
 
   $('userSearchBtn').addEventListener('click', loadUsers);
   $('userSearch').addEventListener('keydown', function(e){ if (e.key === 'Enter') loadUsers(); });
   $('jobSearchBtn').addEventListener('click', loadJobs);
   $('jobSearch').addEventListener('keydown', function(e){ if (e.key === 'Enter') loadJobs(); });
+  $('seekerSearchBtn').addEventListener('click', loadSeekers);
+  $('seekerSearch').addEventListener('keydown', function(e){ if (e.key === 'Enter') loadSeekers(); });
+  $('communitySearchBtn').addEventListener('click', loadCommunity);
+  $('communitySearch').addEventListener('keydown', function(e){ if (e.key === 'Enter') loadCommunity(); });
 
   /* ---------- 시작 ---------- */
   // 앱 마이페이지의 '관리자 콘솔'에서 넘어오면 URL 해시에 1회용 티켓이 있다(#t=…).
