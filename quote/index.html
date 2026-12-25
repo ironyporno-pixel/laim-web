@@ -129,7 +129,7 @@ h1,h2,h3,h4,p,dl,dd{margin:0}
 .hero-spec{font-size:calc(17px * var(--type-scale, 1));font-weight:400;letter-spacing:-.005em;color:var(--ink-2);margin-top:16px}
 .hero-period{font-size:calc(15.5px * var(--type-scale, 1));font-weight:400;letter-spacing:.005em;color:var(--ink-2);margin-top:6px;font-variant-numeric:tabular-nums lining-nums}
 .hero-total-card{margin-top:30px;background:var(--card);border-radius:var(--radius);padding:28px 28px 26px;box-shadow:var(--shadow-lift)}
-.total-label{font-size:calc(15.5px * var(--type-scale, 1));font-weight:500;letter-spacing:.01em;color:var(--ink-2);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.total-label{font-size:calc(15.5px * var(--type-scale, 1));font-weight:500;letter-spacing:.01em;color:var(--ink-2);display:flex;align-items:center;gap:8px;flex-wrap:nowrap;white-space:nowrap}
 .total-label .total-note{font-size:calc(13px * var(--type-scale, 1));color:var(--bronze-ink);background:var(--bronze-tint);border-radius:999px;padding:5px 12px;font-weight:500;letter-spacing:.04em}
 .total-line{margin-top:6px;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
 .vat-toggle{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px 0 7px;border-radius:999px;background:var(--bg-soft);border:1px solid var(--line);color:var(--ink-2);font-family:var(--sans);font-size:calc(13px * var(--type-scale, 1));font-weight:600;letter-spacing:.01em;white-space:nowrap;transition:background .25s var(--ease),color .25s var(--ease),border-color .25s var(--ease),transform .15s var(--ease)}
@@ -2903,10 +2903,10 @@ function applyConsumerPage(q){
   var lbl = $('#heroTotalLabel');
   var lblTxt = $('#heroTotalLabelTxt');
   var noteEl = $('#heroTotalNote');
-  var hNote = vatIncluded(q) ? 'V.A.T. 포함' : String(h.note || 'V.A.T. 별도').replace(/^부가세/, 'V.A.T.');
+  var hNote = '';
   if (lblTxt) lblTxt.textContent = h.label || '';
   else if (lbl) lbl.textContent = h.label || '';
-  if (noteEl) { noteEl.textContent = hNote; noteEl.hidden = !hNote; }
+  if (noteEl) { noteEl.textContent = ''; noteEl.hidden = true; }
   var cueText = $('#heroCueText'); if (cueText) cueText.textContent = h.cue;
   var cueWrap = $('#heroCue'); if (cueWrap) cueWrap.hidden = true;
   var gb = $('#gradeBox'); if (gb) gb.hidden = budgetModeOf(q) !== 'compare';
