@@ -31,6 +31,11 @@ function etagOf(id: string, rev: number, updatedAt: number): string {
   return '"q-' + id + '-' + rev + '-' + updatedAt + '"';
 }
 
+/** CDN 압축을 거치면 ETag 가 W/"…" 로 약해질 수 있어 접두사를 떼고 비교한다 */
+function weakless(tag: string): string {
+  return tag.trim().replace(/^W\//, '');
+}
+
 export const onRequestGet = async ({ request, env }: PagesContext): Promise<Response> => {
   const url = new URL(request.url);
   const id = (url.searchParams.get('id') || '').trim().toLowerCase();
@@ -48,7 +53,7 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
   }
   const metaEtag = etagOf(meta.id, meta.rev, meta.updated_at);
   const inm = request.headers.get('if-none-match') || '';
-  if (inm && inm.split(',').some((t) => t.trim() === metaEtag)) {
+  if (inm && inm.split(',').some((t) => weakless(t) === metaEtag)) {
     return new Response(null, { status: 304, headers: { 'Cache-Control': CACHE_CONTROL, 'ETag': metaEtag } });
   }
 
