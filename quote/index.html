@@ -132,9 +132,13 @@ h1,h2,h3,h4,p,dl,dd{margin:0}
 .total-label{font-size:calc(15.5px * var(--type-scale, 1));font-weight:500;letter-spacing:.01em;color:var(--ink-2);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .total-label .total-note{font-size:calc(13px * var(--type-scale, 1));color:var(--bronze-ink);background:var(--bronze-tint);border-radius:999px;padding:5px 12px;font-weight:500;letter-spacing:.04em}
 .total-line{margin-top:6px;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
-.vat-toggle{display:inline-flex;align-items:center;min-height:30px;padding:0 11px;border-radius:999px;background:var(--bg-soft);color:var(--ink);font-family:var(--sans);font-size:calc(13px * var(--type-scale, 1));font-weight:600;letter-spacing:.01em;white-space:nowrap;text-decoration:underline;text-underline-offset:3px;transition:background .25s var(--ease),color .25s var(--ease)}
-.vat-toggle:active{transform:scale(.96)}
-.vat-toggle[aria-checked="true"]{background:var(--ink);color:var(--bg);text-decoration:none}
+.vat-toggle{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px 0 7px;border-radius:999px;background:var(--bg-soft);border:1px solid var(--line);color:var(--ink-2);font-family:var(--sans);font-size:calc(13px * var(--type-scale, 1));font-weight:600;letter-spacing:.01em;white-space:nowrap;transition:background .25s var(--ease),color .25s var(--ease),border-color .25s var(--ease),transform .15s var(--ease)}
+.vat-toggle .vat-sw{position:relative;flex:0 0 auto;width:30px;height:18px;border-radius:999px;background:rgba(120,110,95,.30);transition:background .25s var(--ease)}
+.vat-toggle .vat-sw::after{content:'';position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#FFFDF8;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .22s var(--ease)}
+.vat-toggle:active{transform:scale(.95)}
+.vat-toggle[aria-checked="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.vat-toggle[aria-checked="true"] .vat-sw{background:var(--bronze)}
+.vat-toggle[aria-checked="true"] .vat-sw::after{transform:translateX(12px)}
 .total-num{font-family:var(--num);font-size:calc(clamp(58px,17.5vw,84px) * var(--type-scale, 1));line-height:1;font-weight:500;letter-spacing:-.035em;font-variant-numeric:tabular-nums lining-nums;font-feature-settings:"lnum" 1,"tnum" 1}
 .total-unit{font-family:var(--sans);font-size:calc(24px * var(--type-scale, 1));font-weight:400;letter-spacing:.01em;color:var(--ink-2)}
 .total-sub{display:none !important}
@@ -559,8 +563,10 @@ input[type=date]{text-align:left;min-width:0}
 #consumerView .publish-banner:not([hidden]) + .hero{padding-top:30px}
 #consumerView .hero-total-card{margin-top:calc(30px * var(--sp-scale,1));padding:calc(28px * var(--sp-scale,1)) calc(28px * var(--sp-scale,1)) calc(26px * var(--sp-scale,1))}
 #consumerView .gallery-card{padding:0 0 calc(10px * var(--sp-scale,1))}
-#consumerView .room-tabs{padding:calc(10px * var(--sp-scale,1)) 14px 2px;gap:6px;overflow-x:visible}
-#consumerView .rtab{flex:1 1 0;min-width:0;padding:0 6px;white-space:nowrap;text-align:center;overflow:hidden;text-overflow:ellipsis}
+#consumerView .room-tabs{padding:calc(10px * var(--sp-scale,1)) 14px 2px;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;scroll-snap-type:x proximity}
+#consumerView .room-tabs::-webkit-scrollbar{display:none}
+#consumerView .room-tabs.has-more{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),rgba(0,0,0,.15));mask-image:linear-gradient(90deg,#000 calc(100% - 40px),rgba(0,0,0,.15))}
+#consumerView .rtab{flex:0 0 auto;padding:0 17px;white-space:nowrap;text-align:center;scroll-snap-align:start}
 #consumerView .mood{margin:calc(12px * var(--sp-scale,1)) 4px 2px;padding:calc(20px * var(--sp-scale,1)) calc(20px * var(--sp-scale,1)) calc(18px * var(--sp-scale,1))}
 #consumerView .mood-desc{margin-top:calc(8px * var(--sp-scale,1))}
 #consumerView .mood-specs{margin-top:calc(14px * var(--sp-scale,1));gap:calc(8px * var(--sp-scale,1))}
@@ -1758,7 +1764,7 @@ html[data-share-pending] #consumerView{display:none !important}
           <circle cx="30" cy="43" r="1.9" fill="#FFF3D2"/>
         </svg>
       </span>
-      <p class="total-label" id="heroTotalLabel"><span class="total-label-txt" id="heroTotalLabelTxt">총 견적 금액</span><span class="total-note" id="heroTotalNote">VAT 별도</span><button type="button" class="vat-toggle" id="vatToggle" role="switch" aria-checked="false"><span id="vatToggleText">VAT 포함하기</span></button></p>
+      <p class="total-label" id="heroTotalLabel"><span class="total-label-txt" id="heroTotalLabelTxt">총 견적 금액</span><span class="total-note" id="heroTotalNote">VAT 별도</span><button type="button" class="vat-toggle" id="vatToggle" role="switch" aria-checked="false"><span class="vat-sw" aria-hidden="true"></span><span id="vatToggleText">VAT 포함하기</span></button></p>
       <p class="total-line"><span class="total-num" id="heroTotal">6,320</span><span class="total-unit">만원</span></p>
       <p class="total-sub" id="heroTotalSub">추천안 · 9개 공정 · 5주 공사</p>
       <p class="total-breakdown" id="heroBreakdown"></p>
@@ -4819,12 +4825,25 @@ function renderRoomTabs(q){
       var b = e.target.closest('[data-room-tab]');
       if (b) selectRoom(b.dataset.roomTab, { focus: true });
     });
+    wrap.addEventListener('scroll', updateRoomTabsScroll, { passive: true });
   }
   $$('[data-room-tab]', wrap).forEach(function(b){
     var on = b.dataset.roomTab === state.room;
     b.classList.toggle('is-active', on);
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
+  updateRoomTabsScroll();
+}
+function updateRoomTabsScroll(){
+  var wrap = $('#roomTabs');
+  if (!wrap) return;
+  var more = wrap.scrollWidth - wrap.clientWidth - wrap.scrollLeft > 8;
+  wrap.classList.toggle('has-more', more);
+  var act = wrap.querySelector('.rtab.is-active');
+  if (act && act.scrollIntoView && wrap.scrollWidth > wrap.clientWidth + 8) {
+    var l = act.offsetLeft - (wrap.clientWidth - act.offsetWidth) / 2;
+    if (l + act.offsetWidth > wrap.scrollLeft + wrap.clientWidth || act.offsetLeft < wrap.scrollLeft) wrap.scrollLeft = Math.max(0, l);
+  }
 }
 function setComparePos(p){
   var v = clamp(Number(p) || 0, 0, 100);
