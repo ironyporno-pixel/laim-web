@@ -1764,7 +1764,7 @@ html[data-share-pending] #consumerView{display:none !important}
           <circle cx="30" cy="43" r="1.9" fill="#FFF3D2"/>
         </svg>
       </span>
-      <p class="total-label" id="heroTotalLabel"><span class="total-label-txt" id="heroTotalLabelTxt">총 견적 금액</span><span class="total-note" id="heroTotalNote">VAT 별도</span><button type="button" class="vat-toggle" id="vatToggle" role="switch" aria-checked="false"><span class="vat-sw" aria-hidden="true"></span><span id="vatToggleText">VAT 포함하기</span></button></p>
+      <p class="total-label" id="heroTotalLabel"><span class="total-label-txt" id="heroTotalLabelTxt">총 견적 금액</span><span class="total-note" id="heroTotalNote">V.A.T. 별도</span><button type="button" class="vat-toggle" id="vatToggle" role="switch" aria-checked="false"><span class="vat-sw" aria-hidden="true"></span><span id="vatToggleText">V.A.T. 포함하기</span></button></p>
       <p class="total-line"><span class="total-num" id="heroTotal">6,320</span><span class="total-unit">만원</span></p>
       <p class="total-sub" id="heroTotalSub">추천안 · 9개 공정 · 5주 공사</p>
       <p class="total-breakdown" id="heroBreakdown"></p>
@@ -2878,7 +2878,7 @@ function vatIncluded(q){
   if (state && state.mode === 'consumer' && !state.preview && state.vatChoice) return state.vatChoice === 'incl';
   return normalizePage(q && q.page).vat === 'incl';
 }
-function vatToggleText(q){ return vatIncluded(q) ? 'VAT 포함' : 'VAT 포함하기'; }
+function vatToggleText(q){ return vatIncluded(q) ? 'V.A.T. 포함' : 'V.A.T. 포함하기'; }
 function updateVatToggle(q){
   var btn = $('#vatToggle');
   if (!btn) return;
@@ -2903,7 +2903,7 @@ function applyConsumerPage(q){
   var lbl = $('#heroTotalLabel');
   var lblTxt = $('#heroTotalLabelTxt');
   var noteEl = $('#heroTotalNote');
-  var hNote = vatIncluded(q) ? 'VAT 포함' : String(h.note || 'VAT 별도').replace(/^부가세/, 'VAT');
+  var hNote = vatIncluded(q) ? 'V.A.T. 포함' : String(h.note || 'V.A.T. 별도').replace(/^부가세/, 'V.A.T.');
   if (lblTxt) lblTxt.textContent = h.label || '';
   else if (lbl) lbl.textContent = h.label || '';
   if (noteEl) { noteEl.textContent = hNote; noteEl.hidden = !hNote; }
@@ -10279,7 +10279,7 @@ function onConsumerClick(e){
     updateHeroTotal(qv, true);
     renderOptions(qv);
     refreshCtaContact();
-    showToast(nextVat === 'incl' ? 'VAT 포함 금액으로 바꿨어요' : 'VAT 별도 금액으로 바꿨어요');
+    showToast(nextVat === 'incl' ? 'V.A.T. 포함 금액으로 바꿨어요' : 'V.A.T. 별도 금액으로 바꿨어요');
     return;
   }
   var gb = e.target.closest('[data-grade]');
