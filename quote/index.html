@@ -4273,8 +4273,7 @@ function renderProcesses(q){
     var amt = procAmountForGrade(p, gLvl, q);
     var daysTot = steps.reduce(function(s, x){ return s + (Number(x.days) || 0); }, 0);
     var stepsHtml = steps.length ? (
-      '<div class="steps-summary"><span><b>' + steps.length + '단계</b> 세부 공정</span><span>총 <b>' + esc(fmtDays(daysTot)) + '</b></span>' + (pyeong ? '<span>평당 <b>' + (Math.round(amt / pyeong * 10) / 10) + '만원</b></span>' : '') + '</div>'
-      + '<div class="steps-list">' + steps.map(function(st, j){
+      '<div class="steps-list">' + steps.map(function(st, j){
           var share = stepShareForGrade(st, p, gLvl, q);
           var stAmt = stepAmtForGrade(st, p, gLvl, q);
           var imgList = stepImages(st);
@@ -4284,7 +4283,6 @@ function renderProcesses(q){
             + '<div class="step-head">'
             + '<span class="step-no">' + noStr + '</span>'
             + '<span class="step-name">' + esc(st.name) + '</span>'
-            + '<span class="step-days">' + esc(fmtDays(st.days)) + '</span>'
             + '<span class="step-amt">' + fmt(stAmt) + '만원</span>'
             + '</div>'
             + ((st.desc || img) ? '<div class="step-sub">'
@@ -6120,7 +6118,7 @@ function openSheet(key, proc){
       ol.innerHTML = steps.map(function(st, i){
         var gLv = state.grade || 'recommended';
         var gqt = state._q || displayQuote(state.published);
-        return '<li><span><b>STEP ' + (i + 1) + '</b> · ' + esc(st.name) + '</span><small>' + esc(fmtDays(st.days)) + ' · ' + fmt(stepAmtForGrade(st, proc, gLv, gqt)) + '만원</small></li>';
+        return '<li><span><b>STEP ' + (i + 1) + '</b> · ' + esc(st.name) + '</span><small>' + fmt(stepAmtForGrade(st, proc, gLv, gqt)) + '만원</small></li>';
       }).join('');
     } else { wrap.hidden = true; ol.innerHTML = ''; }
   }
@@ -6165,7 +6163,7 @@ function openPhotoSheet(procIdx, stepIdx){
   var tt = $('#photoSheetTitle'); if (tt) tt.textContent = st.name;
   var ds = $('#photoSheetDesc'); if (ds) { ds.textContent = st.desc || ''; ds.style.display = st.desc ? '' : 'none'; }
   var mt = $('#photoSheetMeta');
-  if (mt) mt.innerHTML = '<span>소요 ' + esc(fmtDays(st.days)) + '</span><span>' + fmt(stepAmtForGrade(st, proc, state.grade || 'recommended', q)) + '만원</span><span>공정의 ' + stepShareForGrade(st, proc, state.grade || 'recommended', q) + '%</span>';
+  if (mt) mt.innerHTML = '<span>' + fmt(stepAmtForGrade(st, proc, state.grade || 'recommended', q)) + '만원</span><span>공정의 ' + stepShareForGrade(st, proc, state.grade || 'recommended', q) + '%</span>';
   paintPhotoSlide();
   var back = $('#photoSheetBack');
   clearTimeout(openPhotoSheet._closeT);
