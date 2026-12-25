@@ -131,7 +131,14 @@ h1,h2,h3,h4,p,dl,dd{margin:0}
 .hero-total-card{margin-top:30px;background:var(--card);border-radius:var(--radius);padding:28px 28px 26px;box-shadow:var(--shadow-lift)}
 .total-label{font-size:calc(15.5px * var(--type-scale, 1));font-weight:500;letter-spacing:.01em;color:var(--ink-2);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .total-label span{font-size:calc(13px * var(--type-scale, 1));color:var(--bronze-ink);background:var(--bronze-tint);border-radius:999px;padding:5px 12px;font-weight:500;letter-spacing:.04em}
-.total-line{margin-top:6px;display:flex;align-items:baseline;gap:6px}
+.total-line{margin-top:6px;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.vat-toggle{margin-left:auto;align-self:center;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:999px;background:var(--bg-soft);color:var(--ink-2);font-family:var(--sans);font-size:calc(14px * var(--type-scale, 1));font-weight:500;letter-spacing:-.005em;white-space:nowrap;transition:background .3s var(--ease),color .3s var(--ease),transform .25s var(--ease)}
+.vat-toggle:active{transform:scale(.96)}
+.vat-toggle .vat-sw{position:relative;width:34px;height:20px;border-radius:999px;background:rgba(120,110,95,.28);transition:background .3s var(--ease);flex:0 0 auto}
+.vat-toggle .vat-sw::after{content:'';position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#FFFDF8;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .3s var(--ease)}
+.vat-toggle[aria-checked="true"]{background:var(--bronze-tint);color:var(--bronze-ink)}
+.vat-toggle[aria-checked="true"] .vat-sw{background:var(--bronze)}
+.vat-toggle[aria-checked="true"] .vat-sw::after{transform:translateX(14px)}
 .total-num{font-family:var(--num);font-size:calc(clamp(58px,17.5vw,84px) * var(--type-scale, 1));line-height:1;font-weight:500;letter-spacing:-.035em;font-variant-numeric:tabular-nums lining-nums;font-feature-settings:"lnum" 1,"tnum" 1}
 .total-unit{font-family:var(--sans);font-size:calc(24px * var(--type-scale, 1));font-weight:400;letter-spacing:.01em;color:var(--ink-2)}
 .total-sub{display:none !important}
@@ -1756,7 +1763,7 @@ html[data-share-pending] #consumerView{display:none !important}
         </svg>
       </span>
       <p class="total-label" id="heroTotalLabel">총 견적 금액 <span id="heroTotalNote">부가세 별도</span></p>
-      <p class="total-line"><span class="total-num" id="heroTotal">6,320</span><span class="total-unit">만원</span></p>
+      <p class="total-line"><span class="total-num" id="heroTotal">6,320</span><span class="total-unit">만원</span><button type="button" class="vat-toggle" id="vatToggle" role="switch" aria-checked="false"><span class="vat-sw" aria-hidden="true"></span><span id="vatToggleText">부가세 포함하기</span></button></p>
       <p class="total-sub" id="heroTotalSub">추천안 · 9개 공정 · 5주 공사</p>
       <p class="total-breakdown" id="heroBreakdown"></p>
       <div class="grade-box" id="gradeBox">
@@ -2865,7 +2872,19 @@ function normalizePage(pg){
   out.vat = String(pg.vat || '') === 'incl' ? 'incl' : 'excl';
   return out;
 }
-function vatIncluded(q){ return normalizePage(q && q.page).vat === 'incl'; }
+function vatIncluded(q){
+  if (state && state.mode === 'consumer' && !state.preview && state.vatChoice) return state.vatChoice === 'incl';
+  return normalizePage(q && q.page).vat === 'incl';
+}
+function vatToggleText(q){ return vatIncluded(q) ? '부가세 포함' : '부가세 포함하기'; }
+function updateVatToggle(q){
+  var btn = $('#vatToggle');
+  if (!btn) return;
+  var on = vatIncluded(q);
+  btn.setAttribute('aria-checked', on ? 'true' : 'false');
+  var t = $('#vatToggleText');
+  if (t) t.textContent = vatToggleText(q);
+}
 function withVat(q, amt){ var n = Number(amt) || 0; return vatIncluded(q) ? Math.round(n * 1.1) : n; }
 function setPageField(q, path, val){
   if (!q) return;
@@ -2880,7 +2899,8 @@ function applyConsumerPage(q){
   var pg = normalizePage(q && q.page);
   var h = pg.hero;
   var lbl = $('#heroTotalLabel');
-  if (lbl) lbl.innerHTML = esc(h.label) + (h.note ? ' <span>' + esc(h.note) + '</span>' : '');
+  var hNote = vatIncluded(q) ? '부가세 포함' : h.note;
+  if (lbl) lbl.innerHTML = esc(h.label) + (hNote ? ' <span>' + esc(hNote) + '</span>' : '');
   var cueText = $('#heroCueText'); if (cueText) cueText.textContent = h.cue;
   var cueWrap = $('#heroCue'); if (cueWrap) cueWrap.hidden = true;
   var gb = $('#gradeBox'); if (gb) gb.hidden = budgetModeOf(q) !== 'compare';
@@ -4115,6 +4135,7 @@ var state = {
   room: 'living',
   grade: 'recommended',
   enabledOptions: [],
+  vatChoice: '',
   consNote: '',
   consSent: false,
   quoteRequests: null,
@@ -5884,6 +5905,8 @@ function loadConsumerChoices(q){
   state.checks = {};
   if (Array.isArray(checks)) checks.forEach(function(id){ if (typeof id === 'string') state.checks[id] = true; });
   state.consNote = String(readChoiceJSON(consumerChoiceKey('consNote'), '') || '');
+  var vc = readChoiceJSON(consumerChoiceKey('vat'), '');
+  state.vatChoice = (vc === 'incl' || vc === 'excl') ? vc : '';
 }
 function consumerEnabledList(q){
   var ids = (q.options || []).filter(function(o){ return o.visible !== false; }).map(function(o){ return o.id; });
@@ -6020,6 +6043,7 @@ function updateHeroTotal(q, quick){
   }
   var cta = $('#ctaSummary');
   if (cta) cta.innerHTML = '선택한 구성 · <b>' + esc(consumerSummaryLine(q)) + '</b> · 예상 <b>' + fmt(total) + '만원</b>';
+  updateVatToggle(q);
   refreshCtaContact();
   return total;
 }
@@ -10220,6 +10244,20 @@ function bindCompare(){
 }
 
 function onConsumerClick(e){
+  var vt = e.target.closest('#vatToggle');
+  if (vt) {
+    var qv = displayQuote(state.published);
+    var nextVat = vatIncluded(qv) ? 'excl' : 'incl';
+    state.vatChoice = nextVat;
+    saveChoice('vat', nextVat);
+    applyConsumerPage(qv);
+    renderGradeSwitch(qv);
+    updateHeroTotal(qv, true);
+    renderOptions(qv);
+    refreshCtaContact();
+    showToast(nextVat === 'incl' ? '부가세 포함 금액으로 바꿨어요' : '부가세 별도 금액으로 바꿨어요');
+    return;
+  }
   var gb = e.target.closest('[data-grade]');
   if (gb) {
     var g = gb.dataset.grade;
