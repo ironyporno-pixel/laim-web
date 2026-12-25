@@ -758,6 +758,50 @@ input[type=date]{text-align:left;min-width:0}
   0%,100%{transform:translateX(-18px) rotate(-8deg)}
   50%{transform:translateX(18px) rotate(8deg)}
 }
+/* After 끝까지 밀었을 때 반짝·팝 리빌 모션 */
+.after-reveal-fx{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden;border-radius:inherit;opacity:0}
+.compare-stage.is-after-revealed .after-reveal-fx{opacity:1}
+.compare-stage.is-after-revealed .compare-after{animation:afterPhotoPop .72s cubic-bezier(.22,1.28,.36,1) both}
+.after-sheen{position:absolute;top:-20%;bottom:-20%;left:-65%;width:58%;background:linear-gradient(108deg,rgba(255,252,240,0) 0%,rgba(255,250,232,.46) 46%,rgba(248,225,166,.32) 56%,rgba(255,252,240,0) 100%);transform:skewX(-16deg) translateX(0);opacity:0}
+.compare-stage.is-after-revealed .after-sheen{animation:afterSheenSweep .95s cubic-bezier(.25,.6,.35,1) both}
+.after-ring{position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 2px rgba(248,225,166,.82),inset 0 0 46px rgba(255,244,210,.38);opacity:0}
+.compare-stage.is-after-revealed .after-ring{animation:afterRingGlow 1.15s ease-out both}
+.after-sparkle{position:absolute;width:var(--sz,22px);height:var(--sz,22px);left:var(--x,50%);top:var(--y,50%);transform:translate(-50%,-50%) scale(0) rotate(0deg);opacity:0;filter:drop-shadow(0 0 6px rgba(255,232,165,.92))}
+.after-sparkle svg{display:block;width:100%;height:100%}
+.compare-stage.is-after-revealed .after-sparkle{animation:afterSparklePop var(--dur,1.1s) cubic-bezier(.2,1.35,.36,1) var(--d,0s) both}
+.after-pop-badge{position:absolute;left:50%;bottom:24px;transform:translate(-50%,16px) scale(.86);display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:999px;background:rgba(28,25,21,.72);border:1px solid rgba(248,225,166,.52);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#FFFDF6;font-size:calc(13.5px * var(--type-scale, 1));font-weight:600;letter-spacing:.02em;white-space:nowrap;box-shadow:0 10px 28px rgba(15,12,8,.34);opacity:0}
+.after-pop-badge svg{color:#F8DF9A;flex:0 0 auto}
+.compare-stage.is-after-revealed .after-pop-badge{animation:afterBadgePop 1.75s cubic-bezier(.2,1.3,.36,1) .08s both}
+@keyframes afterPhotoPop{
+  0%{transform:scale(1);filter:brightness(1)}
+  34%{transform:scale(1.032);filter:brightness(1.07)}
+  100%{transform:scale(1);filter:brightness(1)}
+}
+@keyframes afterSheenSweep{
+  0%{transform:skewX(-16deg) translateX(0);opacity:0}
+  18%{opacity:1}
+  82%{opacity:.85}
+  100%{transform:skewX(-16deg) translateX(370%);opacity:0}
+}
+@keyframes afterRingGlow{
+  0%{opacity:0;transform:scale(.985)}
+  28%{opacity:1;transform:scale(1)}
+  100%{opacity:0;transform:scale(1)}
+}
+@keyframes afterSparklePop{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(0) rotate(-18deg)}
+  32%{opacity:1;transform:translate(-50%,-56%) scale(1.18) rotate(8deg)}
+  58%{opacity:.95;transform:translate(-50%,-62%) scale(.88) rotate(16deg)}
+  82%{opacity:.6;transform:translate(-50%,-68%) scale(1.05) rotate(22deg)}
+  100%{opacity:0;transform:translate(-50%,-78%) scale(.2) rotate(32deg)}
+}
+@keyframes afterBadgePop{
+  0%{opacity:0;transform:translate(-50%,18px) scale(.8)}
+  18%{opacity:1;transform:translate(-50%,0) scale(1.06)}
+  28%{opacity:1;transform:translate(-50%,0) scale(1)}
+  76%{opacity:1;transform:translate(-50%,0) scale(1)}
+  100%{opacity:0;transform:translate(-50%,-10px) scale(.96)}
+}
 
 /* =====================================================================
    PRO 확장 3 — 실전 추가공사 토글 카드
@@ -1796,6 +1840,22 @@ html[data-share-pending] #consumerView{display:none !important}
           <div class="photo-chip" id="photoChip">무드 연출 이미지</div>
           <div class="compare-chip cb-before" id="compareChipBefore" hidden>Before · 시공 전</div>
           <div class="compare-chip cb-after" id="compareChipAfter" hidden>After · 무드</div>
+          <div class="after-reveal-fx" id="afterRevealFx" aria-hidden="true">
+            <span class="after-sheen"></span>
+            <span class="after-ring"></span>
+            <span class="after-sparkle" style="--x:22%;--y:26%;--sz:26px;--d:.04s;--dur:1.15s"><svg viewBox="0 0 24 24" fill="#FFFDF4"><path d="M12 1.5l2.1 7.4L21.5 11l-7.4 2.1L12 20.5l-2.1-7.4L2.5 11l7.4-2.1z"/></svg></span>
+            <span class="after-sparkle" style="--x:76%;--y:22%;--sz:30px;--d:.10s;--dur:1.25s"><svg viewBox="0 0 24 24" fill="#F8DF9A"><path d="M12 1.5l2.1 7.4L21.5 11l-7.4 2.1L12 20.5l-2.1-7.4L2.5 11l7.4-2.1z"/></svg></span>
+            <span class="after-sparkle" style="--x:50%;--y:38%;--sz:34px;--d:.02s;--dur:1.12s"><svg viewBox="0 0 24 24" fill="#FFFDF6"><path d="M12 1.5l2.1 7.4L21.5 11l-7.4 2.1L12 20.5l-2.1-7.4L2.5 11l7.4-2.1z"/></svg></span>
+            <span class="after-sparkle" style="--x:33%;--y:60%;--sz:20px;--d:.18s;--dur:1.05s"><svg viewBox="0 0 24 24" fill="#F8E5B2"><path d="M12 1.5l2.1 7.4L21.5 11l-7.4 2.1L12 20.5l-2.1-7.4L2.5 11l7.4-2.1z"/></svg></span>
+            <span class="after-sparkle" style="--x:69%;--y:56%;--sz:24px;--d:.14s;--dur:1.18s"><svg viewBox="0 0 24 24" fill="#FFFDF4"><path d="M12 1.5l2.1 7.4L21.5 11l-7.4 2.1L12 20.5l-2.1-7.4L2.5 11l7.4-2.1z"/></svg></span>
+            <span class="after-sparkle" style="--x:16%;--y:48%;--sz:16px;--d:.24s;--dur:.98s"><svg viewBox="0 0 24 24" fill="#F8DF9A"><path d="M12 1.5l2.1 7.4L21.5 11l-7.4 2.1L12 20.5l-2.1-7.4L2.5 11l7.4-2.1z"/></svg></span>
+            <span class="after-sparkle" style="--x:84%;--y:44%;--sz:18px;--d:.20s;--dur:1.02s"><svg viewBox="0 0 24 24" fill="#FFFDF4"><path d="M12 1.5l2.1 7.4L21.5 11l-7.4 2.1L12 20.5l-2.1-7.4L2.5 11l7.4-2.1z"/></svg></span>
+            <span class="after-sparkle" style="--x:54%;--y:72%;--sz:18px;--d:.28s;--dur:1.0s"><svg viewBox="0 0 24 24" fill="#F8DF9A"><path d="M12 1.5l2.1 7.4L21.5 11l-7.4 2.1L12 20.5l-2.1-7.4L2.5 11l7.4-2.1z"/></svg></span>
+            <div class="after-pop-badge">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12 1.5l2.1 7.4L21.5 11l-7.4 2.1L12 20.5l-2.1-7.4L2.5 11l7.4-2.1z"/></svg>
+              <span>완성 무드</span>
+            </div>
+          </div>
           <div class="compare-overlay" id="compareOverlay" hidden aria-hidden="true">
             <div class="compare-ov-inner">
               <span class="compare-hand-track">
@@ -4847,6 +4907,20 @@ function centerActiveRoomTab(){
   var l = act.offsetLeft - (wrap.clientWidth - act.offsetWidth) / 2;
   wrap.scrollTo({ left: Math.max(0, l), behavior: 'smooth' });
 }
+var afterRevealed = false;
+var afterRevealTimer = null;
+function triggerAfterReveal(){
+  var frame = $('#photoFrame');
+  if (!frame || !frame.classList) return;
+  frame.classList.remove('is-after-revealed');
+  void frame.offsetWidth;
+  frame.classList.add('is-after-revealed');
+  if (afterRevealTimer) clearTimeout(afterRevealTimer);
+  afterRevealTimer = setTimeout(function(){
+    if (frame && frame.classList) frame.classList.remove('is-after-revealed');
+    afterRevealTimer = null;
+  }, 1900);
+}
 function setComparePos(p){
   var v = clamp(Number(p) || 0, 0, 100);
   state.comparePos = Math.round(v);
@@ -4854,6 +4928,14 @@ function setComparePos(p){
   if (frame && frame.style && frame.style.setProperty) frame.style.setProperty('--p', state.comparePos + '%');
   var div = $('#compareDivider');
   if (div) div.setAttribute('aria-valuenow', String(state.comparePos));
+  if (frame && frame.classList && frame.classList.contains('has-compare') && state.compareTouched) {
+    if (state.comparePos <= 3 && !afterRevealed) {
+      afterRevealed = true;
+      triggerAfterReveal();
+    } else if (state.comparePos >= 14 && afterRevealed) {
+      afterRevealed = false;
+    }
+  }
 }
 function paintRoomPhoto(q, id){
   var R = roomById(q, id) || quoteRooms(q)[0];
@@ -4891,6 +4973,9 @@ function paintRoomPhoto(q, id){
   }
   if (hasBefore) setComparePos(state.comparePos);
   else if (frame && frame.style && frame.style.setProperty) frame.style.setProperty('--p', '50%');
+  afterRevealed = false;
+  if (afterRevealTimer) { clearTimeout(afterRevealTimer); afterRevealTimer = null; }
+  if (frame && frame.classList) frame.classList.remove('is-after-revealed');
 }
 function playPhotoHeadline(){
   var cv = $('#consumerView');
