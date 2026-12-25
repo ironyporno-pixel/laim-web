@@ -288,12 +288,13 @@
       <div class="brand-row"><span class="led"></span><span class="kicker">LAIM · LASER TOOL</span></div>
       <h1>현장 도구</h1>
     </div>
-    <div class="badge">9 TOOLS</div>
+    <div class="badge">10 TOOLS</div>
   </div>
 
   <div class="tabs" id="mainTabs">
     <button class="tab on" data-tab="wmcam" type="button">워터마크 캠</button>
     <button class="tab" data-tab="dict" type="button">은어 사전</button>
+    <button class="tab" data-tab="mat" type="button">자재 규격</button>
     <button class="tab" data-tab="pay" type="button">일당·정산</button>
     <button class="tab" data-tab="stair" type="button">계단·경사</button>
     <button class="tab" data-tab="tile" type="button">타일 분할</button>
@@ -372,6 +373,29 @@
           <a class="btn pri" href="/laser-preview/" style="text-decoration:none">레이저 홈 미리보기</a>
         </div>
       </div>
+    </div>
+  </section>
+
+  <!-- ★ 공정별 자재 규격 사전 -->
+  <section class="panel" id="panel-mat">
+    <div class="card reticle">
+      <div class="card-head"><h2 class="card-title">공정별 자재 규격 사전</h2><span class="card-code" id="matCount">32종</span></div>
+      <p class="card-sub">자재명·규격(예: 9.5T, 16A, 600, 2.5sq)·쓰임새로 1초 검색</p>
+
+      <input id="matSearch" type="text" placeholder="검색어 입력 (예: 석고, 18T, 16A, 2.5sq, 이보드)" style="margin-top:12px">
+
+      <div class="chips" id="matCats" style="margin-top:10px;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none">
+        <button class="chip on" data-mcat="전체" type="button" style="flex:0 0 auto;min-width:52px">전체</button>
+        <button class="chip" data-mcat="목공" type="button" style="flex:0 0 auto;min-width:52px">목공</button>
+        <button class="chip" data-mcat="타일" type="button" style="flex:0 0 auto;min-width:52px">타일</button>
+        <button class="chip" data-mcat="설비" type="button" style="flex:0 0 auto;min-width:52px">설비</button>
+        <button class="chip" data-mcat="전기" type="button" style="flex:0 0 auto;min-width:52px">전기</button>
+        <button class="chip" data-mcat="도배·도장" type="button" style="flex:0 0 auto;min-width:68px">도배·도장</button>
+        <button class="chip" data-mcat="단열·금속" type="button" style="flex:0 0 auto;min-width:68px">단열·금속</button>
+      </div>
+
+      <div id="matList" style="margin-top:6px"></div>
+      <button class="share-bar" id="shareMatBtn" type="button">자재 규격 사전 동료에게 공유하기</button>
     </div>
   </section>
 
@@ -911,6 +935,84 @@
     });
   });
   renderDict();
+
+  // ★ 공정별 자재 규격 사전 (32종)
+  var MATS = [
+    ['석고보드 (일반 9.5T)','목공','900 × 1800 × 9.5mm','천장·내벽 기본 바탕재 (1장 ≈ 1.62㎡).','팁: 방음·튼튼함이 필요하면 2겹(투피) 시공'],
+    ['석고보드 (방화 12.5T)','목공','900 × 1800 × 12.5mm','상가·방화구획·주방 내화 요구 벽체용.','팁: 무게가 무거워 양중·인원 여유 체크'],
+    ['석고보드 (방수 9.5T)','목공','900 × 1800 × 9.5mm (초록)','욕실 앞·다용도실 등 습기 많은 벽체용.',''],
+    ['석고보드 (차음 12.5T)','목공','900 × 1800 × 12.5mm','방음실·침실 간벽·오피스텔 세대벽 보강용.',''],
+    ['다루끼 (한치각)','목공','30 × 30 × 3600mm (1단 12개)','가벽·천장 기본 목재 상(틀) 자재.',''],
+    ['투바이 (2×4)','목공','38 × 89 × 3600mm','중문·하중 받는 벽체·튼튼한 골조용 구조각재.',''],
+    ['MDF (중밀도 섬유판)','목공','1220 × 2440mm · 3/4.5/9/12/15/18T','도장·필름·가구 마감용 매끈한 판재.','팁: 습기 닿는 곳엔 일반 MDF 비권장'],
+    ['합판 (일반 / 코어)','목공','1220 × 2440mm · 4.8/8.5/11.5/18T','TV 브래킷 보강·마루 밑작업·강도 필요한 면.','팁: 벽걸이 TV 보강은 보통 11.5T~18T'],
+    ['PB (파티클보드)','목공','1220 × 2440mm · 15/18T','싱크대·붙박이장 등 가구 내부 몸통 자재.',''],
+    ['걸레받이 (MDF/PVC)','목공','높이 40 / 60 / 80mm · 길이 2400mm','바닥·벽 경계 마감재. 요즘 미니멀은 40mm·무걸레받이 선호.',''],
+    ['도기질 타일','타일','300×600 / 250×400mm 등','흡수율 높아 실내 욕실 벽·주방 벽 전용.','팁: 바닥 시공 금지(깨짐·미끄럼)'],
+    ['포세린 타일 (무광)','타일','600×600 / 600×1200 / 800×800mm','흡수율 낮아 바닥·벽 공용, 현대적 무광 질감.',''],
+    ['폴리싱 타일 (유광)','타일','600×600 / 800×800mm','표면 연마 광택. 거실·상가 화려한 느낌.','팁: 물기 있을 때 미끄러움 주의'],
+    ['빅슬랩 (대형 타일)','타일','1200×2400 / 1200×2700mm','줄눈 최소화된 호텔형 아트월·바닥 마감.','팁: 양중·엘리베이터 진입 치수 선확인 필수'],
+    ['타일 부자재 (접착·메지)','타일','압착시멘트(20kg) · 세라픽스 · 백시멘트/아덱스','덧방 벽=세라픽스, 바닥=압착시멘트, 고급 줄눈=에폭시/탄성메지.',''],
+    ['XL (엑셀) 파이프','설비','16A / 20A (롤 단위)','바닥 보일러 난방 배관용 내열 파이프.','팁: 아파트 분배기 기본 16A 다수'],
+    ['PB (에이콘) 파이프','설비','16mm / 20mm (냉·온수 구분)','급수(청색)·온수(적색) 배관 연결용.',''],
+    ['PVC 오수/배수관','설비','VG1(두꺼움)·VG2(얇음) · 50/75/100mm','50mm 세면대/싱크 배수, 100mm 변기 오수관.',''],
+    ['방수재 종류','설비','액체방수 / 도막방수 / 시트 / WPM 300','욕실 표준: 액체방수 후 우레탄·아덱스 계열 2차 도막방수.',''],
+    ['HIV 전선 규격','전기','1.5sq / 2.5sq / 4sq / 6sq','1.5sq 조명, 2.5sq 일반 콘센트, 4~6sq 인덕션·시스템에어컨.',''],
+    ['CD관 (전선관)','전기','16mm / 22mm / 28mm (난연)','벽·천장 속 전선 보호 주름관.',''],
+    ['차단기 (ELB) 용량','전기','15A / 20A / 30A / 40A','조명 15A, 콘센트 20A, 인덕션·건조기 단독 20~30A 권장.',''],
+    ['다운라이트 타공 치수','전기','2인치(50~55Ø) · 3인치(75Ø) · 4인치(100Ø)','주거 메인=3인치, 포인트/무드=2인치 COB 많이 사용.','팁: 제품 실물 스펙 타공경 꼭 확인!'],
+    ['스위치·콘센트 박스','전기','1구 · 2구 · 3구 · 4구 (유럽형/국내형)','국내 기본 가로 70×120mm. 유럽형(융/르그랑)은 별도 매립박스 필요.',''],
+    ['실크 벽지','도배·도장','폭 106cm · 1롤 ≈ 16.5㎡ (약 5평)','표면 PVC 코팅, 이음새 안 겹치는 맞대기 시공·오염 관리 용이.',''],
+    ['합지 벽지','도배·도장','폭 93cm · 1롤 ≈ 16.5㎡ (약 5평)','종이 벽지, 가성비 좋으나 겹침 시공·물걸레질 주의.',''],
+    ['디아망 / 회벽 실크','도배·도장','폭 106cm (고중량·도톰한 질감)','도장 느낌 나는 인기 프리미엄 벽지.','팁: 벽면 퍼티·부직포 띄움 시공 권장'],
+    ['수성 페인트 (내부/외부)','도배·도장','1L / 4L / 18L (4L ≈ 18㎡, 2회 기준)','무광/저광 선호. 도장 전 올퍼티 + 젯소(프라이머) 필수.',''],
+    ['퍼티 (핸디코트)','도배·도장','7kg / 20kg · 망사/종이 테이프','석고 이음새(줄퍼티) 또는 전체(올퍼티) 평탄화 밑작업.',''],
+    ['아이소핑크 (압출법 단열재)','단열·금속','900 × 1800mm · 30/50/100T','결로 방지·외벽 단열용. 발코니·확장부 기본.',''],
+    ['이보드 (단열 복합판)','단열·금속','900 × 2400mm · 23/33/53T','아이소핑크 + PP보드 일체형, 외벽 결로 시공 간편.',''],
+    ['각파이프 / 스터드·런너','단열·금속','각파이프 20×40/30×30/50×50 · 스터드 50/65/75형','경량 철골 가벽(스터드), 중문·선반·간판 프레임(각파이프).','']
+  ];
+  var matCat = '전체';
+  function renderMats(){
+    var q = ($('#matSearch').value || '').trim().toLowerCase();
+    var hits = MATS.filter(function(it){
+      if (matCat !== '전체' && it[1] !== matCat) return false;
+      if (!q) return true;
+      return (it[0] + ' ' + it[1] + ' ' + it[2] + ' ' + it[3] + ' ' + it[4]).toLowerCase().indexOf(q) >= 0;
+    });
+    $('#matCount').textContent = hits.length + '종';
+    if (!hits.length){
+      $('#matList').innerHTML = '<div style="padding:22px 10px;text-align:center;color:var(--ink3);font-size:13px">일치하는 자재 규격이 없어요.</div>';
+      return;
+    }
+    $('#matList').innerHTML = hits.map(function(it, idx){
+      return '<div class="dict-card">' +
+        '<div class="dict-top"><span class="dict-term">' + it[0] + '</span><span class="dict-cat">' + it[1] + '</span></div>' +
+        '<div class="dict-mean" style="color:var(--ink);font-family:var(--mono);font-size:13px">' + it[2] + '</div>' +
+        '<div class="dict-ex">' + it[3] + '</div>' +
+        (it[4] ? ('<div class="dict-tip">' + it[4] + '</div>') : '') +
+        '<button type="button" class="share-mini" data-mshare="' + idx + '">규격 공유</button>' +
+        '</div>';
+    }).join('');
+    $$('#matList [data-mshare]').forEach(function(b){
+      b.addEventListener('click', function(){
+        var it = hits[parseInt(b.getAttribute('data-mshare'), 10)];
+        if (!it) return;
+        laimShare('[LAIM 자재 규격] ' + it[0], it[0] + ' (' + it[1] + ')\n규격: ' + it[2] + '\n' + it[3] + (it[4] ? '\n' + it[4] : '') + '\n\nhttps://laim.co.kr/tools/');
+      });
+    });
+  }
+  $('#matSearch').addEventListener('input', renderMats);
+  $$('#matCats .chip').forEach(function(c){
+    c.addEventListener('click', function(){
+      matCat = c.getAttribute('data-mcat');
+      $$('#matCats .chip').forEach(function(x){ x.classList.toggle('on', x === c); });
+      renderMats();
+    });
+  });
+  $('#shareMatBtn').addEventListener('click', function(){
+    laimShare('LAIM 공정별 자재 규격 사전', '목공·타일·설비·전기·도배/도장·단열 자재 규격 32종 — 가입 없이 바로 열려요!\nhttps://laim.co.kr/tools/');
+  });
+  renderMats();
 
   // ★ 1. 품셈·일당·3.3%·VAT 정산기
   var gongsu = 1, taxMode = 'none', lastCopy = '';
