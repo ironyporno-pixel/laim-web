@@ -92,3 +92,13 @@ export const onRequestPatch = async ({ request, env }: PagesContext): Promise<Re
   const updated = (await getUserById(env.DB, user.id)) as UserRow;
   return json({ ok: true, profile: toProfile(updated, isAdminUser(updated, env)), isAdmin: isAdminUser(updated, env) });
 };
+
+/** DELETE /api/me — 회원 탈퇴. 계정과 연결된 데이터는 외래키 CASCADE로 함께 삭제된다 */
+export const onRequestDelete = async ({ request, env }: PagesContext): Promise<Response> => {
+  const { user } = await requireUser(request, env.DB);
+  if (isAdminUser(user, env)) {
+    throw badRequest('관리자 계정은 앱에서 바로 삭제할 수 없어요. 고객센터로 문의해 주세요.');
+  }
+  await env.DB.prepare('DELETE FROM users WHERE id = ?').bind(user.id).run();
+  return json({ ok: true, deleted: true });
+};
