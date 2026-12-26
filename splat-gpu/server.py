@@ -261,6 +261,25 @@ def _run_cmd_streaming(cmd: list[str], log_file: Path, cwd: Path | None,
 
 
 # ─────────────────────────── 파이프라인 단계 ───────────────────────────
+def _write_downsampled(images_dir: Path, factor: int) -> None:
+    """gsplat Parser(data_factor>1)는 data/images_{factor} 폴더가 이미 있어야 한다.
+    (없으면 `Image folder .../images_2 does not exist` 로 실패). 원본의 1/factor 크기 PNG 를 만든다."""
+    from PIL import Image
+
+    if factor <= 1:
+        return
+    out_dir = images_dir.parent / f"images_{factor}"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for src in sorted(images_dir.glob("*.jpg")):
+        dst = out_dir / (src.stem + ".png")
+        if dst.exists():
+            continue
+        with Image.open(src) as im:
+            w, h = im.size
+            im = im.convert("RGB").resize((max(1, round(w / factor)), max(1, round(h / factor))), Image.BICUBIC)
+            im.save(dst, "PNG")
+
+
 def _probe_duration(video_path: Path) -> float:
     try:
         out = subprocess.run(
@@ -315,6 +334,7 @@ def _stage_extract(job_dir: Path, spec: dict[str, Any], preset: dict[str, Any],
             video_path.unlink()  # 원본 영상은 제거 (용량 절약)
         except Exception:
             pass
+        _write_downsampled(images_dir, int(preset.get("data_factor", 1)))
         return len(frames), True
 
     # 사진 목록: URL 목록 또는 업로드 파일
@@ -337,6 +357,7 @@ def _stage_extract(job_dir: Path, spec: dict[str, Any], preset: dict[str, Any],
             im.thumbnail((max_edge, max_edge), Image.LANCZOS)
             count += 1
             im.save(images_dir / f"photo_{count:04d}.jpg", "JPEG", quality=92)
+    _write_downsampled(images_dir, int(preset.get("data_factor", 1)))
     return count, False
 
 

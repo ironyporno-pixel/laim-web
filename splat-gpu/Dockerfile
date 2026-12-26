@@ -82,6 +82,13 @@ from gsplat import rasterization  # noqa: F401
 print("BUILD SMOKE OK:", torch.__version__, "cuda", torch.version.cuda, "gsplat", gsplat.__version__)
 PY
 
+# gsplat v1.5.3 예제(examples/datasets/colmap.py)는 SceneManager 가 있는 pycolmap 포크를 전제로 하는데,
+# 공식 pycolmap(>=3.10, 지금은 4.x)에는 SceneManager 가 없다 → 공식 Reconstruction API 로 고친 Parser 로 덮어쓴다.
+# (pip 의존성 목록은 위 그대로 두고, 여기서 버전만 3.12.x 로 내려 빌드 캐시를 살린다.)
+RUN /opt/venv/bin/pip install -q --no-deps --force-reinstall "pycolmap==3.12.6" \
+    && /opt/venv/bin/python -c "import pycolmap; print('pycolmap', pycolmap.__version__, hasattr(pycolmap, 'Reconstruction'))"
+COPY gsplat_colmap.py /opt/gsplat/examples/datasets/colmap.py
+
 # ─────────────────────────── runtime ───────────────────────────
 FROM ${CUDA_BASE} AS runtime
 
@@ -111,7 +118,8 @@ COPY --from=builder /opt/venv /opt/venv
 COPY --from=builder /opt/gsplat /opt/gsplat
 COPY server.py ply_to_splat.py /app/
 
-RUN cd /app && /opt/venv/bin/python -c "import server; print('APP OK', server.SERVICE, server.VERSION)" \
+RUN cd /app && /opt/venv/bin/python -c "import server, pycolmap; print('APP OK', server.SERVICE, server.VERSION, 'pycolmap', pycolmap.__version__)" \
+    && grep -q 'Reconstruction' /opt/gsplat/examples/datasets/colmap.py && echo 'colmap.py patched' \
     && ffmpeg -version | head -1 \
     && which colmap
 
