@@ -48,6 +48,10 @@ export interface Env {
   INFO_INGEST_TOKEN?: string;
   /** Gemini API 키 (Google AI Studio) — POST /api/mapping/diagnose 의 투사 사진 AI 진단에 쓴다. 비어 있으면 503 ai_not_configured */
   GEMINI_API_KEY?: string;
+  /** Modal GPU 3D 가우시안 복원 서버(laim-splat-gpu)의 Bearer 토큰 — POST /api/splat/jobs 프록시가 서버 측에서만 쓴다. 비어 있으면 503 splat_not_configured */
+  SPLAT_API_TOKEN?: string;
+  /** Modal 복원 서버 주소 (예: https://<워크스페이스>--laim-splat-gpu-api.modal.run). SPLAT_API_TOKEN 과 함께 설정 */
+  SPLAT_API_URL?: string;
 }
 
 export interface PagesContext {

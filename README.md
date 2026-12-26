@@ -262,6 +262,29 @@ wrangler d1 execute laim-db --remote --command "SELECT COUNT(*) FROM users"
 
 ---
 
+## 걷기 스캔 3D(가우시안 스플래트) 복원 프록시 + 뷰어 (2026-12-26, 빌드 21)
+
+라임 앱 `도구 → 3D 스캔 → 걸으며 3D 스캔`(빌드 21+)이 걷는 동안 모은 프레임을 **Modal GPU 3D 복원 서버 `laim-splat-gpu`** 로 넘기고,
+완성된 `.splat` 을 앱 안 WebView 뷰어로 여는 경로다. **Modal 의 Bearer 토큰은 서버(이 Functions)에만 있고 앱에는 내려가지 않는다.**
+
+| 메서드 · 경로 | 설명 |
+| --- | --- |
+| `GET /api/splat/jobs` | `{ ok:true, configured:boolean, presets:['fast','standard','quality'], maxImages:120 }` — `configured:false` 면 아직 환경변수 미설정(앱이 "준비 중" 안내) |
+| `POST /api/splat/jobs` | `multipart/form-data`: `images` 파일 1~120장(JPEG/PNG/WebP, 장당 25MB, 전체 80MB 이하) + `quality=fast\|standard\|quality` → Modal `POST /jobs` 로 그대로 전달 → `202 { ok:true, job_id(24hex), status, poll_interval_sec, status_url, result_url }` |
+| `GET /api/splat/jobs/{id}` | 잡 상태 — `{ ok, job_id, status:queued\|running\|done\|failed, stage:extracting\|colmap\|training\|exporting, progress(0~1), error, gaussians, result_url, result_url_ply, created_at, finished_at }` (Modal 응답의 결과 주소를 이 프록시 주소로 바꿔 내려 준다) |
+| `GET /api/splat/jobs/{id}/result?format=splat\|ply` | 완성된 `.splat`(32B/개) / `.ply` 스트림 — 뷰어가 같은 출처에서 fetch (끝나기 전 409 `splat_not_ready`, 없으면 404) |
+| `GET /splat/viewer.html?job={id}&v=1` | 정적 WebGL2 가우시안 뷰어 (CDN 의존 0, `viewer_test.html` 개선판). `?job=` 이 있으면 그 잡의 결과를 바로 연다 (`?embed=1`: 샘플·파일열기 버튼 숨김) |
+
+- **설정 (Cloudflare Pages `laim-web` → Settings → Variables and Secrets, Production)** — 이 두 개가 없으면 `/api/splat/*` 는 503 `splat_not_configured` 를 돌려주고 앱은 "3D 복원 서버가 아직 준비 중" 안내만 띄운다(다른 기능은 영향 없음):
+  1. `SPLAT_API_TOKEN` (Secret) — Modal Secret `laim-splat-api` 의 `SPLAT_API_TOKEN` 과 같은 값 (Modal `POST /jobs` 의 `Authorization: Bearer` 토큰)
+  2. `SPLAT_API_URL` (Variable) — `modal deploy modal_app.py` 후 나온 주소, 예: `https://<워크스페이스>--laim-splat-gpu-api.modal.run` (https 만 허용, 끝 슬래시는 알아서 제거)
+- **오류 코드**: `503 splat_not_configured` · `400 splat_bad_request`(Modal 400) · `413 payload_too_large` · `429 splat_busy`(Modal 429 동시 잡 초과) · `502 splat_auth`(토큰 불일치) · `502 splat_unreachable`/`splat_upstream_error`/`splat_invalid_response` · `404 not_found`(잡 없음·14일 보관 만료) · `409 splat_not_ready`.
+- **보안 메모**: 잡 ID 는 24자리 hex 난수(96비트)라 주소를 아는 사람만 상태·결과를 볼 수 있다(앱에서 로그인 없이 보기 위함). 토큰·Modal 주소는 응답·오류·로그에 남기지 않는다.
+- **뷰어 기능** (`splat/viewer.html`): ① 장면 자동 맞춤(가우시안 중앙값=방 한가운데, 크기에서 이동범위·속도 계산) ② 드래그 둘러보기 · ▲▼◀▶(바라보는 방향으로 걷기 → 계단·경사) · 두 손가락 나란히 밀기=앞으로 걷기 · 핀치=확대 ③ **[치수] 패널**: 두 지점 탭 → 가장 가까운 가우시안 중심을 3D 점으로 골라 거리 표시(핀은 시점 따라 이동), 실제 거리(m) 입력으로 눈금 보정(보정 전에는 "단위/추정") ④ **이름으로 묻기**: 앱이 `LaimSplatViewer.setDims([...])`로 붙여 준 RoomPlan 실측 치수(문·창문·벽·천장·바닥)에서 검색 ⑤ WebView 이벤트 `ready / loaded / error / measure` 를 `postMessage` 로 보낸다.
+- **아직 없는 것**: Modal 서버는 미배포(결제수단 등록 대기). 그리고 ARKit 경로(`path.json`)와 스플랫 좌표를 잇는 정렬(Umeyama)은 서버가 COLMAP 카메라 중심을 내보내야 해서 미구현 — 지금 뷰어의 치수는 "추정"으로 표시된다.
+
+---
+
 ## 홈 화면 구성 확장 — 생동감 모션 · 히어로 배너 · 메뉴 비주얼 (2026-12-26)
 
 관리자 콘솔 `홈 화면 구성`(`/ops-k9m2/`)에서 앱 홈·메뉴의 움직임과 그림을 정한다. 기존 `sections` 계약은 그대로 두고 선택 필드만 덧붙여 **100% 하위 호환**이다.

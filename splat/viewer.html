@@ -1,0 +1,1406 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>라임 3D 공간 보기</title>
+<style>
+  :root {
+    --bg: #0c0f13;
+    --chip: rgba(16, 20, 26, 0.78);
+    --line: rgba(255, 255, 255, 0.14);
+    --txt: #f4f6f8;
+    --sub: #aab4c0;
+    --accent: #5dd3a0;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--txt);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
+    overflow: hidden; overscroll-behavior: none; }
+  #stage { position: fixed; inset: 0; }
+  canvas#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+    touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+  canvas#gl:active { cursor: grabbing; }
+
+  .chip { background: var(--chip); border: 1px solid var(--line); border-radius: 14px;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+
+  #topbar { position: absolute; top: 0; left: 0; right: 0; display: flex; gap: 10px;
+    padding: calc(10px + env(safe-area-inset-top)) 12px 0 12px; align-items: flex-start;
+    pointer-events: none; }
+  #titleChip { padding: 8px 12px; pointer-events: auto; min-width: 0; }
+  #titleChip b { font-size: 15px; letter-spacing: -0.01em; }
+  #sceneInfo { font-size: 12px; color: var(--sub); margin-top: 2px; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; max-width: 52vw; }
+  #spacer { flex: 1; }
+  .btn { pointer-events: auto; appearance: none; border: 1px solid var(--line); background: var(--chip);
+    color: var(--txt); border-radius: 14px; padding: 10px 13px; font-size: 14px; font-weight: 600;
+    min-height: 44px; cursor: pointer; }
+  .btn:active { transform: scale(0.97); background: rgba(40, 48, 60, 0.9); }
+  .btn.primary { border-color: rgba(93, 211, 160, 0.5); color: #d9ffe9; }
+
+  #dpad { position: absolute; right: calc(14px + env(safe-area-inset-right));
+    bottom: calc(18px + env(safe-area-inset-bottom)); display: grid;
+    grid-template-columns: repeat(3, 58px); grid-template-rows: repeat(3, 58px); gap: 6px;
+    pointer-events: none; }
+  #dpad .pad { pointer-events: auto; border-radius: 18px; padding: 0; font-size: 22px; line-height: 1;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    touch-action: none; user-select: none; -webkit-user-select: none; }
+  #dpad .pad small { font-size: 10px; font-weight: 600; color: var(--sub); margin-top: 2px; }
+  #dpad .pad.held { background: rgba(93, 211, 160, 0.28); border-color: rgba(93, 211, 160, 0.7); }
+  #padUp { grid-column: 2; grid-row: 1; }
+  #padLeft { grid-column: 1; grid-row: 2; }
+  #padCenter { grid-column: 2; grid-row: 2; font-size: 13px; color: var(--sub); pointer-events: auto; }
+  #padRight { grid-column: 3; grid-row: 2; }
+  #padDown { grid-column: 2; grid-row: 3; }
+
+  #zoomBox { position: absolute; left: calc(12px + env(safe-area-inset-left));
+    bottom: calc(70px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px;
+    pointer-events: none; }
+  #zoomBox .btn { padding: 0; width: 46px; height: 46px; font-size: 22px; display: flex; align-items: center; justify-content: center; }
+
+  #hint { position: absolute; left: calc(12px + env(safe-area-inset-left));
+    bottom: calc(14px + env(safe-area-inset-bottom)); font-size: 11.5px; color: var(--sub);
+    padding: 6px 10px; border-radius: 10px; max-width: 46vw; line-height: 1.45; pointer-events: none; }
+
+  #overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(8, 10, 13, 0.62); transition: opacity 0.2s; z-index: 5; }
+  #overlay.hidden { opacity: 0; pointer-events: none; }
+  #overlay .box { padding: 18px 22px; border-radius: 18px; text-align: center; font-size: 14px; }
+  #overlay .bar { width: 180px; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.15);
+    margin: 12px auto 0; overflow: hidden; }
+  #overlay .bar i { display: block; height: 100%; width: 0%; background: var(--accent); transition: width 0.15s; }
+
+  #toast { position: absolute; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom));
+    transform: translateX(-50%) translateY(8px); opacity: 0; transition: all 0.2s; z-index: 6;
+    padding: 10px 16px; border-radius: 12px; font-size: 13px; max-width: 86vw; text-align: center;
+    background: rgba(120, 24, 24, 0.92); border: 1px solid rgba(255, 140, 140, 0.4); pointer-events: none; }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toast.ok { background: rgba(18, 82, 56, 0.94); border-color: rgba(93, 211, 160, 0.5); }
+
+  #fps { position: absolute; left: 12px; top: calc(74px + env(safe-area-inset-top));
+    font-size: 11px; color: var(--sub); padding: 4px 8px; border-radius: 8px; pointer-events: none; }
+
+  /* ── 치수 재기·묻기 패널 · 핀 (걸어 들어가며 보기) ── */
+  #btnDims { white-space: nowrap; }
+  #dimsPanel { position: absolute; left: calc(12px + env(safe-area-inset-left));
+    bottom: calc(70px + env(safe-area-inset-bottom)); width: min(330px, calc(100vw - 24px));
+    max-height: 60vh; overflow-y: auto; padding: 12px; z-index: 4; pointer-events: auto;
+    display: flex; flex-direction: column; gap: 8px; }
+  #dimsPanel.hidden { display: none; }
+  .dpHead { display: flex; align-items: center; justify-content: space-between; }
+  .dpHead b { font-size: 14px; }
+  .dpClose { border: 0; background: transparent; color: var(--sub); font-size: 16px; padding: 6px 8px; }
+  .dpHint { font-size: 12px; color: var(--sub); line-height: 1.45; }
+  .dpResult { font-size: 13.5px; font-weight: 700; color: #d9ffe9; line-height: 1.5; }
+  .dpRow { display: flex; gap: 6px; }
+  .dpRow.hidden { display: none; }
+  .dpRow input { flex: 1; min-width: 0; border: 1px solid var(--line); background: rgba(10, 13, 17, 0.75);
+    color: var(--txt); border-radius: 10px; padding: 9px 10px; font-size: 14px; }
+  .dpRow .btn { padding: 8px 10px; min-height: 38px; white-space: nowrap; }
+  .dpSep { height: 1px; background: var(--line); }
+  .dpAnswer { font-size: 13px; line-height: 1.55; color: #d9ffe9; white-space: pre-line; }
+  .dpList { font-size: 12px; color: var(--sub); line-height: 1.55; }
+  .dpList .dpItem { padding: 3px 0; border-top: 1px dashed rgba(255,255,255,0.08); }
+  #pins { position: absolute; inset: 0; pointer-events: none; z-index: 3; overflow: hidden; }
+  .pin { position: absolute; left: 0; top: 0; width: 26px; height: 26px; margin: -13px 0 0 -13px;
+    border-radius: 50%; display: none; align-items: center; justify-content: center; font-size: 12px;
+    font-weight: 800; color: #06110b; background: var(--accent); box-shadow: 0 0 0 2px rgba(6,17,11,0.6); }
+  .pin.b { background: #ffd45e; }
+  #pinChip { position: absolute; left: 50%; top: calc(64px + env(safe-area-inset-top)); transform: translateX(-50%);
+    padding: 7px 12px; font-size: 13px; z-index: 4; pointer-events: none; white-space: nowrap; }
+  #pinChip.hidden { display: none; }
+  body.embed #btnSample, body.embed #btnOpen { display: none; }
+  @media (max-width: 420px) {
+    #titleChip b { font-size: 13.5px; }
+    #sceneInfo { max-width: 42vw; }
+    .btn { padding: 9px 10px; font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl"></canvas>
+
+  <div id="topbar">
+    <div id="titleChip" class="chip">
+      <b>라임 360° 로드뷰</b>
+      <div id="sceneInfo">샘플 방 불러오는 중…</div>
+    </div>
+    <div id="spacer"></div>
+    <button id="btnDims" class="btn" type="button">치수</button>
+    <button id="btnSample" class="btn" type="button">샘플 방</button>
+    <button id="btnOpen" class="btn primary" type="button">.splat 열기</button>
+    <input id="fileInput" type="file" accept=".splat,application/octet-stream" hidden>
+  </div>
+
+  <div id="fps" class="chip">–</div>
+
+  <div id="zoomBox">
+    <button id="zoomIn" class="btn" type="button" aria-label="확대">＋</button>
+    <button id="zoomOut" class="btn" type="button" aria-label="축소">－</button>
+  </div>
+
+  <div id="hint" class="chip">드래그: 둘러보기 · 두 손가락 위아래: 앞으로 걷기 · 핀치: 확대 · ▲▼◀▶: 이동</div>
+
+  <div id="dpad">
+    <button id="padUp" class="pad btn" type="button" data-move="f">▲<small>앞</small></button>
+    <button id="padLeft" class="pad btn" type="button" data-move="l">◀<small>좌</small></button>
+    <button id="padCenter" class="btn" type="button" aria-label="시점 초기화">초기화</button>
+    <button id="padRight" class="pad btn" type="button" data-move="r">▶<small>우</small></button>
+    <button id="padDown" class="pad btn" type="button" data-move="b">▼<small>뒤</small></button>
+  </div>
+
+  <div id="pins"></div>
+  <div id="pinChip" class="chip hidden"></div>
+
+  <div id="dimsPanel" class="chip hidden">
+    <div class="dpHead">
+      <b>치수 재기 · 묻기</b>
+      <button id="btnDimsClose" class="dpClose" type="button" aria-label="닫기">✕</button>
+    </div>
+    <button id="btnMeasure" class="btn" type="button">두 지점 재기 (켜기)</button>
+    <div id="measureHint" class="dpHint">두 지점을 차례로 탭하면 두 점 사이 거리를 알려 드려요.</div>
+    <div id="measureResult" class="dpResult"></div>
+    <div id="scaleRow" class="dpRow hidden">
+      <input id="scaleInput" type="number" inputmode="decimal" step="0.01" placeholder="이 두 점의 실제 거리(m)" />
+      <button id="btnScale" class="btn" type="button">눈금 맞추기</button>
+    </div>
+    <div class="dpSep"></div>
+    <div class="dpRow">
+      <input id="askInput" type="text" placeholder="이름으로 묻기 (예: 문, 창문, 벽)" />
+      <button id="btnAsk" class="btn" type="button">묻기</button>
+    </div>
+    <div id="askAnswer" class="dpAnswer"></div>
+    <div id="dimsList" class="dpList"></div>
+  </div>
+
+  <div id="overlay"><div class="box chip">
+    <div id="overlayText">뷰어 준비 중…</div>
+    <div class="bar"><i id="overlayBar"></i></div>
+  </div></div>
+  <div id="toast"></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var VIEWER_VERSION = '0.1.0';
+  var SPLAT_BYTES = 32;
+  var canvas = document.getElementById('gl');
+  var overlay = document.getElementById('overlay');
+  var overlayText = document.getElementById('overlayText');
+  var overlayBar = document.getElementById('overlayBar');
+  var toastEl = document.getElementById('toast');
+  var sceneInfo = document.getElementById('sceneInfo');
+  var fpsEl = document.getElementById('fps');
+  var fileInput = document.getElementById('fileInput');
+
+  /* ── 주소 옵션: ?job=<24자리 hex> (앱에서 연 걷기 스캔) · ?embed=1 (앱 WebView 안에서 열림) ── */
+  var params;
+  try { params = new URLSearchParams(location.search || ''); } catch (e) { params = { get: function () { return null; } }; }
+  var JOB_ID = (params.get && params.get('job')) || '';
+  var EMBED = !!JOB_ID || (params.get && params.get('embed')) === '1';
+  if (EMBED) document.body.classList.add('embed');
+
+  function postToNative(msg) {
+    try {
+      if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+        window.ReactNativeWebView.postMessage(JSON.stringify(msg));
+      }
+    } catch (e) { /* WebView 밖에서 열었을 때는 무시 */ }
+  }
+
+  var toastTimer = 0;
+  function showToast(text, ok) {
+    toastEl.textContent = text;
+    toastEl.classList.toggle('ok', !!ok);
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2600);
+  }
+  function setOverlay(show, text, progress) {
+    if (show) {
+      overlay.classList.remove('hidden');
+      if (text) overlayText.textContent = text;
+      overlayBar.style.width = Math.round(Math.max(0, Math.min(1, progress || 0)) * 100) + '%';
+    } else {
+      overlay.classList.add('hidden');
+    }
+  }
+
+  /* ───────────────────────── WebGL2 렌더러 ───────────────────────── */
+  var gl = null;
+  try {
+    gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false,
+      stencil: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+  } catch (e) { gl = null; }
+  if (!gl) {
+    setOverlay(true, '이 기기에서는 WebGL2 를 쓸 수 없어요', 0);
+    sceneInfo.textContent = 'WebGL2 미지원';
+    postToNative({ type: 'error', message: 'webgl2_unavailable' });
+    return;
+  }
+
+  var VS = [
+    '#version 300 es',
+    'precision highp float;',
+    'layout(location=0) in vec3 a_center;',
+    'layout(location=1) in vec3 a_scale;',
+    'layout(location=2) in vec4 a_color;',
+    'layout(location=3) in vec4 a_quat;',   // (w, x, y, z)
+    'layout(location=4) in vec2 a_corner;', // -1 / +1
+    'uniform mat4 u_view;',
+    'uniform mat4 u_proj;',
+    'uniform vec2 u_focal;',
+    'uniform vec2 u_viewport;',
+    'out vec2 vOffset;',
+    'out vec4 vColor;',
+    'out vec3 vCov;',
+    'out float vValid;',
+    'mat3 quatToRot(float w, vec3 v) {',   // v = (x, y, z)
+    '  float x = v.x, y = v.y, z = v.z;',
+    '  return mat3(',
+    '    1.0 - 2.0*(y*y + z*z), 2.0*(x*y + z*w),       2.0*(x*z - y*w),',
+    '    2.0*(x*y - z*w),       1.0 - 2.0*(x*x + z*z), 2.0*(y*z + x*w),',
+    '    2.0*(x*z + y*w),       2.0*(y*z - x*w),       1.0 - 2.0*(x*x + y*y));',
+    '}',
+    'void main() {',
+    '  vec4 cam = u_view * vec4(a_center, 1.0);',
+    '  float z = cam.z;',
+    '  mat3 Rm = quatToRot(a_quat.x, a_quat.yzw);',
+    '  mat3 S = mat3(a_scale.x, 0.0, 0.0, 0.0, a_scale.y, 0.0, 0.0, 0.0, a_scale.z);',
+    '  mat3 M = Rm * S;',
+    '  mat3 covW = M * transpose(M);',
+    '  mat3 Rv = mat3(u_view);',
+    '  mat3 covC = Rv * covW * transpose(Rv);',
+    '  float fx = u_focal.x, fy = u_focal.y;',
+    '  mat3 J = mat3(',
+    '    fx / z, 0.0, 0.0,',
+    '    0.0, fy / z, 0.0,',
+    '    -fx * cam.x / (z*z), -fy * cam.y / (z*z), 0.0);',
+    '  mat3 cov = J * covC * transpose(J);',
+    '  float a = cov[0][0] + 0.3;',
+    '  float b = cov[0][1];',
+    '  float c = cov[1][1] + 0.3;',
+    '  float mid = 0.5 * (a + c);',
+    '  float det = max(a * c - b * b, 1e-6);',
+    '  float disc = sqrt(max(mid * mid - det, 0.0));',
+    '  float l1 = max(mid + disc, 1e-6);',
+    '  float l2 = max(mid - disc, 0.0);',
+    '  vec2 axis = vec2(b, l1 - a);',
+    '  float al = length(axis);',
+    '  axis = al > 1e-6 ? axis / al : vec2(1.0, 0.0);',
+    '  vec2 axis2 = vec2(-axis.y, axis.x);',
+    '  float cap = 0.45 * u_viewport.y;',
+    '  float r1 = min(3.0 * sqrt(l1), cap);',
+    '  float r2 = min(3.0 * sqrt(l2), cap);',
+    '  vec2 offs = axis * (a_corner.x * r1) + axis2 * (a_corner.y * r2);',
+    '  vec4 clip = u_proj * cam;',
+    '  clip.xy += offs / (0.5 * u_viewport) * clip.w;',
+    '  bool ok = z > 0.08;',
+    '  vOffset = offs;',
+    '  vColor = a_color;',
+    '  vCov = vec3(a, b, c);',
+    '  vValid = ok ? 1.0 : 0.0;',
+    '  gl_Position = ok ? clip : vec4(2.0, 2.0, 2.0, 1.0);',
+    '}'
+  ].join('\n');
+
+  var FS = [
+    '#version 300 es',
+    'precision highp float;',
+    'in vec2 vOffset;',
+    'in vec4 vColor;',
+    'in vec3 vCov;',
+    'in float vValid;',
+    'out vec4 outColor;',
+    'void main() {',
+    '  if (vValid < 0.5) discard;',
+    '  float a = vCov.x, b = vCov.y, c = vCov.z;',
+    '  float det = max(a * c - b * b, 1e-6);',
+    '  vec2 d = vOffset;',
+    '  float power = -0.5 * (c*d.x*d.x - 2.0*b*d.x*d.y + a*d.y*d.y) / det;',
+    '  if (power > 0.0) discard;',
+    '  float alpha = min(0.99, vColor.a * exp(power));',
+    '  if (alpha < 0.004) discard;',
+    '  outColor = vec4(vColor.rgb * alpha, alpha);',
+    '}'
+  ].join('\n');
+
+  function compile(type, src) {
+    var sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      var log = gl.getShaderInfoLog(sh);
+      gl.deleteShader(sh);
+      throw new Error('shader compile failed: ' + log);
+    }
+    return sh;
+  }
+  var prog, locView, locProj, locFocal, locViewport;
+  try {
+    var vs = compile(gl.VERTEX_SHADER, VS);
+    var fs = compile(gl.FRAGMENT_SHADER, FS);
+    prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.bindAttribLocation(prog, 4, 'a_corner');
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      throw new Error('program link failed: ' + gl.getProgramInfoLog(prog));
+    }
+  } catch (err) {
+    console.warn('[laim-splat-viewer]', err && err.message);
+    setOverlay(true, '3D 뷰어를 초기화하지 못했어요', 0);
+    postToNative({ type: 'error', message: String(err && err.message || err) });
+    return;
+  }
+  locView = gl.getUniformLocation(prog, 'u_view');
+  locProj = gl.getUniformLocation(prog, 'u_proj');
+  locFocal = gl.getUniformLocation(prog, 'u_focal');
+  locViewport = gl.getUniformLocation(prog, 'u_viewport');
+
+  var vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+
+  // 사각형 코너 (triangle strip)
+  var quadBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(4);
+  gl.vertexAttribPointer(4, 2, gl.FLOAT, false, 0, 0);
+
+  // 인스턴스 버퍼: center(3) scale(3) color(4) quat(4) = 14 floats (56B)
+  var FLOATS_PER_SPLAT = 14;
+  var instBuf = gl.createBuffer();
+  var instData = new Float32Array(0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, 0, gl.DYNAMIC_DRAW);
+  var STRIDE = FLOATS_PER_SPLAT * 4;
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, STRIDE, 0);
+  gl.vertexAttribDivisor(0, 1);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, STRIDE, 12);
+  gl.vertexAttribDivisor(1, 1);
+  gl.enableVertexAttribArray(2);
+  gl.vertexAttribPointer(2, 4, gl.FLOAT, false, STRIDE, 24);
+  gl.vertexAttribDivisor(2, 1);
+  gl.enableVertexAttribArray(3);
+  gl.vertexAttribPointer(3, 4, gl.FLOAT, false, STRIDE, 40);
+  gl.vertexAttribDivisor(3, 1);
+  gl.bindVertexArray(null);
+
+  gl.disable(gl.DEPTH_TEST);
+  gl.disable(gl.CULL_FACE);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.clearColor(0.047, 0.058, 0.075, 1.0);
+
+  /* ───────────────────────── 장면 데이터 ───────────────────────── */
+  // scene: .splat 과 같은 정보(위치·크기(선형 σ)·RGBA·쿼터니언(w,x,y,z))를 배열로 보관
+  var scene = { count: 0, mode: 'none', center: new Float32Array(0), scale: new Float32Array(0),
+    color: new Float32Array(0), quat: new Float32Array(0) };
+
+  // 정렬용 임시 버퍼
+  var tmpZ = new Float32Array(0), tmpKey = new Uint16Array(0), tmpOrder = new Uint32Array(0),
+      tmpCounts = new Uint32Array(65536);
+
+  function ensureBuffers(n) {
+    if (instData.length !== n * FLOATS_PER_SPLAT) instData = new Float32Array(n * FLOATS_PER_SPLAT);
+    if (tmpZ.length !== n) tmpZ = new Float32Array(n);
+    if (tmpKey.length !== n) tmpKey = new Uint16Array(n);
+    if (tmpOrder.length !== n) tmpOrder = new Uint32Array(n);
+  }
+
+  // antimatter15 .splat 바이너리(32B/개) 파서 → scene
+  function parseSplatBuffer(buffer) {
+    if (!(buffer instanceof ArrayBuffer)) throw new Error('ArrayBuffer 가 필요합니다');
+    if (buffer.byteLength === 0) throw new Error('빈 파일입니다');
+    if (buffer.byteLength % SPLAT_BYTES !== 0) {
+      throw new Error('.splat 파일 크기(' + buffer.byteLength + 'B)가 32의 배수가 아닙니다');
+    }
+    var n = buffer.byteLength / SPLAT_BYTES;
+    var dv = new DataView(buffer);
+    var center = new Float32Array(n * 3), scale = new Float32Array(n * 3),
+        color = new Float32Array(n * 4), quat = new Float32Array(n * 4);
+    for (var i = 0; i < n; i++) {
+      var o = i * SPLAT_BYTES, i3 = i * 3, i4 = i * 4;
+      center[i3] = dv.getFloat32(o, true);
+      center[i3 + 1] = dv.getFloat32(o + 4, true);
+      center[i3 + 2] = dv.getFloat32(o + 8, true);
+      var s0 = dv.getFloat32(o + 12, true), s1 = dv.getFloat32(o + 16, true), s2 = dv.getFloat32(o + 20, true);
+      scale[i3] = Math.max(Math.abs(s0), 1e-5);
+      scale[i3 + 1] = Math.max(Math.abs(s1), 1e-5);
+      scale[i3 + 2] = Math.max(Math.abs(s2), 1e-5);
+      color[i4] = dv.getUint8(o + 24) / 255;
+      color[i4 + 1] = dv.getUint8(o + 25) / 255;
+      color[i4 + 2] = dv.getUint8(o + 26) / 255;
+      color[i4 + 3] = dv.getUint8(o + 27) / 255;
+      var qw = (dv.getUint8(o + 28) - 128) / 128;
+      var qx = (dv.getUint8(o + 29) - 128) / 128;
+      var qy = (dv.getUint8(o + 30) - 128) / 128;
+      var qz = (dv.getUint8(o + 31) - 128) / 128;
+      var qn = Math.sqrt(qw * qw + qx * qx + qy * qy + qz * qz);
+      if (!(qn > 1e-6)) { qw = 1; qx = 0; qy = 0; qz = 0; qn = 1; }
+      quat[i4] = qw / qn; quat[i4 + 1] = qx / qn; quat[i4 + 2] = qy / qn; quat[i4 + 3] = qz / qn;
+    }
+    return { count: n, center: center, scale: scale, color: color, quat: quat };
+  }
+
+  /* ───────── 샘플 방 (인터넷 없이 바로 도는 테스트용 3DGS) ───────── */
+  function mulberry32(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function buildSampleRoom() {
+    var rnd = mulberry32(20261226);
+    var C = [], S = [], K = [], Q = [];
+    var noise = function (amt) { return (rnd() - 0.5) * amt; };
+    function add(x, y, z, sx, sy, sz, r, g, b, a) {
+      C.push(x + noise(0.004), y + noise(0.004), z + noise(0.004));
+      S.push(sx, sy, sz);
+      var v = 1 + noise(0.08);
+      K.push(clamp01(r * v), clamp01(g * v), clamp01(b * v), a);
+      Q.push(1, 0, 0, 0);
+    }
+    function clamp01(v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
+    // 수평/수직 평면 그리드 헬퍼
+    function planeXZ(y, x0, x1, z0, z1, nu, nv, sx, sy, sz, alpha, colFn) {
+      for (var iv = 0; iv < nv; iv++) {
+        var tv = (iv + 0.5) / nv;
+        for (var iu = 0; iu < nu; iu++) {
+          var tu = (iu + 0.5) / nu;
+          var c = colFn(tu, tv);
+          add(x0 + (x1 - x0) * tu, y, z0 + (z1 - z0) * tv, sx, sy, sz, c[0], c[1], c[2], alpha);
+        }
+      }
+    }
+    function planeXY(z, x0, x1, y0, y1, nu, nv, sx, sy, sz, alpha, colFn) {
+      for (var iv = 0; iv < nv; iv++) {
+        var tv = (iv + 0.5) / nv;
+        for (var iu = 0; iu < nu; iu++) {
+          var tu = (iu + 0.5) / nu;
+          var c = colFn(tu, tv);
+          add(x0 + (x1 - x0) * tu, y0 + (y1 - y0) * tv, z, sx, sy, sz, c[0], c[1], c[2], alpha);
+        }
+      }
+    }
+    function planeYZ(x, y0, y1, z0, z1, nu, nv, sx, sy, sz, alpha, colFn) {
+      for (var iv = 0; iv < nv; iv++) {
+        var tv = (iv + 0.5) / nv;
+        for (var iu = 0; iu < nu; iu++) {
+          var tu = (iu + 0.5) / nu;
+          var c = colFn(tu, tv);
+          add(x, y0 + (y1 - y0) * tv, z0 + (z1 - z0) * tu, sx, sy, sz, c[0], c[1], c[2], alpha);
+        }
+      }
+    }
+    function box(cx, cy, cz, hx, hy, hz, col, alpha, step) {
+      step = step || 0.09;
+      var n;
+      // 위/아래
+      n = Math.max(2, Math.round((2 * hx) / step));
+      var m = Math.max(2, Math.round((2 * hz) / step));
+      planeXZ(cy + hy, cx - hx, cx + hx, cz - hz, cz + hz, n, m, step * 0.62, 0.008, step * 0.62, alpha, function () { return col; });
+      planeXZ(cy - hy, cx - hx, cx + hx, cz - hz, cz + hz, n, m, step * 0.62, 0.008, step * 0.62, alpha, function () { return [col[0] * 0.8, col[1] * 0.8, col[2] * 0.8]; });
+      // 앞/뒤
+      var ky = Math.max(2, Math.round((2 * hy) / step));
+      planeXY(cz + hz, cx - hx, cx + hx, cy - hy, cy + hy, n, ky, step * 0.62, step * 0.62, 0.008, alpha, function () { return col; });
+      planeXY(cz - hz, cx - hx, cx + hx, cy - hy, cy + hy, n, ky, step * 0.62, step * 0.62, 0.008, alpha, function () { return [col[0] * 0.85, col[1] * 0.85, col[2] * 0.85]; });
+      // 좌/우
+      planeYZ(cx + hx, cy - hy, cy + hy, cz - hz, cz + hz, m, ky, 0.008, step * 0.62, step * 0.62, alpha, function () { return [col[0] * 0.92, col[1] * 0.92, col[2] * 0.92]; });
+      planeYZ(cx - hx, cy - hy, cy + hy, cz - hz, cz + hz, m, ky, 0.008, step * 0.62, step * 0.62, alpha, function () { return [col[0] * 0.78, col[1] * 0.78, col[2] * 0.78]; });
+    }
+
+    var RW = 2.2, RD = 2.2, RH = 2.6; // 방 크기 (x·z ±2.2, 높이 2.6)
+    var wood = function (tu, tv) {
+      var stripe = (Math.floor(tv * 12) % 2 === 0) ? 0.04 : -0.03;
+      return [0.47 + stripe, 0.35 + stripe, 0.25 + stripe * 0.7];
+    };
+    // 바닥 · 천장
+    planeXZ(0, -RW, RW, -RD, RD, 26, 26, 0.105, 0.006, 0.105, 0.97, wood);
+    planeXZ(RH, -RW, RW, -RD, RD, 14, 14, 0.17, 0.006, 0.17, 0.95, function () { return [0.84, 0.83, 0.80]; });
+    // 벽 4면
+    var wall = function (tu, tv) { var shade = 0.80 + 0.06 * (1 - tv); return [shade, shade * 0.97, shade * 0.92]; };
+    planeXY(-RD, -RW, RW, 0, RH, 26, 14, 0.1, 0.105, 0.008, 0.96, wall);          // 뒷벽
+    planeXY(RD, -RW, RW, 0, RH, 26, 14, 0.1, 0.105, 0.008, 0.96, wall);           // 앞벽
+    planeYZ(-RW, 0, RH, -RD, RD, 26, 14, 0.008, 0.105, 0.1, 0.96, wall);          // 왼벽
+    planeYZ(RW, 0, RH, -RD, RD, 26, 14, 0.008, 0.105, 0.1, 0.96, wall);           // 오른벽
+    // 걸레받이
+    planeXY(-RD + 0.01, -RW, RW, 0, 0.1, 26, 1, 0.1, 0.05, 0.01, 0.9, function () { return [0.3, 0.26, 0.22]; });
+    planeYZ(-RW + 0.01, 0, 0.1, -RD, RD, 26, 1, 0.01, 0.05, 0.1, 0.9, function () { return [0.3, 0.26, 0.22]; });
+    planeYZ(RW - 0.01, 0, 0.1, -RD, RD, 26, 1, 0.01, 0.05, 0.1, 0.9, function () { return [0.3, 0.26, 0.22]; });
+
+    // 뒷벽 창문 (따뜻한 햇살 + 하늘)
+    planeXY(-RD + 0.015, -0.45, 1.15, 1.0, 2.15, 12, 9, 0.08, 0.08, 0.008, 0.82, function (tu, tv) {
+      if (tu < 0.16 || tu > 0.86) return [1.0, 0.9, 0.68];           // 햇살
+      return [0.60 + 0.1 * (1 - tv), 0.78 + 0.08 * (1 - tv), 0.95]; // 하늘
+    });
+    // 창틀
+    planeXY(-RD + 0.03, -0.5, 1.2, 0.96, 1.02, 14, 1, 0.075, 0.03, 0.01, 0.95, function () { return [0.32, 0.27, 0.22]; });
+    planeXY(-RD + 0.03, -0.5, 1.2, 2.13, 2.19, 14, 1, 0.075, 0.03, 0.01, 0.95, function () { return [0.32, 0.27, 0.22]; });
+    planeXY(-RD + 0.03, 0.31, 0.37, 1.0, 2.15, 1, 10, 0.03, 0.07, 0.01, 0.95, function () { return [0.32, 0.27, 0.22]; });
+
+    // 러그
+    planeXZ(0.012, -1.0, 1.5, -1.7, 0.9, 20, 20, 0.075, 0.005, 0.075, 0.94, function (tu, tv) {
+      var border = tu < 0.06 || tu > 0.94 || tv < 0.06 || tv > 0.94;
+      if (border) return [0.36, 0.30, 0.26];
+      var band = Math.floor(tu * 5) % 2 === 0;
+      return band ? [0.78, 0.70, 0.58] : [0.72, 0.63, 0.51];
+    });
+
+    // 소파 (뒷벽 왼쪽)
+    var sofa = [0.16, 0.33, 0.36];
+    box(-1.25, 0.25, -1.55, 0.75, 0.24, 0.40, sofa, 0.96);                 // 좌석 베이스
+    box(-1.25, 0.72, -1.93, 0.75, 0.34, 0.10, [0.13, 0.28, 0.31], 0.96);  // 등받이
+    box(-2.0, 0.52, -1.55, 0.10, 0.22, 0.42, [0.14, 0.3, 0.33], 0.96);    // 왼쪽 팔걸이
+    box(-0.5, 0.52, -1.55, 0.10, 0.22, 0.42, [0.14, 0.3, 0.33], 0.96);    // 오른쪽 팔걸이
+    box(-1.62, 0.56, -1.55, 0.30, 0.07, 0.30, [0.24, 0.44, 0.46], 0.96);  // 쿠션 1
+    box(-0.9, 0.56, -1.55, 0.30, 0.07, 0.30, [0.22, 0.4, 0.43], 0.96);    // 쿠션 2
+    box(-1.25, 0.78, -1.78, 0.26, 0.2, 0.07, [0.78, 0.42, 0.3], 0.95);    // 쿠션 포인트
+
+    // 커피 테이블
+    var oak = [0.62, 0.47, 0.31];
+    box(0.45, 0.42, -0.55, 0.58, 0.035, 0.36, oak, 0.97);
+    // 다리 4개 (세로 기둥)
+    [[-0.5, -0.32], [0.5, -0.32], [-0.5, 0.32], [0.5, 0.32]].forEach(function (p) {
+      for (var yy = 0.04; yy < 0.38; yy += 0.085) {
+        add(0.45 + p[0], yy, -0.55 + p[1], 0.035, 0.06, 0.035, 0.33, 0.25, 0.18, 0.95);
+      }
+    });
+    // 테이블 위 소품: 머그컵 · 책
+    box(0.12, 0.49, -0.62, 0.05, 0.055, 0.05, [0.86, 0.84, 0.8], 0.97, 0.05);
+    box(0.75, 0.475, -0.52, 0.13, 0.025, 0.1, [0.72, 0.28, 0.24], 0.96, 0.055);
+    box(0.75, 0.515, -0.52, 0.12, 0.018, 0.09, [0.26, 0.36, 0.6], 0.96, 0.055);
+
+    // 책장 (오른쪽 벽)
+    var shelf = [0.3, 0.24, 0.19];
+    box(RW - 0.17, 0.95, -1.35, 0.15, 0.95, 0.6, shelf, 0.95);
+    var pal = [[0.74, 0.3, 0.26], [0.27, 0.44, 0.68], [0.86, 0.74, 0.38], [0.32, 0.55, 0.38],
+      [0.62, 0.36, 0.62], [0.85, 0.85, 0.82], [0.24, 0.3, 0.36], [0.8, 0.52, 0.24]];
+    for (var row = 0; row < 4; row++) {
+      for (var bi = 0; bi < 9; bi++) {
+        var zc = -1.85 + bi * 0.125;
+        var cc = pal[Math.floor(rnd() * pal.length)];
+        var bh = 0.16 + rnd() * 0.09;
+        add(RW - 0.33, 0.12 + row * 0.42 + bh / 2, zc, 0.035, bh / 2 + 0.02, 0.048, cc[0], cc[1], cc[2], 0.96);
+      }
+    }
+
+    // 식물 (창가 오른쪽)
+    box(1.62, 0.17, -1.8, 0.13, 0.17, 0.13, [0.56, 0.33, 0.23], 0.96, 0.08);
+    for (var li = 0; li < 90; li++) {
+      var ang = rnd() * Math.PI * 2, rad = Math.pow(rnd(), 0.6) * 0.34;
+      var ly = 0.55 + rnd() * 0.65;
+      var gshade = 0.2 + rnd() * 0.22;
+      add(1.62 + Math.cos(ang) * rad * (1 - Math.abs(ly - 0.85)), ly, -1.8 + Math.sin(ang) * rad * 0.8,
+        0.045 + rnd() * 0.04, 0.05 + rnd() * 0.03, 0.03 + rnd() * 0.02,
+        0.16 + gshade * 0.3, 0.36 + gshade, 0.2 + gshade * 0.3, 0.9);
+    }
+
+    // 펜던트 조명 (따뜻한 빛)
+    for (var gi = 0; gi < 46; gi++) {
+      var ga = rnd() * Math.PI * 2, gr = rnd() * 0.16;
+      add(0.25 + Math.cos(ga) * gr, 2.05 + rnd() * 0.14, -0.55 + Math.sin(ga) * gr,
+        0.07, 0.07, 0.07, 1.0, 0.87, 0.62, 0.38);
+    }
+    add(0.25, 2.45, -0.55, 0.012, 0.14, 0.012, 0.15, 0.15, 0.15, 0.9);
+
+    // 왼쪽 벽 액자 + 사이드보드
+    planeYZ(-RW + 0.03, 1.25, 1.95, -0.15, 0.55, 7, 8, 0.02, 0.06, 0.06, 0.95, function (tu, tv) {
+      var edge = tu < 0.1 || tu > 0.9 || tv < 0.1 || tv > 0.9;
+      if (edge) return [0.2, 0.17, 0.14];
+      var blob = (tu - 0.55) * (tu - 0.55) + (tv - 0.55) * (tv - 0.55);
+      return blob < 0.05 ? [0.78, 0.34, 0.24] : [0.9, 0.86, 0.78];
+    });
+    box(-2.02, 0.62, 0.2, 0.14, 0.3, 0.5, [0.36, 0.27, 0.2], 0.95);
+
+    return { count: C.length / 3, center: new Float32Array(C), scale: new Float32Array(S),
+      color: new Float32Array(K), quat: new Float32Array(Q) };
+  }
+
+  /* ───────────────────────── 카메라 ───────────────────────── */
+  var DEFAULT_CAM = { x: 0.0, y: 1.45, z: 1.5, yaw: 0, pitch: 0, zoom: 1 };
+  var cam = { x: DEFAULT_CAM.x, y: DEFAULT_CAM.y, z: DEFAULT_CAM.z,
+    yaw: DEFAULT_CAM.yaw, pitch: DEFAULT_CAM.pitch, zoom: DEFAULT_CAM.zoom };
+  // 시점이 움직일 수 있는 범위 — 샘플 방은 방 치수(상자), 실제 스캔은 장면 크기에서 자동 계산(구)
+  var ROOM_BOUND = { type: 'box', x: 1.9, zMin: -1.75, zMax: 1.95, yMin: 0.35, yMax: 2.45 };
+  var view = { bound: ROOM_BOUND, radius: 2.6, center: [0, 1.3, 0.1], isScene: false, speed: 1.5, step: 0.14 };
+
+  function clampCamera() {
+    var b = view.bound;
+    if (b.type === 'box') {
+      cam.x = clamp(cam.x, -b.x, b.x);
+      cam.y = clamp(cam.y, b.yMin, b.yMax);
+      cam.z = clamp(cam.z, b.zMin, b.zMax);
+      return;
+    }
+    var cx = cam.x - b.center[0], cy = cam.y - b.center[1], cz = cam.z - b.center[2];
+    var d = Math.sqrt(cx * cx + cy * cy + cz * cz);
+    if (d > b.radius && d > 1e-6) {
+      var k = b.radius / d;
+      cam.x = b.center[0] + cx * k;
+      cam.y = b.center[1] + cy * k;
+      cam.z = b.center[2] + cz * k;
+    }
+  }
+
+  // 실제 스캔(.splat)을 처음 열 때: 가우시안들의 중앙값을 방 한가운데로 보고 시점·이동 범위를 잡는다
+  // (gsplat simple_trainer 는 월드 공간을 원점 중심으로 정규화하므로, 중심 ≈ 걸어 다닌 자리 한가운데)
+  function fitScene() {
+    var n = scene.count;
+    if (!n) return;
+    var c = scene.center;
+    var stride = Math.max(1, Math.floor(n / 20000));
+    var xs = [], ys = [], zs = [];
+    for (var i = 0; i < n; i += stride) {
+      xs.push(c[i * 3]); ys.push(c[i * 3 + 1]); zs.push(c[i * 3 + 2]);
+    }
+    function median(arr) { arr.sort(function (a, b) { return a - b; }); return arr[Math.floor(arr.length / 2)]; }
+    var mx = median(xs), my = median(ys), mz = median(zs);
+    var rs = [];
+    for (var j = 0; j < xs.length; j++) {
+      var dx = xs[j] - mx, dy = ys[j] - my, dz = zs[j] - mz;
+      rs.push(Math.sqrt(dx * dx + dy * dy + dz * dz));
+    }
+    rs.sort(function (a, b) { return a - b; });
+    var radius = rs[Math.floor(rs.length * 0.8)];
+    if (!(radius > 1e-4)) radius = 1;
+    view.isScene = true;
+    view.center = [mx, my, mz];
+    view.radius = radius;
+    view.bound = { type: 'sphere', center: [mx, my, mz], radius: radius * 1.05 };
+    view.speed = Math.max(radius * 0.45, 0.15);
+    view.step = Math.max(radius * 0.05, 0.015);
+    DEFAULT_CAM.x = mx; DEFAULT_CAM.y = my; DEFAULT_CAM.z = mz;
+    DEFAULT_CAM.yaw = 0; DEFAULT_CAM.pitch = 0; DEFAULT_CAM.zoom = 1;
+    cam.x = mx; cam.y = my; cam.z = mz;
+    cam.yaw = 0; cam.pitch = 0; cam.zoom = 1;
+    clampCamera();
+    updateMatrices();
+    dirtySort = true;
+    sortAndUpload();
+    dirtySort = false;
+    render();
+  }
+  var FOV_Y = 62 * Math.PI / 180;
+  var NEAR = 0.06, FAR = 60;
+
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+  var basis = { r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, -1] };
+  function updateBasis() {
+    var cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    var sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
+    var f = [sy * cp, sp, -cy * cp];
+    var r = [cy, 0, sy];
+    var u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+    basis.f = f; basis.r = r; basis.u = u;
+  }
+
+  var viewMat = new Float32Array(16);
+  var projMat = new Float32Array(16);
+  var viewportW = 1, viewportH = 1, focalPx = 1;
+
+  function updateMatrices() {
+    updateBasis();
+    var r = basis.r, u = basis.u, f = basis.f, p = cam;
+    viewMat[0] = r[0]; viewMat[1] = u[0]; viewMat[2] = f[0]; viewMat[3] = 0;
+    viewMat[4] = r[1]; viewMat[5] = u[1]; viewMat[6] = f[1]; viewMat[7] = 0;
+    viewMat[8] = r[2]; viewMat[9] = u[2]; viewMat[10] = f[2]; viewMat[11] = 0;
+    viewMat[12] = -(r[0] * p.x + r[1] * p.y + r[2] * p.z);
+    viewMat[13] = -(u[0] * p.x + u[1] * p.y + u[2] * p.z);
+    viewMat[14] = -(f[0] * p.x + f[1] * p.y + f[2] * p.z);
+    viewMat[15] = 1;
+
+    focalPx = (viewportH * 0.5) / Math.tan(FOV_Y * 0.5) * cam.zoom;
+    var fx = focalPx, fy = focalPx;
+    projMat.fill(0);
+    projMat[0] = 2 * fx / viewportW;
+    projMat[5] = 2 * fy / viewportH;
+    // 카메라가 +Z 를 바라보는 규약: w_clip = +z, ndc_z = (A z + B) / z (near → -1, far → +1)
+    projMat[10] = (FAR + NEAR) / (FAR - NEAR);
+    projMat[11] = 1;
+    projMat[14] = -2 * FAR * NEAR / (FAR - NEAR);
+  }
+
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+    var h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    viewportW = w;
+    viewportH = h;
+    gl.viewport(0, 0, w, h);
+  }
+
+  /* ───────────────────────── 정렬 + 업로드 ───────────────────────── */
+  var dirtySort = true, lastSortTime = 0;
+
+  function sortAndUpload() {
+    var n = scene.count;
+    if (!n) return;
+    ensureBuffers(n);
+    var c = scene.center, f = basis.f;
+    var dx = f[0] * cam.x + f[1] * cam.y + f[2] * cam.z;
+    var zmin = Infinity, zmax = -Infinity, i, z;
+    for (i = 0; i < n; i++) {
+      var i3 = i * 3;
+      z = f[0] * c[i3] + f[1] * c[i3 + 1] + f[2] * c[i3 + 2] - dx;
+      tmpZ[i] = z;
+      if (z < zmin) zmin = z;
+      if (z > zmax) zmax = z;
+    }
+    var span = zmax - zmin;
+    var inv = span > 1e-6 ? 1 / span : 0;
+    tmpCounts.fill(0);
+    for (i = 0; i < n; i++) {
+      var t = (tmpZ[i] - zmin) * inv;
+      var k = 65535 - Math.floor(clamp(t, 0, 1) * 65535);
+      tmpKey[i] = k;
+      tmpCounts[k]++;
+    }
+    var acc = 0;
+    for (var b = 0; b < 65536; b++) { var cnt = tmpCounts[b]; tmpCounts[b] = acc; acc += cnt; }
+    for (i = 0; i < n; i++) { tmpOrder[tmpCounts[tmpKey[i]]++] = i; }
+
+    var sc = scene.scale, co = scene.color, qu = scene.quat;
+    var out = instData;
+    for (i = 0; i < n; i++) {
+      var j = tmpOrder[i];
+      var o = i * FLOATS_PER_SPLAT, j3 = j * 3, j4 = j * 4;
+      out[o] = c[j3]; out[o + 1] = c[j3 + 1]; out[o + 2] = c[j3 + 2];
+      out[o + 3] = sc[j3]; out[o + 4] = sc[j3 + 1]; out[o + 5] = sc[j3 + 2];
+      out[o + 6] = co[j4]; out[o + 7] = co[j4 + 1]; out[o + 8] = co[j4 + 2]; out[o + 9] = co[j4 + 3];
+      out[o + 10] = qu[j4]; out[o + 11] = qu[j4 + 1]; out[o + 12] = qu[j4 + 2]; out[o + 13] = qu[j4 + 3];
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, out, gl.DYNAMIC_DRAW);
+  }
+
+  function render() {
+    if (scene.count === 0) {
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      return;
+    }
+    updateMatrices();
+    var now = performance.now();
+    if (dirtySort && now - lastSortTime > 33) {
+      sortAndUpload();
+      lastSortTime = now;
+      dirtySort = false;
+    }
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.useProgram(prog);
+    gl.uniformMatrix4fv(locView, false, viewMat);
+    gl.uniformMatrix4fv(locProj, false, projMat);
+    gl.uniform2f(locFocal, focalPx, focalPx);
+    gl.uniform2f(locViewport, viewportW, viewportH);
+    gl.bindVertexArray(vao);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, scene.count);
+    gl.bindVertexArray(null);
+  }
+
+  /* ───────────────────────── 장면 교체 ───────────────────────── */
+  var sceneLabel = '';
+  function applyScene(newScene, label) {
+    scene = newScene;
+    sceneLabel = label;
+    cam.x = DEFAULT_CAM.x; cam.y = DEFAULT_CAM.y; cam.z = DEFAULT_CAM.z;
+    cam.yaw = DEFAULT_CAM.yaw; cam.pitch = DEFAULT_CAM.pitch; cam.zoom = DEFAULT_CAM.zoom;
+    updateMatrices();
+    ensureBuffers(scene.count);
+    dirtySort = true;
+    lastSortTime = 0;
+    sortAndUpload();
+    dirtySort = false;
+    render();
+    sceneInfo.textContent = label + ' · ' + scene.count.toLocaleString() + ' splats';
+    if (scene.mode !== 'sample') fitScene();
+    postToNative({ type: 'loaded', mode: scene.mode, count: scene.count, label: label });
+  }
+
+  function loadSample() {
+    try {
+      var s = buildSampleRoom();
+      applyScene({ count: s.count, mode: 'sample', center: s.center, scale: s.scale, color: s.color, quat: s.quat },
+        '샘플 방');
+      setOverlay(false);
+      showToast('샘플 방을 불러왔어요 (' + s.count.toLocaleString() + ' splats)', true);
+    } catch (err) {
+      console.warn('[laim-splat-viewer] sample failed', err);
+      showToast('샘플 방을 만들지 못했어요: ' + (err && err.message || err));
+      postToNative({ type: 'error', message: 'sample_failed' });
+    }
+  }
+
+  function loadBuffer(buffer, label) {
+    try {
+      var parsed = parseSplatBuffer(buffer);
+      parsed.mode = 'splat';
+      applyScene(parsed, label || '.splat 장면');
+      setOverlay(false);
+      showToast('.splat 장면을 열었어요 (' + parsed.count.toLocaleString() + ' splats)', true);
+      return true;
+    } catch (err) {
+      var msg = (err && err.message) || String(err);
+      setOverlay(false);
+      showToast('파일을 열 수 없어요: ' + msg);
+      postToNative({ type: 'error', message: msg });
+      return false;
+    }
+  }
+
+  function loadUrl(url, label) {
+    setOverlay(true, '3D 장면 내려받는 중…', 0);
+    return fetch(url, { mode: 'cors' }).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      var total = parseInt(res.headers.get('content-length') || '0', 10);
+      if (!res.body || !res.body.getReader) return res.arrayBuffer();
+      var reader = res.body.getReader();
+      var chunks = [], got = 0;
+      function pump() {
+        return reader.read().then(function (r) {
+          if (r.done) {
+            var merged = new Uint8Array(got), off = 0;
+            chunks.forEach(function (c) { merged.set(c, off); off += c.length; });
+            return merged.buffer;
+          }
+          chunks.push(r.value); got += r.value.length;
+          if (total > 0) setOverlay(true, '3D 장면 내려받는 중… ' + Math.round(got / total * 100) + '%', got / total);
+          else setOverlay(true, '3D 장면 내려받는 중… ' + (got / 1048576).toFixed(1) + ' MB', 0.5);
+          return pump();
+        });
+      }
+      return pump();
+    }).then(function (buf) {
+      return loadBuffer(buf, label);
+    }).catch(function (err) {
+      var msg = (err && err.message) || String(err);
+      setOverlay(false);
+      showToast('내려받지 못했어요: ' + msg);
+      postToNative({ type: 'error', message: 'fetch_failed: ' + msg });
+      return false;
+    });
+  }
+
+  /* ───────────────────────── 입력: 드래그 · 핀치 · 이동 ───────────────────────── */
+  var pointers = new Map();
+  var lastPinchDist = 0;
+  var DRAG_SENS = 0.0042;
+
+  var downInfo = null, lastTwoAvgY = null;
+  canvas.addEventListener('pointerdown', function (e) {
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 1) downInfo = { x: e.clientX, y: e.clientY, t: Date.now(), moved: 0 };
+    if (pointers.size === 2) {
+      var pts = Array.from(pointers.values());
+      lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      lastTwoAvgY = (pts[0].y + pts[1].y) / 2;
+    }
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    var p = pointers.get(e.pointerId);
+    if (!p) return;
+    var dx = e.clientX - p.x, dy = e.clientY - p.y;
+    p.x = e.clientX; p.y = e.clientY;
+    if (downInfo) downInfo.moved = Math.max(downInfo.moved, Math.hypot(e.clientX - downInfo.x, e.clientY - downInfo.y));
+    if (pointers.size === 1) {
+      cam.yaw -= dx * DRAG_SENS;
+      cam.pitch = clamp(cam.pitch + dy * DRAG_SENS, -1.35, 1.35);
+      dirtySort = true;
+    } else if (pointers.size === 2) {
+      var pts = Array.from(pointers.values());
+      var d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      var ratio = lastPinchDist > 1 && d > 1 ? d / lastPinchDist : 1;
+      if (ratio > 0.94 && ratio < 1.06) {
+        // 핀치가 아니라 두 손가락을 나란히 밀면 그 방향으로 걷는다 (위로 밀면 앞으로)
+        var avgY = (pts[0].y + pts[1].y) / 2;
+        if (lastTwoAvgY != null) {
+          var ddy = lastTwoAvgY - avgY;
+          if (Math.abs(ddy) > 0.15) {
+            moveBy(ddy * view.radius * 0.0055, 0);
+            render();
+          }
+        }
+        lastTwoAvgY = avgY;
+      } else {
+        if (lastPinchDist > 1 && d > 1) cam.zoom = clamp(cam.zoom * ratio, 0.45, 3.6);
+        lastTwoAvgY = null;
+      }
+      lastPinchDist = d;
+      dirtySort = true;
+    }
+  });
+  function endPointer(e) {
+    var wasTap = !!(e && e.type === 'pointerup' && downInfo && pointers.size === 1 && downInfo.moved < 10 && Date.now() - downInfo.t < 380);
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) { lastPinchDist = 0; lastTwoAvgY = null; }
+    if (pointers.size === 0) {
+      downInfo = null;
+      if (wasTap && measureMode) handleTap(e.clientX, e.clientY);
+    }
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('lostpointercapture', endPointer);
+
+  canvas.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    cam.zoom = clamp(cam.zoom * Math.exp(-e.deltaY * 0.0012), 0.45, 3.6);
+    dirtySort = true;
+  }, { passive: false });
+
+  // 이동 상태 — 앞으로는 '바라보는 방향'(위아래 포함)으로 걸어간다 → 계단·경사를 따라 올라갈 수 있다
+  var moveState = { f: false, b: false, l: false, r: false };
+
+  function moveBy(fwd, right) {
+    var f = basis.f, r = basis.r;
+    cam.x += f[0] * fwd + r[0] * right;
+    cam.y += f[1] * fwd;
+    cam.z += f[2] * fwd + r[2] * right;
+    clampCamera();
+    dirtySort = true;
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('#dpad .pad'), function (btn) {
+    var key = btn.getAttribute('data-move');
+    function press(e) {
+      e.preventDefault();
+      moveState[key] = true;
+      btn.classList.add('held');
+      // 한 번 톡 누른 것도 바로 보이게 살짝 이동
+      if (key === 'f') moveBy(view.step, 0);
+      else if (key === 'b') moveBy(-view.step, 0);
+      else if (key === 'l') moveBy(0, -view.step);
+      else if (key === 'r') moveBy(0, view.step);
+      render();
+    }
+    function release() { moveState[key] = false; btn.classList.remove('held'); }
+    btn.addEventListener('pointerdown', press);
+    btn.addEventListener('pointerup', release);
+    btn.addEventListener('pointercancel', release);
+    btn.addEventListener('pointerleave', release);
+    btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  });
+
+  document.getElementById('padCenter').addEventListener('click', function () {
+    resetView();
+  });
+  document.getElementById('btnSample').addEventListener('click', function () { loadSample(); });
+  document.getElementById('btnOpen').addEventListener('click', function () { fileInput.click(); });
+  fileInput.addEventListener('change', function () {
+    var f = fileInput.files && fileInput.files[0];
+    if (!f) return;
+    setOverlay(true, f.name + ' 읽는 중…', 0.4);
+    f.arrayBuffer().then(function (buf) {
+      setTimeout(function () { loadBuffer(buf, f.name); fileInput.value = ''; }, 0);
+    }).catch(function (err) {
+      setOverlay(false);
+      showToast('파일을 읽지 못했어요: ' + (err && err.message || err));
+    });
+  });
+  document.getElementById('zoomIn').addEventListener('click', function () {
+    cam.zoom = clamp(cam.zoom * 1.22, 0.45, 3.6); dirtySort = true;
+  });
+  document.getElementById('zoomOut').addEventListener('click', function () {
+    cam.zoom = clamp(cam.zoom / 1.22, 0.45, 3.6); dirtySort = true;
+  });
+
+  window.addEventListener('keydown', function (e) {
+    var k = e.key;
+    if (k === 'w' || k === 'W' || k === 'ArrowUp') { moveState.f = true; moveBy(view.step, 0); render(); e.preventDefault(); }
+    else if (k === 's' || k === 'S' || k === 'ArrowDown') { moveState.b = true; moveBy(-view.step, 0); render(); e.preventDefault(); }
+    else if (k === 'a' || k === 'A' || k === 'ArrowLeft') { moveState.l = true; moveBy(0, -view.step); render(); e.preventDefault(); }
+    else if (k === 'd' || k === 'D' || k === 'ArrowRight') { moveState.r = true; moveBy(0, view.step); render(); e.preventDefault(); }
+    else if (k === 'r' || k === 'R') { resetView(); }
+  });
+  window.addEventListener('keyup', function (e) {
+    var k = e.key;
+    if (k === 'w' || k === 'W' || k === 'ArrowUp') moveState.f = false;
+    else if (k === 's' || k === 'S' || k === 'ArrowDown') moveState.b = false;
+    else if (k === 'a' || k === 'A' || k === 'ArrowLeft') moveState.l = false;
+    else if (k === 'd' || k === 'D' || k === 'ArrowRight') moveState.r = false;
+  });
+
+  function resetView() {
+    cam.x = DEFAULT_CAM.x; cam.y = DEFAULT_CAM.y; cam.z = DEFAULT_CAM.z;
+    cam.yaw = DEFAULT_CAM.yaw; cam.pitch = DEFAULT_CAM.pitch; cam.zoom = DEFAULT_CAM.zoom;
+    dirtySort = true;
+    render();
+  }
+
+  // 파일 드래그&드롭 (.splat)
+  window.addEventListener('dragover', function (e) { e.preventDefault(); });
+  window.addEventListener('drop', function (e) {
+    e.preventDefault();
+    var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (!f) return;
+    f.arrayBuffer().then(function (buf) { loadBuffer(buf, f.name); });
+  });
+
+  window.addEventListener('resize', function () { resize(); render(); });
+
+  /* ───────────────────────── 메인 루프 ───────────────────────── */
+  var lastT = performance.now(), fpsAcc = 0, fpsFrames = 0, fpsLast = performance.now();
+  function frame(now) {
+    var dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    var fwd = (moveState.f ? 1 : 0) - (moveState.b ? 1 : 0);
+    var right = (moveState.r ? 1 : 0) - (moveState.l ? 1 : 0);
+    if (fwd !== 0 || right !== 0) {
+      var len = Math.hypot(fwd, right) || 1;
+      moveBy(fwd / len * view.speed * dt, right / len * view.speed * dt);
+    }
+    render();
+    updatePins();
+    fpsFrames++;
+    fpsAcc += dt;
+    if (now - fpsLast > 500) {
+      var fps = Math.round(fpsFrames / ((now - fpsLast) / 1000));
+      fpsEl.textContent = fps + ' fps · ' + scene.count.toLocaleString() + ' splats';
+      window.LaimSplatViewer._fps = fps;
+      fpsFrames = 0; fpsLast = now;
+    }
+    requestAnimationFrame(frame);
+  }
+
+  /* ───────────────────────── 치수 재기 · 이름으로 묻기 (걸어 들어가며 보기) ───────────────────────── */
+  var SPLAT_RESULT_URL = '/api/splat/jobs/';
+  var measureMode = false;
+  var picks = [];
+  var pins = [];
+  var measureList = [];
+  var metricScale = 0;          // 1 단위 = ? m (눈금 보정값, 0 이면 미보정)
+  var attachedDims = [];        // 앱이 붙여 준 실측 치수(RoomPlan) — [{ name, value, unit, note }]
+  var pinLayer = document.getElementById('pins');
+  var pinChip = document.getElementById('pinChip');
+  var dimsPanel = document.getElementById('dimsPanel');
+  var measureResultEl = document.getElementById('measureResult');
+  var measureHintEl = document.getElementById('measureHint');
+  var scaleRow = document.getElementById('scaleRow');
+  var scaleInput = document.getElementById('scaleInput');
+  var btnMeasure = document.getElementById('btnMeasure');
+  var askInput = document.getElementById('askInput');
+  var askAnswer = document.getElementById('askAnswer');
+  var dimsListEl = document.getElementById('dimsList');
+
+  function fmtUnits(du) {
+    if (metricScale > 0) return (du * metricScale).toFixed(2) + ' m';
+    return du.toFixed(2) + ' 단위';
+  }
+
+  function addPin(p, label, cls) {
+    var el = document.createElement('div');
+    el.className = 'pin' + (cls ? ' ' + cls : '');
+    el.textContent = label;
+    pinLayer.appendChild(el);
+    pins.push({ p: p, el: el });
+  }
+
+  function clearPins() {
+    for (var i = 0; i < pins.length; i++) pins[i].el.remove();
+    pins = [];
+    picks = [];
+    pinChip.classList.add('hidden');
+  }
+
+  function updatePins() {
+    if (!pins.length) return;
+    var rect = canvas.getBoundingClientRect();
+    if (!rect.width || !viewportW) return;
+    var cssPerDev = rect.width / viewportW;
+    var r = basis.r, u = basis.u, f = basis.f;
+    for (var i = 0; i < pins.length; i++) {
+      var q = pins[i], p = q.p;
+      var dx = p[0] - cam.x, dy = p[1] - cam.y, dz = p[2] - cam.z;
+      var vz = f[0] * dx + f[1] * dy + f[2] * dz;
+      if (vz <= NEAR) { q.el.style.display = 'none'; continue; }
+      var vx = r[0] * dx + r[1] * dy + r[2] * dz;
+      var vy = u[0] * dx + u[1] * dy + u[2] * dz;
+      var sx = (viewportW / 2 + focalPx * vx / vz) * cssPerDev;
+      var sy = (viewportH / 2 - focalPx * vy / vz) * cssPerDev;
+      q.el.style.display = 'flex';
+      q.el.style.transform = 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px)';
+    }
+  }
+
+  // 화면의 한 점을 탭했을 때 그 자리에 가장 가까운(그리고 앞에 있는) 가우시안 중심을 3D 점으로 고른다
+  function pickSplatAt(clientX, clientY) {
+    if (!scene.count) return null;
+    var rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    var dpr = viewportW / rect.width;
+    var tx = (clientX - rect.left) * dpr;
+    var ty = (clientY - rect.top) * dpr;
+    var rad = 36 * dpr;
+    var rad2 = rad * rad;
+    var c = scene.center, n = scene.count;
+    var stride = Math.max(1, Math.floor(n / 120000));
+    var r = basis.r, u = basis.u, f = basis.f;
+    var best = null, bestZ = 1e9;
+    for (var i = 0; i < n; i += stride) {
+      var i3 = i * 3;
+      var dx = c[i3] - cam.x, dy = c[i3 + 1] - cam.y, dz = c[i3 + 2] - cam.z;
+      var vz = f[0] * dx + f[1] * dy + f[2] * dz;
+      if (vz <= NEAR || vz >= bestZ) continue;
+      var vx = r[0] * dx + r[1] * dy + r[2] * dz;
+      var vy = u[0] * dx + u[1] * dy + u[2] * dz;
+      var sx = viewportW / 2 + focalPx * vx / vz;
+      var sy = viewportH / 2 - focalPx * vy / vz;
+      var ddx = sx - tx, ddy = sy - ty;
+      if (ddx * ddx + ddy * ddy <= rad2) {
+        bestZ = vz;
+        best = [c[i3], c[i3 + 1], c[i3 + 2]];
+      }
+    }
+    return best;
+  }
+
+  function handleTap(clientX, clientY) {
+    if (!measureMode) return;
+    var hit = pickSplatAt(clientX, clientY);
+    if (!hit) {
+      showToast('그 지점에서 3D 점을 찾지 못했어요. 조금 더 정면으로 비춘 곳을 다시 탭해 주세요.');
+      return;
+    }
+    if (picks.length >= 2) clearPins();
+    picks.push(hit);
+    addPin(hit, picks.length === 1 ? 'A' : 'B', picks.length === 2 ? 'b' : '');
+    updatePins();
+    if (picks.length === 1) {
+      measureResultEl.textContent = 'A 를 찍었어요. 이제 두 번째 지점(B)을 탭하세요.';
+      pinChip.textContent = 'A 를 찍었어요 · 두 번째 지점을 탭하세요';
+      pinChip.classList.remove('hidden');
+      return;
+    }
+    var a = picks[0], b = picks[1];
+    var dx2 = b[0] - a[0], dy2 = b[1] - a[1], dz2 = b[2] - a[2];
+    var du = Math.sqrt(dx2 * dx2 + dy2 * dy2 + dz2 * dz2);
+    measureList.push({ a: a, b: b, units: du });
+    renderMeasure();
+    pinChip.textContent = 'A–B: ' + fmtUnits(du) + (metricScale > 0 ? ' (눈금 보정)' : ' (추정)');
+    pinChip.classList.remove('hidden');
+    postToNative({ type: 'measure', units: du, meters: metricScale > 0 ? du * metricScale : null });
+  }
+
+  function renderMeasure() {
+    if (!measureList.length) {
+      measureResultEl.textContent = '';
+      scaleRow.classList.add('hidden');
+      return;
+    }
+    var last = measureList[measureList.length - 1];
+    var line = 'A–B: ' + fmtUnits(last.units);
+    line += metricScale > 0 ? ' — 눈금 보정값(추정)' : ' — 아직 실제 길이가 아니에요(추정 단위)';
+    if (measureList.length > 1) line += ' · 지금까지 ' + measureList.length + '개';
+    measureResultEl.textContent = line;
+    scaleRow.classList.toggle('hidden', metricScale > 0);
+  }
+
+  function restoreScale() {
+    try {
+      var saved = JOB_ID ? localStorage.getItem('laim.splat.scale.' + JOB_ID) : null;
+      var v = saved ? parseFloat(saved) : NaN;
+      if (v > 0) metricScale = v;
+    } catch (e) { /* 무시 */ }
+  }
+
+  function applyScaleFromInput() {
+    var v = parseFloat(String(scaleInput.value || '').replace(',', '.'));
+    if (!(v > 0) || !measureList.length) {
+      showToast('두 점을 찍은 뒤 실제 거리(m)를 숫자로 넣어 주세요.');
+      return;
+    }
+    var last = measureList[measureList.length - 1];
+    if (!(last.units > 1e-6)) return;
+    metricScale = v / last.units;
+    try { if (JOB_ID) localStorage.setItem('laim.splat.scale.' + JOB_ID, String(metricScale)); } catch (e) { /* 무시 */ }
+    renderMeasure();
+    pinChip.textContent = 'A–B: ' + fmtUnits(last.units) + ' (눈금 보정)';
+    showToast('눈금을 맞췄어요 — 이제 거리를 m 로 보여 드려요 (추정)', true);
+  }
+
+  function setMeasureMode(on) {
+    measureMode = !!on;
+    btnMeasure.textContent = measureMode ? '두 지점 재기 (끄기)' : '두 지점 재기 (켜기)';
+    measureHintEl.textContent = measureMode
+      ? '화면의 두 지점을 차례로 탭하세요. (드래그는 둘러보기, 두 손가락 위아래는 걷기)'
+      : '두 지점을 차례로 탭하면 두 점 사이 거리를 알려 드려요.';
+    if (!measureMode) clearPins();
+  }
+
+  function openDimsPanel(open) {
+    dimsPanel.classList.toggle('hidden', !open);
+    if (open && measureMode) updatePins();
+  }
+
+  /* ── 실측 치수(RoomPlan 스캔 요약)를 붙여 이름으로 묻기 ── */
+  var DIM_ALIASES = [
+    { key: '문', words: ['문', '도어', '출입문', '현관문', '방문'] },
+    { key: '창문', words: ['창', '창문', '창틀', '유리'] },
+    { key: '벽', words: ['벽', '가벽', '벽면', '길이'] },
+    { key: '천장', words: ['천장', '높이', '층고'] },
+    { key: '바닥', words: ['바닥', '면적', '평', '헤베', '둘레'] },
+    { key: '개구부', words: ['개구부', '통로'] },
+  ];
+
+  function dimLine(d) {
+    var unit = d.unit === 'm2' ? '㎡' : d.unit === 'm3' ? '㎥' : 'm';
+    var val = typeof d.value === 'number' ? d.value.toFixed(2) + unit : String(d.value);
+    return d.name + ': ' + val + (d.note ? ' (' + d.note + ')' : '');
+  }
+
+  function renderDimsList() {
+    if (!attachedDims.length) {
+      dimsListEl.textContent = '함께 붙인 실측 치수(RoomPlan)가 없어요. 같은 현장을 RoomPlan 스캔해 저장해 두면 이름으로도 찾아 드려요.';
+      return;
+    }
+    dimsListEl.innerHTML = '';
+    for (var i = 0; i < attachedDims.length && i < 40; i++) {
+      var row = document.createElement('div');
+      row.className = 'dpItem';
+      row.textContent = dimLine(attachedDims[i]);
+      dimsListEl.appendChild(row);
+    }
+  }
+
+  function askByName(qRaw) {
+    var q = String(qRaw || '').replace(/\s+/g, '').toLowerCase();
+    if (!q) { askAnswer.textContent = ''; return; }
+    var keys = [];
+    for (var i = 0; i < DIM_ALIASES.length; i++) {
+      for (var j = 0; j < DIM_ALIASES[i].words.length; j++) {
+        if (q.indexOf(DIM_ALIASES[i].words[j]) >= 0) { keys.push(DIM_ALIASES[i].key); break; }
+      }
+    }
+    var hits = [];
+    for (var k = 0; k < attachedDims.length; k++) {
+      var d = attachedDims[k];
+      var name = String(d.name || '').replace(/\s+/g, '').toLowerCase();
+      var ok = name.indexOf(q) >= 0;
+      if (!ok) for (var m = 0; m < keys.length; m++) { if (name.indexOf(keys[m]) >= 0) { ok = true; break; } }
+      if (ok) hits.push(d);
+    }
+    if (!attachedDims.length) {
+      askAnswer.textContent = '함께 붙인 실측 치수가 없어 이름으로는 찾지 못했어요.\n두 손가락으로 화면을 밀어 가까이 간 뒤 [두 지점 재기]로 직접 재 보세요 — 눈금을 맞추기 전까지 거리는 추정이에요.';
+      return;
+    }
+    if (!hits.length) {
+      askAnswer.textContent = '"' + qRaw + '" 에 맞는 실측 치수를 찾지 못했어요.\n예: 문, 창문, 벽, 천장, 바닥';
+      return;
+    }
+    var lines = [];
+    for (var h = 0; h < hits.length && h < 8; h++) lines.push('· ' + dimLine(hits[h]));
+    askAnswer.textContent = '실측(RoomPlan)에서 찾았어요:\n' + lines.join('\n');
+  }
+
+  // 패널 조작
+  document.getElementById('btnDims').addEventListener('click', function () {
+    openDimsPanel(dimsPanel.classList.contains('hidden'));
+  });
+  document.getElementById('btnDimsClose').addEventListener('click', function () { openDimsPanel(false); });
+  btnMeasure.addEventListener('click', function () { setMeasureMode(!measureMode); });
+  document.getElementById('btnScale').addEventListener('click', applyScaleFromInput);
+  document.getElementById('btnAsk').addEventListener('click', function () { askByName(askInput.value); });
+  askInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') { askByName(askInput.value); e.preventDefault(); } });
+  renderDimsList();
+  renderMeasure();
+
+  /* ───────────────────────── 외부(WebView) API ───────────────────────── */
+  window.LaimSplatViewer = {
+    version: VIEWER_VERSION,
+    loadUrl: loadUrl,
+    loadJob: function (id) { return loadUrl(SPLAT_RESULT_URL + encodeURIComponent(String(id)) + '/result?format=splat', '내 스캔'); },
+    loadBuffer: loadBuffer,
+    loadSample: loadSample,
+    resetView: resetView,
+    setDims: function (list) { attachedDims = Array.isArray(list) ? list : []; renderDimsList(); },
+    setMeasureMode: setMeasureMode,
+    openDims: openDimsPanel,
+    askByName: askByName,
+    getMeasurements: function () {
+      return {
+        scale: metricScale,
+        items: measureList.map(function (r) { return { units: r.units, meters: metricScale > 0 ? r.units * metricScale : null }; })
+      };
+    },
+    setView: function (v) {
+      if (!v) return;
+      if (typeof v.x === 'number') cam.x = v.x;
+      if (typeof v.y === 'number') cam.y = v.y;
+      if (typeof v.z === 'number') cam.z = v.z;
+      if (typeof v.yaw === 'number') cam.yaw = v.yaw;
+      if (typeof v.pitch === 'number') cam.pitch = clamp(v.pitch, -1.35, 1.35);
+      if (typeof v.zoom === 'number') cam.zoom = clamp(v.zoom, 0.45, 3.6);
+      dirtySort = true;
+      render();
+    },
+    getState: function () {
+      return {
+        version: VIEWER_VERSION,
+        mode: scene.mode,
+        label: sceneLabel,
+        count: scene.count,
+        position: [cam.x, cam.y, cam.z],
+        yaw: cam.yaw,
+        pitch: cam.pitch,
+        zoom: cam.zoom,
+        fps: window.LaimSplatViewer._fps || 0,
+        webgl: String(gl.getParameter(gl.VERSION) || 'webgl2')
+      };
+    },
+    dispose: function () {
+      window.removeEventListener('resize', resize);
+    },
+    // 진단용 (테스트·디버그에서만 읽는다)
+    _internal: {
+      get scene() { return scene; },
+      get cam() { return cam; },
+      get basis() { return basis; },
+      get viewMat() { return Array.from(viewMat); },
+      get projMat() { return Array.from(projMat); },
+      get instData() { return instData; },
+      get focal() { return focalPx; },
+      get viewport() { return [viewportW, viewportH]; },
+      get angle() { return { near: NEAR, far: FAR, fovY: FOV_Y }; },
+      get gl() { return gl; },
+      get program() { return prog; },
+      get vao() { return vao; },
+      get instBuf() { return instBuf; }
+    },
+    _fps: 0
+  };
+
+  // 시작: ?job= 이 있으면 그 걷기 스캔을 내려받고, 없으면 샘플 방(인터넷·CDN 불필요)
+  resize();
+  window.addEventListener('orientationchange', function () { setTimeout(function () { resize(); render(); }, 60); });
+  postToNative({ type: 'ready', version: VIEWER_VERSION });
+  restoreScale();
+  if (JOB_ID) {
+    loadUrl(SPLAT_RESULT_URL + encodeURIComponent(JOB_ID) + '/result?format=splat', '내 스캔');
+  } else if (!EMBED) {
+    loadSample();
+  } else {
+    setOverlay(true, '3D 장면을 준비하는 중…', 0);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

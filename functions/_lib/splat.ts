@@ -1,0 +1,94 @@
+/**
+ * 걷기 스캔 3D(가우시안 스플래트) 복원 — Modal GPU 서버(laim-splat-gpu) 프록시 공용 도우미
+ *
+ *  · Modal 서버의 Bearer 토큰(SPLAT_API_TOKEN)과 주소(SPLAT_API_URL)는 Cloudflare Pages `laim-web`
+ *    production 환경변수(Secret/Variable)로 넣는다. 앱에는 토큰이 절대 내려가지 않는다.
+ *  · 둘 중 하나라도 없으면 503 splat_not_configured — 앱은 "아직 준비 중" 안내를 띄운다.
+ */
+import { ApiError } from './http';
+import type { Env } from './types';
+
+export const SPLAT_MAX_IMAGES = 120;
+export const SPLAT_MAX_IMAGE_BYTES = 25 * 1024 * 1024;
+export const SPLAT_MAX_UPLOAD_BYTES = 80 * 1024 * 1024;
+export const SPLAT_QUALITIES = ['fast', 'standard', 'quality'] as const;
+export type SplatQuality = (typeof SPLAT_QUALITIES)[number];
+export const SPLAT_JOB_ID_RE = /^[0-9a-f]{24}$/;
+export const SPLAT_UPSTREAM_TIMEOUT_MS = 120_000;
+
+export interface SplatConfig {
+  token: string;
+  baseUrl: string;
+}
+
+/** Modal 복원 서버 설정. 비어 있으면 null */
+export function splatConfig(env: Env): SplatConfig | null {
+  const token = String(env.SPLAT_API_TOKEN ?? '').trim();
+  const rawBase = String(env.SPLAT_API_URL ?? '').trim();
+  if (!token || !rawBase) return null;
+  const baseUrl = rawBase.replace(/\/+$/, '');
+  if (!/^https:\/\/[a-z0-9.-]+/i.test(baseUrl)) return null;
+  return { token, baseUrl };
+}
+
+export function splatNotConfigured(): ApiError {
+  return new ApiError(
+    503,
+    'splat_not_configured',
+    '3D 공간 복원 서버가 아직 준비 중이에요. 준비가 끝나면 바로 쓸 수 있어요.',
+  );
+}
+
+export function isSplatJobId(value: string): boolean {
+  return SPLAT_JOB_ID_RE.test(value);
+}
+
+export function normalizeSplatQuality(value: unknown): SplatQuality {
+  const v = String(value ?? '').trim().toLowerCase();
+  return (SPLAT_QUALITIES as readonly string[]).includes(v) ? (v as SplatQuality) : 'standard';
+}
+
+/** Modal 잡 상태 응답을 앱이 쓰는 형태로 정리 — 결과 주소는 전부 우리 프록시 주소로 바꾼다 */
+export function normalizeSplatJob(id: string, src: Record<string, unknown>): Record<string, unknown> {
+  const status = typeof src.status === 'string' ? src.status : 'queued';
+  const stage = typeof src.stage === 'string' ? src.stage : null;
+  const progress = typeof src.progress === 'number' ? src.progress : 0;
+  const done = status === 'done';
+  const result = (src.result && typeof src.result === 'object' ? src.result : null) as Record<string, unknown> | null;
+  const gaussians =
+    result && typeof result.gaussians === 'number'
+      ? (result.gaussians as number)
+      : src.meta && typeof (src.meta as Record<string, unknown>).gaussians === 'number'
+        ? ((src.meta as Record<string, unknown>).gaussians as number)
+        : null;
+  return {
+    ok: true,
+    job_id: id,
+    status,
+    stage,
+    progress,
+    preset: typeof src.preset === 'string' ? src.preset : null,
+    error: typeof src.error === 'string' ? src.error : null,
+    created_at: src.created_at ?? null,
+    updated_at: src.updated_at ?? null,
+    finished_at: src.finished_at ?? null,
+    gaussians,
+    result_url: done ? `/api/splat/jobs/${id}/result?format=splat` : null,
+    result_url_ply: done ? `/api/splat/jobs/${id}/result?format=ply` : null,
+  };
+}
+
+/** Modal 오류 응답(JSON {detail} 또는 평문)에서 사람이 읽을 설명만 뽑는다 (토큰·주소는 절대 담지 않는다) */
+export function upstreamDetail(text: string): string {
+  try {
+    const parsed = JSON.parse(text) as { detail?: unknown };
+    if (typeof parsed?.detail === 'string') return parsed.detail.slice(0, 200);
+    if (parsed?.detail && typeof parsed.detail === 'object') {
+      const d = JSON.stringify(parsed.detail);
+      return d.slice(0, 200);
+    }
+  } catch {
+    /* 평문 */
+  }
+  return '';
+}
