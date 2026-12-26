@@ -20,3 +20,15 @@ script_name = "laim-ws"
 # Workers AI — 견적 스튜디오 상담 녹음 받아쓰기(whisper) · 상담 메모 정리(LLM)
 [ai]
 binding = "AI"
+
+# ── 걷며 3D 스캔 결과 영구 보관 R2 버킷 (선택 · 2026-12-26) ─────────────────────────
+# GPU(SaladCloud laim-splat-gpu)가 Stop 해도 /splat/viewer?job=… 와 결과 내려받기가 계속 동작하게 한다.
+# R2 는 Cloudflare 대시보드에서 결제 수단(카드) 등록으로 구독을 켠 뒤 버킷을 만든다.
+#   npx wrangler r2 bucket create laim-splat-results
+# 준비되면 아래 세 줄의 주석을 풀고 배포한다(버킷이 없는 채로 바인딩을 켜면 배포가 실패한다).
+# 바인딩이 없으면 같은 D1(DB)에 .splat 만 조각으로 나눠 임시 보관하고(최근 6건 · 12MB 이하),
+# 최신 코드만으로 이미 동작한다 — R2 를 켜면 자동으로 R2 경로가 쓰인다.
+# 무료 한도: 저장 10GB/월 · Class A 100만/월 · Class B 1,000만/월 · egress 무료 (초과 시 저장 GB당 월 $0.015)
+# [[r2_buckets]]
+# binding = "SPLAT_RESULTS"
+# bucket_name = "laim-splat-results"

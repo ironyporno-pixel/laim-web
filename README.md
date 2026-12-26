@@ -283,6 +283,32 @@ wrangler d1 execute laim-db --remote --command "SELECT COUNT(*) FROM users"
 - **뷰어 기능** (`splat/viewer.html`): ① 장면 자동 맞춤(가우시안 중앙값=방 한가운데, 크기에서 이동범위·속도 계산) ② 드래그 둘러보기 · ▲▼◀▶(바라보는 방향으로 걷기 → 계단·경사) · 두 손가락 나란히 밀기=앞으로 걷기 · 핀치=확대 ③ **[치수] 패널**: 두 지점 탭 → 가장 가까운 가우시안 중심을 3D 점으로 골라 거리 표시(핀은 시점 따라 이동), 실제 거리(m) 입력으로 눈금 보정(보정 전에는 "단위/추정") ④ **이름으로 묻기**: 앱이 `LaimSplatViewer.setDims([...])`로 붙여 준 RoomPlan 실측 치수(문·창문·벽·천장·바닥)에서 검색 ⑤ WebView 이벤트 `ready / loaded / error / measure` 를 `postMessage` 로 보낸다.
 - **아직 없는 것**: Modal 서버는 미배포(결제수단 등록 대기). 그리고 ARKit 경로(`path.json`)와 스플랫 좌표를 잇는 정렬(Umeyama)은 서버가 COLMAP 카메라 중심을 내보내야 해서 미구현 — 지금 뷰어의 치수는 "추정"으로 표시된다.
 
+### 3D 서버 자동 켜기·자동 끄기 + 결과 영구 보관 (2026-12-26 밤 · 빌드 22 OTA)
+
+SaladCloud GPU 컨테이너 그룹 `laim-splat-gpu`(RTX 3090 · $0.127/h)를 앱 [3D로 만들기] 한 번으로 알아서 켜고 끈다.
+**흐름**: 앱이 `POST /api/splat/server/wake` → 꺼져 있으면 Salad `POST …/containers/laim-splat-gpu/start`(202) → 앱이 `GET /api/splat/server` 을 5초쯤 간격으로 폴링(보통 4~7분, `elapsedSec · etaMinSec 240 · etaMaxSec 420`) → 게이트웨이 `/health` 가 OK(`state:'ready'`)가 되면 앱이 **다시 누르지 않아도 자동으로 업로드**(`POST /api/splat/jobs`) → 잡 완료(`done`)를 받는 그 자리에서 결과를 영구 보관소에 올리고 → 다른 활성 잡이 없으면 `POST …/stop`.
+
+| 메서드 · 경로 | 설명 |
+| --- | --- |
+| `GET /api/splat/server` | `{ ok, configured, autoPower, state: ready\|starting\|stopping\|stopped\|failed\|unknown\|unavailable, elapsedSec, etaMinSec, etaMaxSec, leaseUntil, leaseLeftSec, activeJobId, storage, checkedAt }` — 켜지는 않는다. 떠 있는데 임대(lease)가 끝난 유휴 서버면 그 자리에서 내린다(`stopping`) |
+| `POST /api/splat/server/wake` | 자동 켜기(idempotent) — `ready` 면 바로, 꺼져 있으면 start 를 걸고 `starting`. 이미 기동 중이면 start 를 다시 부르지 않고 임대도 연장하지 않는다. 오류 `503 splat_not_configured` · `503 splat_power_unavailable`(SALAD_API_KEY 없음) · `502 splat_wake_failed` |
+| `POST /api/splat/server/reap` | 유휴 자동 끄기 — `laim-ws` Worker cron(`* * * * *`, 매분)이 부른다. 잡이 있으면 절대 끄지 않고(`job_active`), 없고 임대가 끝났으면 stop(`lease_expired`), 기동 중 임대(12분) 초과면 stop(`start_timeout`). 완료됐는데 아직 보관 전인 잡이 있으면 여기서 보관한다. 로그인 없이 불러도 안전(유휴일 때만 내림) |
+| `GET /api/splat/jobs` | 위에 `autoPower · storage(r2\|d1\|none) · serverReady` 추가 |
+| `POST /api/splat/jobs` | GPU `/health` 가 실패하면 Salad start 를 걸고 `503 { ok:false, code:'splat_waking', state, elapsed_sec, eta_min_sec, eta_max_sec, retry_after_sec:5 }` (구버전 앱에도 이 문구가 그대로 보인다). 성공하면 D1 `splat_jobs` 에 등록 |
+| `GET /api/splat/jobs/{id}` | 위에 `stored · storage · stopped` 추가. 보관된 잡은 GPU 가 꺼져 있어도 D1 만으로 `done` 을 답한다. `done` 을 처음 받으면 그 자리에서 보관(R2 또는 D1 대체) → 다른 활성 잡이 없으면 stop |
+| `GET /api/splat/jobs/{id}/result?format=splat\|ply` | 보관본(R2 → D1 대체)을 먼저 서빙 → GPU 가 꺼진 뒤에도 뷰어·내려받기 동작 |
+
+- **결과 영구 보관 (`_lib/splatStore.ts`)**:
+  - **R2 (권장)** — `SPLAT_RESULTS` 바인딩(`[[r2_buckets]] bucket_name="laim-splat-results"`, `wrangler.toml` 에 주석으로 준비). 키 `splat/<jobId>/room.splat` · `room.ply` · `meta.json`. R2 는 대시보드에서 카드 등록으로 구독을 켠 뒤 `npx wrangler r2 bucket create laim-splat-results` → 주석 해제 → 재배포.
+  - **D1 대체 보관 (지금 바로 동작)** — R2 바인딩이 없으면 같은 `DB` 에 `.splat` 만 1.2M 글자 base64 조각(`splat_result_chunks`)으로 나눠 보관한다. 무료 D1 DB 한도(500MB)를 지키려 최근 6건만 남기고 오래된 것은 지운다. `.ply` 와 12MB 넘는 `.splat` 은 대체 보관하지 않는다(`404 not_found · 이 결과는 .splat 만 보관돼 있어요`). R2 를 켜면 코드 변경 없이 R2 경로가 쓰인다.
+    - ⚠️ base64 변환은 V8 내장 `Uint8Array.toBase64/fromBase64` 를 써서 CPU 를 줄였지만(4.6MB ≈ 13ms · 12MB ≈ 15ms, JS 루프는 67~147ms), Workers Free CPU 한도(10ms/요청)에 가까워 한도 초과(Error 1102)를 만날 수 있다. 뷰어 로딩이 가끔 실패하면 R2 를 켜는 것이 답(스트림 서빙이라 CPU 거의 없음).
+  - 보관에 실패하면 GPU 를 끄지 않고 15분(`SPLAT_ARCHIVE_FAIL_GRACE_MS`)만 남겨 둔 뒤 reaper 가 정리한다. 잡이 실패하면 5분(`SPLAT_FAILURE_GRACE_MS`)만 남긴다.
+- **안전장치**: D1 `splat_server`(1행: 상태 · `awake_at` · `lease_until` · `stop_requested_at`) · `splat_jobs`(활성 잡 · `stored_at` · 보관 잠금 `archive_started_at`) · `splat_results` · `splat_result_chunks`. 스키마는 첫 요청에 `ensureSplatSchema()` 가 지연 생성(`migrations/0017_splat_autopower.sql` 은 기록용 · 멱등). 임대는 wake 때 12분, 업로드 시작 5분, 잡 등록 20분이며 **잡(queued/running)이 있으면 임대와 무관하게 절대 끄지 않는다**. 50분 넘게 갱신이 없는 잡은 '활성'으로 보지 않는다(서버 JOB_TIMEOUT 35분 + 여유).
+- **설정 추가 (Cloudflare Pages `laim-web` Production)** — `SALAD_API_KEY`(Secret, SaladCloud Public API 키 · vault `SALADCLOUD_API_KEY` 와 같은 값). 없으면 `autoPower:false` 가 되고 자동 켜기만 503 `splat_power_unavailable` — 수동으로 켜 둔 서버에서는 그대로 동작한다. 선택 변수: `SALAD_API_BASE`(기본 `https://api.salad.com/api/public`) · `SALAD_ORG`(laim) · `SALAD_PROJECT`(default) · `SALAD_GROUP`(laim-splat-gpu) · `SPLAT_DISABLE_ARCHIVE=1`(보관 끔, 테스트용).
+- **Worker cron**: `ws/wrangler.toml` 에 `[triggers] crons = ["* * * * *"]` · `ws/src/index.js` 의 `scheduled()` 가 `POST https://laim.co.kr/api/splat/server/reap` 을 부른다(주소는 `SPLAT_REAP_URL` secret 으로 바꿀 수 있다). Pages Functions 에는 cron trigger 가 없어서 이미 배포된 이 Worker 를 쓴다. `cd ws && npx wrangler deploy` 로 반영.
+- **검증**: 로컬 `wrangler pages dev` + 목 Salad/GPU(`tests/splat-autopower-mock.py` · `tests/splat-autopower-api-test.py`, 실행 `/workspace/tmp/splat-autopower-runlocal.sh 0|1`) — R2 없음(D1 대체) **53/53 + 키 없음 4/4**, 로컬 R2 바인딩 **53/53 + 4/4**.
+
+
 ---
 
 ## 홈 화면 구성 확장 — 생동감 모션 · 히어로 배너 · 메뉴 비주얼 (2026-12-26)

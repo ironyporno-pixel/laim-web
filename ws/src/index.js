@@ -117,6 +117,24 @@ export default {
     }
     return json({ ok: false, code: 'not_found', error: 'Not found' }, 404);
   },
+
+  /**
+   * cron(매분) — 걷며 3D 스캔 GPU(SaladCloud laim-splat-gpu) 유휴 자동 끄기.
+   *
+   *  Pages Functions 에는 cron trigger 가 없어서, 이미 배포돼 있는 이 Worker 의 cron 을 쓴다.
+   *  하는 일은 Pages Function `/api/splat/server/reap` 한 번 호출이 전부다 —
+   *  잡(queued/running)이 도는 중이면 절대 끄지 않고, 잡이 없고 임대(lease)가 끝났을 때만 Salad stop.
+   *  SALAD_API_KEY·임대·잡 상태는 전부 Pages 쪽(_lib/splatPower.ts · D1)에 있어 여기 옮기지 않는다.
+   */
+  async scheduled(event, env, ctx) {
+    const url = String(env.SPLAT_REAP_URL || 'https://laim.co.kr/api/splat/server/reap');
+    try {
+      const res = await fetch(url, { method: 'POST', headers: { Accept: 'application/json' } });
+      if (!res.ok) console.warn('[laim-ws] splat reap non-ok:', res.status);
+    } catch (err) {
+      console.error('[laim-ws] splat reap failed:', err && err.message ? err.message : err);
+    }
+  },
 };
 
 export class RoomHub {

@@ -17,6 +17,10 @@ Pages Functions 가 `ROOM_HUB` 바인딩으로 부릅니다.
   - 입구: `GET /api/call-ws?ticket=<1회용 티켓>&callId=<callId>` · workers.dev 예비 경로도 같은 경로(`/api/call-ws`)로 이 Worker 가 티켓과 `calls` 참여자·`status='active'` 를 직접 확인한다.
   - DO 는 소켓 2개(발신·수신)만 받고, 바이너리 프레임(16kHz·16bit·mono PCM 100ms=3200바이트)을 상대 소켓으로 그대로 중계한다. 텍스트 프레임은 `ping`/`pong` 만.
   - 연결 시 `ready` → `{type:'call-peers', count}` · 소켓이 끊기면 남은 한 명에게 `{type:'call-peer-left'}`. 통화 소켓은 attachment `{kind:'call'}` 로 채팅 소켓(`user:<id>`)과 구분한다.
+- **걷며 3D 스캔 GPU 유휴 자동 끄기 cron** (2026-12-26) — `[triggers] crons = ["* * * * *"]`(매분) + `scheduled()` 핸들러가 `POST https://laim.co.kr/api/splat/server/reap` 을 한 번 부른다.
+  - Pages Functions 에는 cron trigger 가 없어서 이미 배포된 이 Worker 의 cron 을 쓴다. 로직·키(`SALAD_API_KEY`)·임대·잡 상태는 전부 Pages 쪽(`functions/_lib/splatPower.ts` · D1)에 있고, 이 Worker 는 방아쇠만 당긴다.
+  - 잡(queued/running)이 실행 중이면 절대 끄지 않고, 잡이 없고 임대(lease)가 끝났거나 기동이 12분을 넘겼을 때만 SaladCloud `…/laim-splat-gpu/stop` 로 내린다.
+  - 부를 주소는 wrangler secret `SPLAT_REAP_URL` 로 바꿀 수 있다(테스트 목용).
 
 ## 배포
 

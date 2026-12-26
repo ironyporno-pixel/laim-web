@@ -52,6 +52,44 @@ export interface Env {
   SPLAT_API_TOKEN?: string;
   /** Modal 복원 서버 주소 (예: https://<워크스페이스>--laim-splat-gpu-api.modal.run). SPLAT_API_TOKEN 과 함께 설정 */
   SPLAT_API_URL?: string;
+  /** SaladCloud Public API 키 — 3D GPU 컨테이너 그룹(laim-splat-gpu) 자동 start/stop 에 쓴다. 비어 있으면 자동 전원 기능만 꺼진다 */
+  SALAD_API_KEY?: string;
+  /** SaladCloud API 주소 (기본 https://api.salad.com/api/public) — 로컬 목 테스트에서 바꾼다 */
+  SALAD_API_BASE?: string;
+  /** SaladCloud 조직 이름 (기본 laim) */
+  SALAD_ORG?: string;
+  /** SaladCloud 프로젝트 이름 (기본 default) */
+  SALAD_PROJECT?: string;
+  /** SaladCloud 컨테이너 그룹 이름 (기본 laim-splat-gpu) */
+  SALAD_GROUP?: string;
+  /** 3D 결과 영구 저장 R2 버킷 (바인딩 이름 SPLAT_RESULTS). 없으면 D1 분할 저장으로 자동 대체한다 */
+  SPLAT_RESULTS?: R2BucketLike;
+  /** D1 대체 저장을 끄고 싶을 때 '1' (테스트용) */
+  SPLAT_DISABLE_ARCHIVE?: string;
+}
+
+/** Cloudflare R2 바인딩 중 이 코드가 쓰는 메서드만 최소로 선언 (외부 의존성 없이 컴파일) */
+export interface R2ObjectBodyLike {
+  size?: number;
+  body?: ReadableStream<Uint8Array> | null;
+  arrayBuffer(): Promise<ArrayBuffer>;
+  text(): Promise<string>;
+}
+
+export interface R2BucketLike {
+  get(key: string): Promise<R2ObjectBodyLike | null>;
+  put(
+    key: string,
+    value: ArrayBuffer | ArrayBufferView | ReadableStream | string,
+    options?: { httpMetadata?: { contentType?: string }; customMetadata?: Record<string, string> },
+  ): Promise<unknown>;
+  head(key: string): Promise<{ size?: number } | null>;
+  delete(keys: string | string[]): Promise<void>;
+  list(options?: { prefix?: string; cursor?: string; limit?: number }): Promise<{
+    objects: { key: string; size?: number }[];
+    truncated?: boolean;
+    cursor?: string;
+  }>;
 }
 
 export interface PagesContext {

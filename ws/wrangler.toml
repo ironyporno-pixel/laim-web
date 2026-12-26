@@ -17,3 +17,11 @@ new_sqlite_classes = ["RoomHub"]
 binding = "DB"
 database_name = "laim-db"
 database_id = "f4e531f6-b6dc-4095-9dc8-aaba38e58246"
+
+# cron — 걷며 3D 스캔 GPU(SaladCloud laim-splat-gpu) 유휴 자동 끄기 (2026-12-26)
+# 매분(UTC 기준) Pages Function POST https://laim.co.kr/api/splat/server/reap 을 부른다.
+#  · 잡(queued/running)이 실행 중이면 절대 끄지 않고, 잡이 없고 임대가 끝났을 때만 Salad stop
+#  · Pages Functions 에는 cron trigger 가 없어서 이미 배포된 이 Worker 의 cron 을 쓴다
+#  · 주소를 바꾸려면 wrangler secret 으로 SPLAT_REAP_URL 을 넣는다
+[triggers]
+crons = ["* * * * *"]

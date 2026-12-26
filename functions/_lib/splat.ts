@@ -27,7 +27,9 @@ export function splatConfig(env: Env): SplatConfig | null {
   const rawBase = String(env.SPLAT_API_URL ?? '').trim();
   if (!token || !rawBase) return null;
   const baseUrl = rawBase.replace(/\/+$/, '');
-  if (!/^https:\/\/[a-z0-9.-]+/i.test(baseUrl)) return null;
+  // 운영은 https 만 — 로컬 목 테스트(wrangler pages dev)에서는 http://127.0.0.1 · localhost 허용
+  const isLocalHttp = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i.test(baseUrl);
+  if (!/^https:\/\/[a-z0-9.-]+/i.test(baseUrl) && !isLocalHttp) return null;
   return { token, baseUrl };
 }
 
