@@ -46,6 +46,8 @@ export interface Env {
   ADMIN_PHONES?: string;
   /** 현장 정보 자동 수집용 토큰 — POST /api/info/ingest 의 x-ingest-token 헤더와 비교한다. 비어 있으면 수집 API 가 503 */
   INFO_INGEST_TOKEN?: string;
+  /** Gemini API 키 (Google AI Studio) — POST /api/mapping/diagnose 의 투사 사진 AI 진단에 쓴다. 비어 있으면 503 ai_not_configured */
+  GEMINI_API_KEY?: string;
 }
 
 export interface PagesContext {

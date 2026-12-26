@@ -235,3 +235,20 @@ wrangler d1 execute laim-db --remote --command "SELECT COUNT(*) FROM users"
   - **상담 정리**의 `상담 내용 정리하기`: `parseConsultation(text, { scan })` — 상담 메모에 평형·면적이 없으면 스캔 값으로 평형(`4.6평형 (15.1㎡)` 형식)·평당 추정 기준을 채운다. 메모에 직접 적은 평형이 있으면 그쪽이 우선. 평형·면적 정규식이 소수(`17.5평`, `56.2㎡`)를 읽도록 넓어졌다.
   - **견적 다듬기(STEP 2)**: 견적 초안에 `scan` 이 붙어 있으면 스캔 카드(치수 요약 · `평형에 넣기` · `이 견적에서 스캔 치수 빼기`)가 보인다. `scan` 은 `normalizeQuote`·보관함 저장·발행 payload 를 그대로 따라간다.
 - **검증**: 390×844 헤드리스 크롬 스모크 32개 통과(체험 모드 · 관리자 세션 모의 `/api/quote-admin/me` · 기존 샘플 상담 분석 34평형/6,320만원 회귀 포함, 콘솔 오류 0). 스크린샷: `/workspace/tmp/quote-shots/`.
+
+---
+
+## 프로젝터 매핑 사진 AI 진단 (Gemini Vision, 2026-12-26)
+
+매핑 도구(`도구 → 매핑`)가 현장에서 찍은 프로젝터 투사 사진을 보내면, Gemini 가 어긋난 부분과 손으로 조정할 동작을 한국어 코치 문장으로 돌려주는 API다.
+
+| 메서드 · 경로 | 설명 |
+| --- | --- |
+| `POST /api/mapping/diagnose` | 본문 `{ imageBase64, mimeType?, context? }` → `{ ok:true, status, summary, speech, steps, blendTip, model, latencyMs }` |
+
+- **입력**: `imageBase64` 는 순수 base64 또는 `data:image/png;base64,…` data URL(자동 제거, data URL 의 MIME 도 인식). 6MB(base64 문자) 초과는 413. `mimeType` 은 `image/jpeg` · `image/png` · `image/webp`(기본 `image/jpeg`, `image/jpg` 허용).
+- **`context`(선택)**: `{ projectors: '1'|'2h'|'2v', wallType: 'flat'|'corner'|'curved', symptom?, overlapPct?(0~60), gamma?(1~3.2), note? }` — 2대(`2h` 가로 · `2v` 세로)면 A 고정·B 조절로 안내하고, 기하가 맞기 전에는 Soft Edge 를 끄게 안내한다.
+- **응답**: `status` 는 `aligned` | `needs_adjust` | `retake`, `summary` 한 줄 진단(40자 이내), `speech` 귀로 듣고 바로 손이 움직이는 1~2문장 존댓말, `steps` 최대 3개 `[{ target, action, reason }]`, `blendTip` 엣지 블렌딩·감마(기본 2.2) 한 줄 팁. 사진이 너무 어둡거나 흔들리면 지어내지 않고 `retake` 로 안내한다.
+- **오류**: `400 bad_request`(본문·형식·context 검증) · `413 payload_too_large` · `405 method_not_allowed` · `429 too_many_requests`(같은 IP 10분 20회) · `502 ai_failed/ai_unreachable/ai_timeout/ai_invalid_response/ai_blocked/ai_rate_limited` · `503 ai_not_configured`(`GEMINI_API_KEY` 미설정 — 다른 기능은 영향 없음).
+- **모델 · 키**: 기본 `gemini-3.5-flash-lite` (`gemini-2.5-flash` 는 신규 사용자에 404 `no longer available to new users` 로 막혀 있어 Google 이 권고한 대체 모델 사용). `GEMINI_API_KEY` 는 Cloudflare Pages `laim-web` production Secret(`secret_text`)으로만 두고, 로그·오류 응답에 키를 남기지 않는다.
+- **호출 예**(앱): `POST https://laim.co.kr/api/mapping/diagnose`, `Content-Type: application/json`, `{ "imageBase64": "data:image/jpeg;base64,…", "context": { "projectors": "2h", "wallType": "flat" } }` → 3초 안팍에 위 JSON 응답. CORS 는 기존 `/api/*` 규칙 그대로다.
