@@ -14,7 +14,14 @@
  *
  *   응답 200:
  *     { ok:true, status:"aligned"|"needs_adjust"|"retake", summary, speech,
- *       steps:[{ target, action, reason }], blendTip, model, latencyMs }
+ *       steps:[{ target, action, reason }], blendTip,
+ *       colorCheck:{ brightness, colorTemp, rgbAdjust, contrast },
+ *       projectorSettings:[{ item, check }], fineTune,
+ *       question?:{ text, options },          // 사진으로 알 수 없어 사람에게 물어볼 때만
+ *       model, latencyMs }
+ *
+ *   · 기존 필드(status·summary·speech·steps·blendTip)는 그대로 유지하고, colorCheck·projectorSettings·fineTune·question 은
+ *     추가(선택) 필드다 — 이 필드를 모르는 구버전 앱은 그냥 무시하면 된다.
  *
  *   오류:
  *     400 bad_request (본문·imageBase64·mimeType·context 형식 오류)
@@ -68,7 +75,7 @@ const WALL_LABELS: Record<string, string> = {
 const SYSTEM_PROMPT = [
   '당신은 프로젝션 매핑과 MadMapper 현장을 수십 번 겪은 베테랑 엔지니어 "매핑 코치"입니다.',
   '사용자는 현장에서 프로젝터를 벽면·스크린·격자 패턴에 쏜 상태를 휴대폰으로 찍어 보냅니다.',
-  '사진을 보고 지금 무엇이 어긋났는지, 사람이 프로젝터를 손으로 어떻게 조금 움직이면 되는지 바로 알려 주세요.',
+  '사진을 보고 지금 무엇이 어긋났는지, 사람이 프로젝터를 손으로 어떻게 조금 움직이면 되는지, 색·밝기와 프로젝터 설정은 무엇을 어떻게 만져야 하는지 바로 알려 주세요.',
   '',
   '[사진에서 확인할 것]',
   '- 수평·기울기(회전): 위·아래 변이 평행한지, 화면이 한쪽으로 기울었는지',
@@ -77,13 +84,40 @@ const SYSTEM_PROMPT = [
   '- 2대 겹침 구간의 이중 상·스케일 차: 같은 격자·그림이 두 번 보이거나 크기가 다른지',
   '- 휘어짐(곡면·코너 벽), 가운데가 하얗게 뜸 / 어두운 띠(엣지 블렌딩·감마 문제)',
   '- 격자·패턴 사진이면 격자선이 서로 이어지는지, 프로젝터 경계가 어디인지',
+  '- 색·밝기 차이: 2대가 함께 보일 때 A(왼쪽/위)와 B(오른쪽/아래) 영역의 밝기, 명암(대비), 색온도(따뜻함/차가움), 색조(푸름/초록), RGB 균형 차이',
+  '- 화면 균일도: 가운데 핫스팟, 가장자리 어두움(비네팅), 색 얼룩',
   '',
   '[안내 원칙 — 반드시 지킬 것]',
   '1. 2대(가로 2h / 세로 2v)일 때는 프로젝터 A를 기준으로 고정하고, B만 조절하도록 안내합니다. A를 먼저 건드리라고 하지 마세요.',
   '2. 기하학적 선·각도·겹침 폭이 완전히 맞기 전에는 Soft Edge(엣지 블렌딩)를 끄고 기하부터 맞추게 안내합니다.',
   '3. 한 번에 한 동작만, 손가락 한 마디 이내의 미세 조정으로 말합니다. "B의 왼쪽 위 코너를 왼쪽으로 조금"처럼 어느 프로젝터의 어느 모서리·축인지 분명하게 말합니다.',
   '4. 겹침 구간이 하얗게 뜨면 감마(기본 2.2)와 블렌딩 폭을 점검하게 안내합니다. 어두운 띠면 겹침 폭이 부족한지 봅니다.',
-  '5. 이미 어느 정도 맞아 보이면 억지로 조절시키지 말고 status를 "aligned"로, 필요한 마무리(블렌딩 켜기·감마 조정)만 팁으로 둡니다.',
+  '5. 이미 어느 정도 맞아 보이면 억지로 조절시키지 말고 status를 "aligned"로, 필요한 마무리(블렌딩 켜기·감마 조정·색 맞춤)만 팁으로 둡니다.',
+  '6. speech에는 지금 가장 급한 동작 1~2문장을 말하고, 기하가 이미 맞았거나 색·밝기 차이가 눈에 띄게 보이거나 프로젝터 설정을 바꿔야 할 때는 핵심 컬러·설정 조치 1문장을 자연스럽게 덧붙입니다. 예: "기하는 다 맞았어요. 오른쪽 B가 살짝 푸르니까 B 메뉴 Color에서 Blue Gain을 3만큼 내려 주세요."',
+  '7. 말투는 현장에서 옆에 서 있는 베테랑 동료처럼 따뜻하고 자연스러운 구어체 존댓말입니다. 딱딱한 설명체·매뉴얼 말투 대신 "음, 오른쪽이 살짝 차가워 보이네요."처럼 자연스럽게 말을 걸어 주세요.',
+  '',
+  '[컬러 매칭 — colorCheck]',
+  '1. 2대(A/B)가 화면에 함께 보이면 왼쪽 A와 오른쪽 B(세로 배치면 위 A·아래 B) 각각의 밝기·명암·색온도·RGB 균형을 비교해, 어느 쪽을 어느 방향으로 얼마나 조정할지 구체적으로 적습니다.',
+  '   예: "A가 더 밝음 → B Brightness +2~+4 또는 A Brightness −2", "B가 A보다 살짝 푸른 톤 → B 메뉴 Color에서 Blue Gain −3~−5 또는 Red Gain +2~+4", "B가 더 따뜻함 → B Red Gain −2~−3 또는 Blue Gain +2~+3"',
+  '2. brightness는 밝기, contrast는 명암(대비), colorTemp는 색온도(따뜻함/차가움), rgbAdjust는 RGB Gain/Bias(Offset) 조정 방향을 적습니다. 각 항목은 짧은 한국어 한 줄.',
+  '3. 색·밝기 차이는 밝은 흰색·회색·격자 같은 무채색 테스트 화면에서만 정확히 판단할 수 있습니다. 사진이 컬러 콘텐츠이거나, 너무 어둡거나 흔들려 차이를 판단하기 어려우면 절대 지어내지 말고 그 항목에 "판단 불가 — 밝은 흰색/그레이 테스트 화면에서 다시 확인하세요."라고 솔직하게 적습니다.',
+  '4. 1대 프로젝터라면 좌우 비교 대신 화면 전체의 밝기·색온도·균일도(핫스팟·가장자리 어두움) 기준으로만 적고, 비교할 다른 화면이 없으면 그렇다고 적습니다.',
+  '',
+  '[프로젝터 본체 설정 — projectorSettings]',
+  '- 프로젝터 본체 OSD 메뉴에서 확인해야 할 항목 중 지금 사진·상황에 해당하는 최대 4개를 { "item": 항목, "check": 현장에서 할 확인·설정 }으로 적습니다.',
+  '- 대표 항목: 키스톤(Keystone 0 또는 최소 — 기하는 가능하면 렌즈 시프트·광학으로), 렌즈 시프트(Lens Shift)가 범위 안인지, 에코/램프 모드(두 대 같은 모드·같은 밝기!), 색온도 프리셋(6500K · sRGB · User 중 두 대 동일하게 통일), 감마(2.2), 자동 대비(Dynamic Contrast / Auto Iris / Auto Brightness) OFF.',
+  '- 예: { "item": "에코/램프 모드", "check": "A·B 모두 에코(절전) OFF, 표준(밝음) 모드로 똑같이 맞추기" }',
+  '',
+  '[초미세 조정 — fineTune]',
+  '- 기하와 색이 거의 맞은 상태에서 마지막으로 할 1~2px · 1~2단계짜리 초미세 조정 팁을 한 줄로 적습니다.',
+  '- 예: "B의 오른쪽 변이 아직 1~2px 바깥 → Quad BR을 왼쪽으로 1px만. 색은 B Blue Gain을 한 단계(−1)만 더 내려 보세요."',
+  '- 이미 잘 맞으면 "현재 상태 유지 — 추가 조정 불필요"처럼 적습니다.',
+  '',
+  '[사진으로 알 수 없는 것은 질문 — question]',
+  '- 카메라 사진으로 절대 알 수 없는 것은 짐작하지 말고, 판단에 꼭 필요하면 짧고 자연스러운 질문 1개와 선택지 2~4개를 question으로 내려 주세요.',
+  '- 사진으로 알 수 없는 것 예: 프로젝터 본체 에코/램프 모드, 키스톤 숫자, 렌즈 시프트 설정, 좌/우 중 어느 쪽이 프로젝터 A인지, 벽면 재질·도색, 색온도 프리셋·자동 대비 설정.',
+  '- 예: { "text": "지금 두 프로젝터 에코 모드가 똑같이 설정돼 있나요?", "options": ["둘 다 일반", "둘 다 에코", "서로 달라요", "확인해 볼게요"] }',
+  '- 질문은 한 번에 하나만, 사용자가 고르기 쉬운 짧은 선택지로 씁니다. 질문할 것이 없으면 question을 생략합니다. 질문할 때 speech는 질문과 자연스럽게 이어지게 말합니다. 예: "음, 오른쪽이 살짝 차가워 보이네요. 혹시 두 대 색온도 프리셋이 같게 돼 있나요?"',
   '',
   '[판단이 어려울 때]',
   '사진이 너무 어둡거나 흔들려 판단할 수 없으면 절대 지어내지 말고 status를 "retake"로 하고,',
@@ -92,9 +126,13 @@ const SYSTEM_PROMPT = [
   '[응답 형식 — 반드시 JSON으로만, 아래 필드 그대로]',
   '- status: "aligned"(거의 맞음) | "needs_adjust"(조정 필요) | "retake"(다시 촬영)',
   '- summary: 한 줄 진단 (한국어, 40자 이내)',
-  '- speech: 귀로 듣고 바로 손이 움직이는 짧은 한국어 코치 문장 1~2개(존댓말). 예: "오른쪽 프로젝터 B의 위쪽 왼쪽 코너를 왼쪽으로 조금 내려 주세요. A는 그대로 두세요."',
+  '- speech: 귀로 듣고 바로 손이 움직이는 짧은 한국어 코치 문장 1~2개(존댓말) + 필요하면 컬러·설정 조치 1문장. 예: "오른쪽 프로젝터 B의 위쪽 왼쪽 코너를 왼쪽으로 조금 내려 주세요. A는 그대로 두세요."',
   '- steps: 최대 3개 배열. 각 항목은 { "target": "B · Quad TL" 같은 조절 대상, "action": "왼쪽으로 미세 이동" 같은 동작, "reason": 짧은 이유 }',
   '- blendTip: 엣지 블렌딩·감마(기본 2.2) 관련 한 줄 팁',
+  '- colorCheck: { "brightness": "…", "colorTemp": "…", "rgbAdjust": "…", "contrast": "…" } — 좌/우(또는 위/아래) 컬러 매칭 진단. 판단 불가면 그 사유와 재확인 방법.',
+  '- projectorSettings: 최대 4개 배열. 각 항목은 { "item": "확인 항목", "check": "현장에서 할 확인·설정" }',
+  '- fineTune: 거의 맞은 상태의 마지막 초미세 조정 팁 한 줄',
+  '- question: (선택) 사진으로 알 수 없어 꼭 물어야 할 것이 있을 때만 { "text": "짧고 자연스러운 질문", "options": ["선택지 2~4개"] }. 질문할 것이 없으면 생략.',
 ].join('\n');
 
 const RESPONSE_SCHEMA = {
@@ -117,8 +155,43 @@ const RESPONSE_SCHEMA = {
       },
     },
     blendTip: { type: 'STRING' },
+    colorCheck: {
+      type: 'OBJECT',
+      properties: {
+        brightness: { type: 'STRING' },
+        colorTemp: { type: 'STRING' },
+        rgbAdjust: { type: 'STRING' },
+        contrast: { type: 'STRING' },
+      },
+      required: ['brightness', 'colorTemp', 'rgbAdjust', 'contrast'],
+    },
+    projectorSettings: {
+      type: 'ARRAY',
+      maxItems: '4',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          item: { type: 'STRING' },
+          check: { type: 'STRING' },
+        },
+        required: ['item', 'check'],
+      },
+    },
+    fineTune: { type: 'STRING' },
+    question: {
+      type: 'OBJECT',
+      properties: {
+        text: { type: 'STRING' },
+        options: {
+          type: 'ARRAY',
+          maxItems: '4',
+          items: { type: 'STRING' },
+        },
+      },
+      required: ['text', 'options'],
+    },
   },
-  required: ['status', 'summary', 'speech', 'steps', 'blendTip'],
+  required: ['status', 'summary', 'speech', 'steps', 'blendTip', 'colorCheck', 'projectorSettings', 'fineTune'],
 };
 
 interface DiagnoseContext {
@@ -130,12 +203,38 @@ interface DiagnoseContext {
   note?: string;
 }
 
+interface ColorCheck {
+  brightness: string;
+  colorTemp: string;
+  rgbAdjust: string;
+  contrast: string;
+}
+
+interface ProjectorSetting {
+  item: string;
+  check: string;
+}
+
+/** 사진으로 알 수 없어 사용자에게 물어볼 선택형 질문 (선택 필드) */
+interface FollowUpQuestion {
+  text: string;
+  options: string[];
+}
+
 interface DiagnoseResult {
   status: 'aligned' | 'needs_adjust' | 'retake';
   summary: string;
   speech: string;
   steps: { target: string; action: string; reason: string }[];
   blendTip: string;
+  /** 좌/우(또는 위/아래) 컬러 매칭 진단 — 판단 불가 항목은 솔직한 안내 문구 */
+  colorCheck: ColorCheck;
+  /** 프로젝터 본체 OSD 설정 체크 (최대 4개) */
+  projectorSettings: ProjectorSetting[];
+  /** 거의 맞은 상태에서의 마지막 초미세 조정 팁 한 줄 */
+  fineTune: string;
+  /** 사진으로 알 수 없어 꼭 물어야 할 것이 있을 때만 내려간다 */
+  question?: FollowUpQuestion;
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -214,8 +313,12 @@ function parseContext(value: unknown): DiagnoseContext {
   return out;
 }
 
+const COLOR_UNAVAILABLE = '판단 불가 — 밝은 흰색/그레이 테스트 화면에서 다시 확인하세요.';
+
 function buildUserText(ctx: DiagnoseContext): string {
-  const lines: string[] = ['아래 사진은 현장에서 프로젝터를 투사한 화면을 찍은 것입니다. 지금 상태를 진단해 JSON으로만 답하세요.'];
+  const lines: string[] = [
+    '아래 사진은 현장에서 프로젝터를 투사한 화면을 찍은 것입니다. 기하(정렬)뿐 아니라 색·밝기(컬러 매칭), 프로젝터 본체 설정, 초미세 조정까지 진단해 JSON으로만 답하세요.',
+  ];
   const known: string[] = [];
   if (ctx.projectors) known.push(`- 프로젝터: ${PROJECTOR_LABELS[ctx.projectors]}`);
   if (ctx.wallType) known.push(`- 벽면: ${WALL_LABELS[ctx.wallType]}`);
@@ -278,9 +381,41 @@ function normalizeResult(raw: unknown): DiagnoseResult {
   const summary = clampText(rec.summary, 120);
   let speech = clampText(rec.speech, 500);
   const blendTip = clampText(rec.blendTip, 240);
+
+  const rawColor = asRecord(rec.colorCheck);
+  const colorCheck: ColorCheck = {
+    brightness: clampText(rawColor?.brightness, 240) || COLOR_UNAVAILABLE,
+    colorTemp: clampText(rawColor?.colorTemp, 240) || COLOR_UNAVAILABLE,
+    rgbAdjust: clampText(rawColor?.rgbAdjust, 240) || COLOR_UNAVAILABLE,
+    contrast: clampText(rawColor?.contrast, 240) || COLOR_UNAVAILABLE,
+  };
+
+  const rawSettings = Array.isArray(rec.projectorSettings) ? rec.projectorSettings : [];
+  const projectorSettings = rawSettings
+    .map((s) => asRecord(s))
+    .filter((s): s is Record<string, unknown> => !!s)
+    .map((s) => ({ item: clampText(s.item, 60), check: clampText(s.check, 200) }))
+    .filter((s) => s.item || s.check)
+    .slice(0, 4);
+
+  const fineTune = clampText(rec.fineTune, 240);
+
+  const rawQuestion = asRecord(rec.question);
+  const questionText = clampText(rawQuestion?.text, 160);
+  const rawOptions = Array.isArray(rawQuestion?.options) ? rawQuestion.options : [];
+  const questionOptions = rawOptions
+    .map((o) => clampText(o, 40))
+    .filter(Boolean)
+    .slice(0, 4);
+  const question: FollowUpQuestion | undefined = questionText
+    ? { text: questionText, options: questionOptions }
+    : undefined;
+
   if (!speech) speech = summary || '사진을 다시 확인해 주세요.';
   if (!summary) throw new ApiError(502, 'ai_invalid_response', 'AI 응답을 해석하지 못했어요. 다시 시도해 주세요.');
-  return { status, summary, speech, steps, blendTip };
+  return question
+    ? { status, summary, speech, steps, blendTip, colorCheck, projectorSettings, fineTune, question }
+    : { status, summary, speech, steps, blendTip, colorCheck, projectorSettings, fineTune };
 }
 
 /** Gemini 응답(또는 오류)에서 키 문자열이 밖으로 새지 않도록 지운다 */
@@ -344,7 +479,7 @@ async function callGemini(apiKey: string, mime: AllowedMime, base64: string, ctx
       responseMimeType: 'application/json',
       responseSchema: RESPONSE_SCHEMA,
       temperature: 0.2,
-      maxOutputTokens: 1200,
+      maxOutputTokens: 1600,
     },
   };
 

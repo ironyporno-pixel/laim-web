@@ -244,11 +244,18 @@ wrangler d1 execute laim-db --remote --command "SELECT COUNT(*) FROM users"
 
 | 메서드 · 경로 | 설명 |
 | --- | --- |
-| `POST /api/mapping/diagnose` | 본문 `{ imageBase64, mimeType?, context? }` → `{ ok:true, status, summary, speech, steps, blendTip, model, latencyMs }` |
+| `POST /api/mapping/diagnose` | 본문 `{ imageBase64, mimeType?, context? }` → `{ ok:true, status, summary, speech, steps, blendTip, colorCheck, projectorSettings, fineTune, question?, model, latencyMs }` |
+| `POST /api/mapping/live-token` | 본문 `{ context? }` → 15분 일회용 Gemini Live 임시 토큰 `{ ok:true, token, model, wsUrl, expireTime, newSessionExpireTime, expiresInSec, newSessionExpiresInSec, systemInstruction, setupLocked, latencyMs }` |
 
 - **입력**: `imageBase64` 는 순수 base64 또는 `data:image/png;base64,…` data URL(자동 제거, data URL 의 MIME 도 인식). 6MB(base64 문자) 초과는 413. `mimeType` 은 `image/jpeg` · `image/png` · `image/webp`(기본 `image/jpeg`, `image/jpg` 허용).
 - **`context`(선택)**: `{ projectors: '1'|'2h'|'2v', wallType: 'flat'|'corner'|'curved', symptom?, overlapPct?(0~60), gamma?(1~3.2), note? }` — 2대(`2h` 가로 · `2v` 세로)면 A 고정·B 조절로 안내하고, 기하가 맞기 전에는 Soft Edge 를 끄게 안내한다.
-- **응답**: `status` 는 `aligned` | `needs_adjust` | `retake`, `summary` 한 줄 진단(40자 이내), `speech` 귀로 듣고 바로 손이 움직이는 1~2문장 존댓말, `steps` 최대 3개 `[{ target, action, reason }]`, `blendTip` 엣지 블렌딩·감마(기본 2.2) 한 줄 팁. 사진이 너무 어둡거나 흔들리면 지어내지 않고 `retake` 로 안내한다.
+- **응답**: `status` 는 `aligned` | `needs_adjust` | `retake`, `summary` 한 줄 진단(40자 이내), `speech` 귀로 듣고 바로 손이 움직이는 1~2문장 존댓말(+ 필요하면 컬러·설정 조치 1문장), `steps` 최대 3개 `[{ target, action, reason }]`, `blendTip` 엣지 블렌딩·감마(기본 2.2) 한 줄 팁. 사진이 너무 어둡거나 흔들리면 지어내지 않고 `retake` 로 안내한다.
+- **추가(선택) 필드 — 2026-12-26 업그레이드** (기존 `status/summary/speech/steps/blendTip` 은 그대로, 모르는 앱은 무시하면 된다):
+  - `colorCheck`: `{ brightness, colorTemp, rgbAdjust, contrast }` — 2대(A/B) 좌·우(또는 위·아래) 밝기·명암·색온도·RGB Gain/Bias 조정 방향. 판단이 어려우면 `"판단 불가 — 밝은 흰색/그레이 테스트 화면에서 다시 확인하세요."`
+  - `projectorSettings`: 최대 4개 `[{ item, check }]` — 프로젝터 본체 OSD 체크(키스톤 0/최소·렌즈 시프트·에코/램프 모드 두 대 동일·색온도 프리셋 통일·감마 2.2·자동 대비 OFF 등)
+  - `fineTune`: 거의 맞은 상태에서의 마지막 1~2px·1~2단계 초미세 조정 팁 한 줄
+  - `question?`: `{ text, options: [2~4개] }` — 사진으로 알 수 없는 것(에코 모드·키스톤 숫자·어느 쪽이 A인지 등)을 짐작하지 않고 물어볼 때만. 없으면 생략.
+- **실시간 음성 코치**: `POST /api/mapping/live-token` 이 `systemInstruction` 에 같은 원칙(프로젝터 설정 체크·좌/우 컬러 매칭·1~2단계 초미세 조정, 안 보이는 것은 추측하지 않고 / 짧게 질문하며 대화)을 담아 15분 일회용 토큰에 잠근다.
 - **오류**: `400 bad_request`(본문·형식·context 검증) · `413 payload_too_large` · `405 method_not_allowed` · `429 too_many_requests`(같은 IP 10분 20회) · `502 ai_failed/ai_unreachable/ai_timeout/ai_invalid_response/ai_blocked/ai_rate_limited` · `503 ai_not_configured`(`GEMINI_API_KEY` 미설정 — 다른 기능은 영향 없음).
 - **모델 · 키**: 기본 `gemini-3.5-flash-lite` (`gemini-2.5-flash` 는 신규 사용자에 404 `no longer available to new users` 로 막혀 있어 Google 이 권고한 대체 모델 사용). `GEMINI_API_KEY` 는 Cloudflare Pages `laim-web` production Secret(`secret_text`)으로만 두고, 로그·오류 응답에 키를 남기지 않는다.
 - **호출 예**(앱): `POST https://laim.co.kr/api/mapping/diagnose`, `Content-Type: application/json`, `{ "imageBase64": "data:image/jpeg;base64,…", "context": { "projectors": "2h", "wallType": "flat" } }` → 3초 안팍에 위 JSON 응답. CORS 는 기존 `/api/*` 규칙 그대로다.
