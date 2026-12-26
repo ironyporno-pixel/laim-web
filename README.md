@@ -273,7 +273,7 @@ wrangler d1 execute laim-db --remote --command "SELECT COUNT(*) FROM users"
 | `POST /api/splat/jobs` | `multipart/form-data`: `images` 파일 1~120장(JPEG/PNG/WebP, 장당 25MB, 전체 80MB 이하) + `quality=fast\|standard\|quality` → Modal `POST /jobs` 로 그대로 전달 → `202 { ok:true, job_id(24hex), status, poll_interval_sec, status_url, result_url }` |
 | `GET /api/splat/jobs/{id}` | 잡 상태 — `{ ok, job_id, status:queued\|running\|done\|failed, stage:extracting\|colmap\|training\|exporting, progress(0~1), error, gaussians, result_url, result_url_ply, created_at, finished_at }` (Modal 응답의 결과 주소를 이 프록시 주소로 바꿔 내려 준다) |
 | `GET /api/splat/jobs/{id}/result?format=splat\|ply` | 완성된 `.splat`(32B/개) / `.ply` 스트림 — 뷰어가 같은 출처에서 fetch (끝나기 전 409 `splat_not_ready`, 없으면 404) |
-| `GET /splat/viewer.html?job={id}&v=1` | 정적 WebGL2 가우시안 뷰어 (CDN 의존 0, `viewer_test.html` 개선판). `?job=` 이 있으면 그 잡의 결과를 바로 연다 (`?embed=1`: 샘플·파일열기 버튼 숨김) |
+| `GET /splat/viewer?job={id}&v=1` | 정적 WebGL2 가우시안 뷰어 (CDN 의존 0, `viewer_test.html` 개선판 · 파일은 `splat/viewer.html`, Cloudflare Pages 가 `.html` → `/splat/viewer` 로 308 리다이렉트하므로 앱은 `/splat/viewer` 를 쓴다). `?job=` 이 있으면 그 잡의 결과를 바로 연다 (`?embed=1`: 샘플·파일열기 버튼 숨김) |
 
 - **설정 (Cloudflare Pages `laim-web` → Settings → Variables and Secrets, Production)** — 이 두 개가 없으면 `/api/splat/*` 는 503 `splat_not_configured` 를 돌려주고 앱은 "3D 복원 서버가 아직 준비 중" 안내만 띄운다(다른 기능은 영향 없음):
   1. `SPLAT_API_TOKEN` (Secret) — Modal Secret `laim-splat-api` 의 `SPLAT_API_TOKEN` 과 같은 값 (Modal `POST /jobs` 의 `Authorization: Bearer` 토큰)
