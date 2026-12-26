@@ -16,6 +16,7 @@
  *  · verification_requests                            — 사업자/자격 인증 서류 접수
  *  · user_blocks                                      — 차단 목록
  *  · community_posts                                  — 커뮤니티 글
+ *  · info_items                                       — 현장 정보 헤드라인 (자격증 · 교육 · 훈련 · 채용 · 정책)
  */
 
 import type { D1Database } from './types';
@@ -40,6 +41,13 @@ async function ensureColumns(db: D1Database, table: string, cols: [string, strin
 }
 
 const DDL: string[] = [
+  // ── 설정 (스킨 · 홈 화면 구성) — migrations/0003, 0015 ──
+  `CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+
   // ── 관리자 작업 로그 ──
   `CREATE TABLE IF NOT EXISTS admin_logs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -102,6 +110,22 @@ const DDL: string[] = [
   )`,
   'CREATE INDEX IF NOT EXISTS idx_community_posts_created ON community_posts(created_at DESC)',
   'CREATE INDEX IF NOT EXISTS idx_community_posts_author ON community_posts(author_id, created_at DESC)',
+
+  // ── 현장 정보 헤드라인 (migrations/0014_info_items.sql) ──
+  `CREATE TABLE IF NOT EXISTS info_items (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    summary TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT '교육' CHECK (category IN ('자격증', '교육', '훈련', '채용', '정책')),
+    source TEXT NOT NULL DEFAULT '',
+    url TEXT NOT NULL,
+    published_at TEXT NOT NULL DEFAULT '',
+    pinned INTEGER NOT NULL DEFAULT 0,
+    hidden INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  )`,
+  'CREATE UNIQUE INDEX IF NOT EXISTS idx_info_items_url ON info_items(url)',
+  'CREATE INDEX IF NOT EXISTS idx_info_items_created ON info_items(created_at DESC)',
 ];
 
 /** 확장 스키마 보강 — 격리 프로세스당 한 번만 실제로 확인한다 */

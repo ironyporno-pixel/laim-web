@@ -713,6 +713,18 @@
     });
   });
 
+  // 주소 끝 해시(예: /tools/#pay)로 들어오면 그 도구 탭을 바로 연다 — 라임 홈 '도구 추천' 카드 링크
+  function openToolFromHash(){
+    var key = '';
+    try { key = String(location.hash || '').replace(/^#/, ''); } catch (e){ key = ''; }
+    if (!key) return;
+    var hit = null;
+    $$('.tab').forEach(function(b){ if (b.getAttribute('data-tab') === key) hit = b; });
+    if (hit) hit.click();
+  }
+  openToolFromHash();
+  window.addEventListener('hashchange', openToolFromHash);
+
   // ★ 0. 현장 워터마크 캠
   var wmCanvas = $('#wmCanvas'), wmCtx = wmCanvas.getContext('2d');
   var wmImg = null, wmPos = 'bl';

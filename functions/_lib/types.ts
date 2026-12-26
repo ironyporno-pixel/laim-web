@@ -44,6 +44,8 @@ export interface Env {
   CF_PAGES_COMMIT_SHA?: string;
   /** 관리자 휴대폰 번호(쉼표 구분). 비어 있으면 대표 번호 01094978540 */
   ADMIN_PHONES?: string;
+  /** 현장 정보 자동 수집용 토큰 — POST /api/info/ingest 의 x-ingest-token 헤더와 비교한다. 비어 있으면 수집 API 가 503 */
+  INFO_INGEST_TOKEN?: string;
 }
 
 export interface PagesContext {

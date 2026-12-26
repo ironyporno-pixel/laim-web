@@ -495,6 +495,48 @@ select.input{appearance:none;-webkit-appearance:none;background-image:url("data:
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
 }
 
+/* ---------- 홈 섹션 · 오늘의 현장 정보(헤드라인) · 도구 추천 · 커뮤니티 최신 ---------- */
+.home-sec{scroll-margin-top:72px}
+.info-list{display:flex;flex-direction:column;gap:10px}
+.hcard{display:block;position:relative;padding:16px 16px 14px;border-radius:18px;background:var(--surface);border:1px solid var(--line);color:var(--ink);text-decoration:none;transition:border-color .15s,background .15s,transform .12s var(--ease)}
+.hcard:active{background:var(--surface-2);transform:scale(.99)}
+.hcard.pin{border-color:var(--lime-line);box-shadow:inset 3px 0 0 var(--lime)}
+.hcard .htop{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.hcard .hcat{display:inline-flex;align-items:center;height:27px;padding:0 11px;border-radius:999px;background:var(--lime-dim);border:1px solid var(--lime-line);color:var(--lime-ink);font-size:13px;font-weight:800;letter-spacing:-.1px;white-space:nowrap}
+.hcard .hpin{display:inline-flex;align-items:center;height:27px;padding:0 10px;border-radius:999px;background:var(--lime);color:var(--on-lime);font-size:12.5px;font-weight:800;flex:none}
+.hcard .htitle{font-family:var(--disp);font-weight:700;font-size:19px;line-height:1.36;letter-spacing:-.4px;color:var(--ink);margin:0;word-break:keep-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hcard .hsum{margin:6px 0 0;font-size:15px;line-height:1.55;color:var(--ink-2);font-weight:500;word-break:keep-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hcard .hmeta{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:13.5px;font-weight:600;color:var(--ink-3)}
+.hcard .hmeta .hsrc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.hcard .hmeta .hdate{font-family:var(--num);flex:none}
+.hcard .hmeta .hsep{flex:none;color:var(--ink-4)}
+.hcard .hmeta .ic{margin-left:auto;width:17px;height:17px;flex:none;color:var(--ink-3)}
+.hcard-skel{padding:16px;border-radius:18px;background:var(--surface);border:1px solid var(--line)}
+.hcard-skel .bar{height:13px;border-radius:7px;background:var(--surface-2);margin-top:8px;animation:hpulse 1.2s ease-in-out infinite}
+.hcard-skel .bar.b1{width:74px;height:27px;border-radius:999px;margin-top:0}
+.hcard-skel .bar.b2{width:86%;height:19px;margin-top:12px}
+.hcard-skel .bar.b3{width:58%}
+@keyframes hpulse{0%,100%{opacity:.5}50%{opacity:1}}
+
+.tool-list{display:flex;flex-direction:column;gap:8px}
+.tool-card{display:flex;align-items:center;gap:12px;min-height:68px;padding:12px 14px;border-radius:18px;background:var(--surface);border:1px solid var(--line);color:var(--ink);text-decoration:none;transition:background .15s,transform .12s var(--ease)}
+.tool-card:active{background:var(--surface-2);transform:scale(.99)}
+.tool-card .tt-ic{width:42px;height:42px;border-radius:13px;background:var(--lime-dim);border:1px solid var(--lime-line);color:var(--lime-ink);display:inline-flex;align-items:center;justify-content:center;flex:none}
+.tool-card .tt-ic .ic{width:22px;height:22px}
+.tool-card .tt-mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.tool-card .tt-mid b{font-family:var(--disp);font-size:16.5px;font-weight:700;letter-spacing:-.3px;line-height:1.35;color:var(--ink)}
+.tool-card .tt-mid small{font-size:13.5px;font-weight:500;line-height:1.45;color:var(--ink-3);word-break:keep-all;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tool-card .tt-go{width:18px;height:18px;color:var(--ink-3);flex:none}
+
+.c-list{display:flex;flex-direction:column;gap:8px}
+.c-row{display:flex;align-items:center;gap:10px;width:100%;min-height:62px;padding:11px 13px;border-radius:16px;background:var(--surface);border:1px solid var(--line);color:var(--ink);text-align:left;transition:background .15s}
+.c-row:active{background:var(--surface-2)}
+.c-row .badge{flex:none}
+.c-row .c-mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.c-row .c-mid b{font-size:15.5px;font-weight:700;letter-spacing:-.2px;line-height:1.4;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-row .c-mid small{font-size:13px;font-weight:500;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-row .c-go{width:17px;height:17px;color:var(--ink-3);flex:none}
+
 /* =====================================================================
    [스킨] 아이보리 + 라임 — 관리자 콘솔(/ops-k9m2)에서 실시간 전환
    · 따뜻한 미색 바탕(#F1EADB) · 순백 화이트 박스(#FFFFFF) · 흑갈색 글씨(#1C1810) · 라임 포인트(#B6EE14)
@@ -579,6 +621,12 @@ html[data-theme="white-lime"] .modal-panel,
 html[data-theme="white-lime"] .studio-card,
 html[data-theme="white-lime"] .empty{border-color:transparent;box-shadow:0 2px 12px rgba(60,48,28,.05)}
 html[data-theme="white-lime"] .empty{background:#FFFFFF}
+html[data-theme="white-lime"] .hcard,
+html[data-theme="white-lime"] .hcard-skel,
+html[data-theme="white-lime"] .tool-card,
+html[data-theme="white-lime"] .c-row{border-color:transparent;box-shadow:0 2px 12px rgba(60,48,28,.05)}
+html[data-theme="white-lime"] .hcard.pin{box-shadow:inset 3px 0 0 var(--lime),0 2px 12px rgba(60,48,28,.05)}
+html[data-theme="white-lime"] .tool-card .tt-ic{border-color:transparent;background:var(--lime-dim)}
 html[data-theme="white-lime"] .hero-img{filter:none;object-position:56% 50%}
 html[data-theme="white-lime"] .hero-img-light{display:block}
 html[data-theme="white-lime"] .hero-img-dark{display:none}
@@ -647,6 +695,7 @@ html[data-theme="white-lime"] .studio-card{background:linear-gradient(135deg,#FF
       <p class="foot-ko">현장의 사람과 작업을 잇는 시공 매칭 플랫폼</p>
       <p class="foot-corp">주식회사 아무것도두려워말라 · 대표 강경민 · 사업자등록번호 204-86-18125<br>서울특별시 중랑구 용마산로 670, A102호 · 010-9497-8540</p>
       <nav class="foot-legal" aria-label="정책 문서">
+        <a href="/#infoSection" data-act="gotoInfo">현장 정보</a>
         <a href="/terms/">이용약관</a>
         <a href="/privacy/">개인정보처리방침</a>
         <a href="/account-deletion/">계정 삭제</a>
@@ -832,6 +881,7 @@ html[data-theme="white-lime"] .studio-card{background:linear-gradient(135deg,#FF
     people:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-5 6-5s6 1.7 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16 15c2.9 0 5 1.4 5 4.5"/>',
     user:'<circle cx="12" cy="8" r="3.4"/><path d="M5 20c0-3.6 3-5.5 7-5.5s7 1.9 7 5.5"/>',
     edit:'<path d="M4 20l4.2-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20Z"/><path d="M13.5 7.5l3 3"/>',
+    ext:'<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
     clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
     sos:'<path d="M12 3l10 18H2L12 3Z"/><path d="M12 9v5"/><path d="M12 17.2v.3"/>',
     shield:'<path d="M12 3l8 3v6c0 5-3.4 8-8 9-4.6-1-8-4-8-9V6l8-3Z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
@@ -940,6 +990,11 @@ html[data-theme="white-lime"] .studio-card{background:linear-gradient(135deg,#FF
     communityCat: '전체',
     chatRoom: null,
     locating: false,
+    info: null,
+    infoAt: 0,
+    homeCfg: null,
+    homeCfgAt: 0,
+    jobsExpanded: false,
     reg: {proc: '목공', urgent: false, imgIdx: 0}
   };
   function restoreState(){
@@ -1238,25 +1293,179 @@ html[data-theme="white-lime"] .studio-card{background:linear-gradient(135deg,#FF
   function renderHome(){
     var el = $('#view-home');
     if (!el) return;
-    var list = filteredJobs();
-    var area = curArea();
-    var jobCards;
-    if (list.length){
-      jobCards = list.map(function(x){ return jobCardHtml(x.j, x.dist); }).join('');
-    } else {
-      var widened = RADII.indexOf(S.radius) < RADII.length - 1;
-      jobCards = '<div class="empty"><b>조건에 맞는 작업이 없어요</b><p>' + esc(areaLabel(area)) + ' 반경 ' + S.radius + 'km에 맞는 공고가 없습니다.<br>반경을 넓히거나 필터를 풀어 보세요.</p>'
-        + '<div class="empty-actions">'
-        + (widened ? '<button type="button" class="btn-ghost" data-act="widenRadius">' + ic('plus') + '반경 넓히기</button>' : '')
-        + '<button type="button" class="btn-ghost" data-act="resetFilters">필터 풀기</button>'
-        + '</div></div>';
+    var secs = homeSections();
+    var body = '';
+    for (var i = 0; i < secs.length; i++){
+      var s = secs[i];
+      if (!s || s.visible === false) continue;
+      if (s.key === 'info') body += infoSectionHtml(s);
+      else if (s.key === 'tools') body += toolsSectionHtml(s);
+      else if (s.key === 'jobs') body += jobsSectionHtml(s);
+      else if (s.key === 'community') body += communitySectionHtml(s);
     }
-    el.innerHTML = heroHtml() + procRowHtml() + filterChipsHtml()
-      + '<div class="sec-head">'
-      +   '<div><h2>지금 진행 중인 작업</h2><p class="sec-sub">' + esc(areaLabel(area)) + ' 반경 ' + S.radius + 'km · ' + list.length + '건</p></div>'
-      +   '<button type="button" class="linkbtn" data-act="resetFilters">전체보기' + ic('chevR') + '</button>'
+    el.innerHTML = heroHtml() + body;
+  }
+
+  /* ----- 오늘의 현장 정보(헤드라인) · 도구 추천 · 구인구직 한눈에 · 커뮤니티 최신 -----
+     섹션 순서 · 보이기 · 개수는 관리자 콘솔 > 홈 화면 구성(GET /api/home-config)이 정한다. */
+  var HOME_SECTIONS_DEFAULT = [
+    {key: 'info', visible: true, count: 3},
+    {key: 'tools', visible: true, count: 3},
+    {key: 'jobs', visible: true, count: 3},
+    {key: 'community', visible: true, count: 2}
+  ];
+  function homeSections(){
+    if (S.homeCfg && S.homeCfg.length) return S.homeCfg;
+    return HOME_SECTIONS_DEFAULT;
+  }
+  function homeSecCount(sec, fallback){
+    var n = Number(sec && sec.count);
+    if (!isFinite(n)) n = fallback;
+    return Math.max(1, Math.min(10, Math.round(n)));
+  }
+  var HOME_TOOLS = [
+    {id:'wmcam', name:'현장 워터마크 캠', desc:'사진에 현장명 · 공정 · 시간 · 위치를 자동으로 각인', icon:'edit'},
+    {id:'dict', name:'현장 은어 · 용어 사전', desc:'초성만 쳐도 1초 만에 찾는 현장 용어 48개', icon:'chat'},
+    {id:'pay', name:'품셈 · 일당 · VAT 정산기', desc:'일당 · 품셈 · 부가세를 한 번에 계산', icon:'clock'},
+    {id:'mat', name:'공정별 자재 규격 사전', desc:'9.5T · 16A · 2.5sq, 규격으로 자재 찾기', icon:'wood'},
+    {id:'stair', name:'계단 · 단차 · 경사 계산기', desc:'단차 높이와 경사 각도를 계산', icon:'wood'},
+    {id:'tile', name:'타일 · 마루 분할 계산기', desc:'타일 · 마루 개수와 배치를 자동 계산', icon:'tile'},
+    {id:'unit', name:'평 · 헤베 · 루베 계산기', desc:'평 ↔ ㎡ ↔ ㎥ 바로 변환', icon:'all'},
+    {id:'level', name:'레이저 수평 · 각도기', desc:'폰을 기울여 수평과 각도를 잰다', icon:'locate'},
+    {id:'calc', name:'예상 필요 물량 계산기', desc:'공간 치수를 넣으면 자재 물량을 계산', icon:'tile'},
+    {id:'color', name:'컬러 스포이드', desc:'사진에서 색을 뽑아 색 코드를 확인', icon:'star'}
+  ];
+  function infoDateLabel(it){
+    var p = String((it && it.publishedAt) || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(p)) return p.slice(0, 10).replace(/-/g, '.');
+    if (p){
+      var t = Date.parse(p);
+      if (!isNaN(t)){ var d = new Date(t); return d.getFullYear() + '.' + pad2(d.getMonth() + 1) + '.' + pad2(d.getDate()); }
+    }
+    var c = it && it.createdAt;
+    if (typeof c === 'number' && c > 0){ var cd = new Date(c); return cd.getFullYear() + '.' + pad2(cd.getMonth() + 1) + '.' + pad2(cd.getDate()); }
+    return '';
+  }
+  function infoCardHtml(it){
+    var date = infoDateLabel(it);
+    var href = (typeof it.url === 'string' && /^https:\/\//i.test(it.url)) ? it.url : '';
+    var open = href
+      ? '<a class="hcard' + (it.pinned ? ' pin' : '') + '" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(it.title) + ' — 새 창에서 원문 보기">'
+      : '<article class="hcard' + (it.pinned ? ' pin' : '') + '">';
+    var close = href ? '</a>' : '</article>';
+    return open
+      + '<div class="htop"><span class="hcat">' + esc(it.category || '교육') + '</span>' + (it.pinned ? '<span class="hpin">고정</span>' : '') + '</div>'
+      + '<h3 class="htitle">' + esc(it.title) + '</h3>'
+      + (it.summary ? '<p class="hsum">' + esc(it.summary) + '</p>' : '')
+      + '<div class="hmeta">'
+      +   (it.source ? '<span class="hsrc">' + esc(it.source) + '</span><span class="hsep">·</span>' : '')
+      +   (date ? '<span class="hdate">' + esc(date) + '</span>' : '')
+      +   ic('ext')
       + '</div>'
-      + '<div class="jobs" id="jobList">' + jobCards + '</div>';
+      + close;
+  }
+  function infoSectionHtml(sec){
+    var count = homeSecCount(sec, 3);
+    var head = '<div class="sec-head"><div><h2>오늘의 현장 정보</h2><p class="sec-sub">자격증 · 안전교육 · 직업훈련 · 채용 · 정책, 매일 새로 모은 소식</p></div></div>';
+    if (S.info === null){
+      var sk = '';
+      for (var i = 0; i < Math.min(count, 3); i++) sk += '<div class="hcard-skel" aria-hidden="true"><div class="bar b1"></div><div class="bar b2"></div><div class="bar b3"></div></div>';
+      return '<section class="home-sec" id="infoSection" data-sec="info" aria-label="오늘의 현장 정보">' + head + '<div class="info-list">' + sk + '</div></section>';
+    }
+    var items = S.info.slice(0, count);
+    if (!items.length) return '';
+    return '<section class="home-sec" id="infoSection" data-sec="info" aria-label="오늘의 현장 정보">' + head
+      + '<div class="info-list">' + items.map(infoCardHtml).join('') + '</div></section>';
+  }
+  function toolsSectionHtml(sec){
+    var count = homeSecCount(sec, 3);
+    var tools = HOME_TOOLS.slice(0, count);
+    return '<section class="home-sec" data-sec="tools" aria-label="도구 추천">'
+      + '<div class="sec-head"><div><h2>도구 추천</h2><p class="sec-sub">현장에서 바로 쓰는 라임 도구</p></div>'
+      + '<a class="linkbtn" href="/tools/" target="_blank" rel="noopener">도구 전체' + ic('chevR') + '</a></div>'
+      + '<div class="tool-list">' + tools.map(function(t){
+          return '<a class="tool-card" href="/tools/#' + t.id + '" target="_blank" rel="noopener"><span class="tt-ic">' + ic(t.icon) + '</span><span class="tt-mid"><b>' + esc(t.name) + '</b><small>' + esc(t.desc) + '</small></span>' + ic('chevR').replace('class="ic"', 'class="ic tt-go"') + '</a>';
+        }).join('') + '</div></section>';
+  }
+  function commRowHtml(p){
+    var cc = allComments(p).length;
+    return '<button type="button" class="c-row" data-act="openPost" data-id="' + esc(p.id) + '">'
+      + '<span class="badge cat">' + esc(p.cat) + '</span>'
+      + '<span class="c-mid"><b>' + esc(p.title) + '</b><small>' + esc(p.author) + ' · ' + esc(p.time) + ' · 댓글 ' + cc + '</small></span>'
+      + ic('chevR').replace('class="ic"', 'class="ic c-go"')
+      + '</button>';
+  }
+  function communitySectionHtml(sec){
+    var count = homeSecCount(sec, 2);
+    var posts = allPosts().slice().sort(function(a, b){ return postSortKey(b) - postSortKey(a); }).slice(0, count);
+    if (!posts.length) return '';
+    return '<section class="home-sec" data-sec="community" aria-label="커뮤니티 최신">'
+      + '<div class="sec-head"><div><h2>커뮤니티 최신</h2><p class="sec-sub">현장 질문부터 남는 자재까지, 현장 사람들의 이야기</p></div>'
+      + '<button type="button" class="linkbtn" data-act="tab" data-val="community">현장생활' + ic('chevR') + '</button></div>'
+      + '<div class="c-list">' + posts.map(commRowHtml).join('') + '</div></section>';
+  }
+  function jobsEmptyHtml(area){
+    var widened = RADII.indexOf(S.radius) < RADII.length - 1;
+    return '<div class="empty"><b>조건에 맞는 작업이 없어요</b><p>' + esc(areaLabel(area)) + ' 반경 ' + S.radius + 'km에 맞는 공고가 없습니다.<br>반경을 넓히거나 필터를 풀어 보세요.</p>'
+      + '<div class="empty-actions">'
+      + (widened ? '<button type="button" class="btn-ghost" data-act="widenRadius">' + ic('plus') + '반경 넓히기</button>' : '')
+      + '<button type="button" class="btn-ghost" data-act="resetFilters">필터 풀기</button>'
+      + '</div></div>';
+  }
+  function jobsSectionHtml(sec){
+    var area = curArea();
+    var list = filteredJobs();
+    if (!S.jobsExpanded){
+      var top = list.slice(0, homeSecCount(sec, 3));
+      var cards = top.length ? top.map(function(x){ return jobCardHtml(x.j, x.dist); }).join('') : jobsEmptyHtml(area);
+      return '<section class="home-sec" data-sec="jobs" aria-label="구인구직 한눈에">'
+        + '<div class="sec-head"><div><h2>구인구직 한눈에</h2><p class="sec-sub">' + esc(areaLabel(area)) + ' 반경 ' + S.radius + 'km · ' + list.length + '건</p></div>'
+        + (list.length > top.length ? '<button type="button" class="linkbtn" data-act="expandJobs">전체 ' + list.length + '건 보기' + ic('chevR') + '</button>' : '')
+        + '</div>'
+        + '<div class="jobs" id="jobList">' + cards + '</div></section>';
+    }
+    var allCards = list.length ? list.map(function(x){ return jobCardHtml(x.j, x.dist); }).join('') : jobsEmptyHtml(area);
+    return '<section class="home-sec" data-sec="jobs" aria-label="지금 진행 중인 작업">'
+      + procRowHtml() + filterChipsHtml()
+      + '<div class="sec-head"><div><h2>지금 진행 중인 작업</h2><p class="sec-sub">' + esc(areaLabel(area)) + ' 반경 ' + S.radius + 'km · ' + list.length + '건</p></div>'
+      + '<button type="button" class="linkbtn" data-act="collapseJobs">접기' + ic('chevR') + '</button></div>'
+      + '<div class="jobs" id="jobList">' + allCards + '</div></section>';
+  }
+  var infoLoading = false;
+  function loadInfo(force){
+    if (infoLoading) return;
+    if (!force && S.info !== null && Date.now() - S.infoAt < 5 * 60 * 1000) return;
+    infoLoading = true;
+    fetch('/api/info?limit=20', {cache: 'no-store'})
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(res){
+        S.info = (res && res.ok && Array.isArray(res.items)) ? res.items : [];
+        S.infoAt = Date.now();
+        infoLoading = false;
+        if (S.view === 'home') renderHome();
+      })
+      .catch(function(){
+        S.info = [];
+        S.infoAt = Date.now();
+        infoLoading = false;
+        if (S.view === 'home') renderHome();
+      });
+  }
+  var homeCfgLoading = false;
+  function loadHomeCfg(force){
+    if (homeCfgLoading) return;
+    if (!force && S.homeCfg !== null && Date.now() - S.homeCfgAt < 60 * 1000) return;
+    homeCfgLoading = true;
+    fetch('/api/home-config', {cache: 'no-store'})
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(res){
+        var secs = res && res.config && Array.isArray(res.config.sections) ? res.config.sections : null;
+        if (secs && secs.length) S.homeCfg = secs;
+        S.homeCfgAt = Date.now();
+        homeCfgLoading = false;
+        if (S.view === 'home') renderHome();
+      })
+      .catch(function(){ homeCfgLoading = false; });
   }
 
   /* =====================================================================
@@ -1922,6 +2131,17 @@ html[data-theme="white-lime"] .studio-card{background:linear-gradient(135deg,#FF
     if (act === 'openGuide'){ showGuide(); return; }
 
     if (act === 'tab'){ setView(val); return; }
+    if (act === 'expandJobs'){ S.jobsExpanded = true; renderHome(); return; }
+    if (act === 'collapseJobs'){ S.jobsExpanded = false; renderHome(); return; }
+    if (act === 'gotoInfo'){
+      e.preventDefault();
+      if (S.view !== 'home') setView('home');
+      setTimeout(function(){
+        var sec = $('#view-home [data-sec="info"]');
+        if (sec && sec.scrollIntoView) sec.scrollIntoView({behavior: 'smooth', block: 'start'});
+      }, 40);
+      return;
+    }
     if (act === 'openArea'){ openAreaSheet(); return; }
     if (act === 'openDate'){ openDateSheet(); return; }
     if (act === 'openSearch'){ openSearch(); return; }
@@ -2151,6 +2371,12 @@ html[data-theme="white-lime"] .studio-card{background:linear-gradient(135deg,#FF
      ===================================================================== */
   restoreState();
   renderAll();
+  loadInfo(false);
+  loadHomeCfg(false);
+  document.addEventListener('visibilitychange', function(){
+    if (document.hidden) return;
+    if (S.view === 'home'){ loadInfo(false); loadHomeCfg(false); }
+  });
   if (S.guide) showGuide();
 })();
 </script>

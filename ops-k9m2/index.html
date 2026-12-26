@@ -225,6 +225,8 @@ input[type=number]{width:100%;min-height:52px;padding:0 16px;border-radius:14px;
       <button type="button" class="tab" data-panel="reports">신고/분쟁함</button>
       <button type="button" class="tab" data-panel="verifications">인증 심사</button>
       <button type="button" class="tab" data-panel="community">커뮤니티</button>
+      <button type="button" class="tab" data-panel="info">정보 헤드라인</button>
+      <button type="button" class="tab" data-panel="homecfg">홈 화면 구성</button>
       <button type="button" class="tab" data-panel="quotes">견적 상담</button>
       <button type="button" class="tab" data-panel="broadcast">공지 · 푸시</button>
       <button type="button" class="tab" data-panel="logs">작업 로그</button>
@@ -348,6 +350,70 @@ input[type=number]{width:100%;min-height:52px;padding:0 16px;border-radius:14px;
         <button type="button" class="btn" id="communitySearchBtn">검색</button>
       </div>
       <div id="communityBody" class="list"></div>
+    </section>
+
+    <!-- 7-1. 정보 헤드라인 -->
+    <section id="panel-info" class="panel" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>정보 헤드라인</h2>
+          <p>현장 사람들에게 보여 줄 소식(자격증 · 교육 · 훈련 · 채용 · 정책)을 관리합니다. laim.co.kr 첫 화면 <b>현장 정보</b>에 바로 노출돼요.</p>
+        </div>
+        <div class="row">
+          <button type="button" class="btn sm primary" id="infoAddBtn">+ 새 항목 추가</button>
+          <button type="button" class="btn sm" data-refresh="info">새로고침</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-size:18px;font-weight:900">JSON 일괄 추가</div>
+        <div class="muted small" style="margin-top:4px">매일 자동 수집 작업이 보내는 형태 그대로 붙여넣고 추가할 수 있어요. <b>{"items":[…]}</b> 또는 <b>[…]</b> 둘 다 됩니다. 같은 url 은 한 번만 들어가요.</div>
+        <textarea id="infoJson" style="margin-top:10px" aria-label="정보 항목 JSON" placeholder='{"items":[{"title":"2027년 전기기능사 필기시험 일정 안내","summary":"…","category":"자격증","source":"한국산업인력공단","url":"https://…","publishedAt":"2026-12-26"}]}'></textarea>
+        <div class="row" style="margin-top:10px">
+          <button type="button" class="btn primary" id="infoJsonAddBtn">JSON 추가</button>
+          <button type="button" class="btn sm" id="infoJsonSampleBtn">예시 채우기</button>
+        </div>
+        <div id="infoJsonResult" class="theme-status" hidden></div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <div style="font-size:18px;font-weight:900">오래된 소식 정리</div>
+        <div class="muted small" style="margin-top:4px">등록한 지 입력한 일수가 지난 항목을 지웁니다. 맨 위 고정한 항목은 남겨요.</div>
+        <div class="row" style="margin-top:10px">
+          <input id="infoCleanupDays" type="number" inputmode="numeric" min="1" max="365" value="30" style="max-width:130px" aria-label="지울 기준 일수">
+          <span class="muted small">일 지난 소식 지우기</span>
+          <button type="button" class="btn sm danger" id="infoCleanupBtn">정리</button>
+        </div>
+      </div>
+
+      <div class="row" id="infoFilter" style="margin:14px 0 10px">
+        <button type="button" class="chip on" data-infostatus="">전체</button>
+        <button type="button" class="chip" data-infostatus="visible">보임</button>
+        <button type="button" class="chip" data-infostatus="hidden">숨김</button>
+        <span class="muted small" id="infoTotals"></span>
+      </div>
+      <div class="searchbar">
+        <input id="infoSearch" type="search" placeholder="제목 · 요약 · 출처 검색" aria-label="정보 헤드라인 검색">
+        <button type="button" class="btn" id="infoSearchBtn">검색</button>
+      </div>
+      <div id="infoBody" class="list"></div>
+    </section>
+
+    <!-- 7-2. 홈 화면 구성 -->
+    <section id="panel-homecfg" class="panel" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>홈 화면 구성</h2>
+          <p>laim.co.kr 첫 화면(홈)의 섹션 순서 · 보이기 · 개수를 정합니다. ↑ ↓ 로 순서를 바꾸고 <b>저장</b>을 누르면 첫 화면에 바로 반영돼요.</p>
+        </div>
+        <button type="button" class="btn sm" data-refresh="homecfg">새로고침</button>
+      </div>
+      <div id="homeCfgBody" class="list"></div>
+      <div class="row" style="margin-top:14px">
+        <button type="button" class="btn primary" id="homeCfgSaveBtn">홈 화면 구성 저장</button>
+        <button type="button" class="btn sm" id="homeCfgResetBtn">기본값으로 되돌리기</button>
+      </div>
+      <div id="homeCfgStatus" class="theme-status" style="margin-top:12px">불러오는 중…</div>
     </section>
 
     <!-- 8. 견적 상담 -->
@@ -480,6 +546,36 @@ input[type=number]{width:100%;min-height:52px;padding:0 16px;border-radius:14px;
     </div>
   </div>
 
+  <!-- 정보 헤드라인 추가 · 수정 모달 -->
+  <div id="infoModal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="infoModalTitle">
+      <div class="spread"><h3 id="infoModalTitle">정보 항목 추가</h3><button type="button" class="btn sm" id="infoModalClose">닫기</button></div>
+      <label class="field" for="infoTitle">제목 *</label>
+      <input id="infoTitle" type="text" maxlength="120" placeholder="예) 2027년 전기기능사 필기시험 일정 안내">
+      <label class="field">분류 *</label>
+      <div class="row" id="infoCatRow">
+        <button type="button" class="chip on" data-infocat="자격증">자격증</button>
+        <button type="button" class="chip" data-infocat="교육">교육</button>
+        <button type="button" class="chip" data-infocat="훈련">훈련</button>
+        <button type="button" class="chip" data-infocat="채용">채용</button>
+        <button type="button" class="chip" data-infocat="정책">정책</button>
+      </div>
+      <div class="muted small" style="margin-top:6px">안전교육 · 직업학교 · 훈련기관 소식은 <b>교육</b>이나 <b>훈련</b>으로 골라 주세요.</div>
+      <label class="field" for="infoSummary">요약 (1~3문장)</label>
+      <textarea id="infoSummary" maxlength="400" style="min-height:90px" placeholder="현장 사람이 3초 안에 알 수 있게 핵심만 적어 주세요."></textarea>
+      <label class="field" for="infoSource">출처 (기관명)</label>
+      <input id="infoSource" type="text" maxlength="80" placeholder="예) 한국산업인력공단">
+      <label class="field" for="infoUrl">원문 링크 (https) *</label>
+      <input id="infoUrl" type="text" maxlength="600" placeholder="https://...">
+      <label class="field" for="infoPublished">게시일 (선택)</label>
+      <input id="infoPublished" type="text" maxlength="40" placeholder="2026-12-26 또는 2026-12-26T09:00:00Z">
+      <label class="checkline"><input id="infoPinned" type="checkbox"> 맨 위에 고정</label>
+      <label class="checkline"><input id="infoHidden" type="checkbox"> 숨김 (사이트에 안 보임)</label>
+      <button type="button" class="btn primary block" id="infoSaveBtn" style="margin-top:14px">저장</button>
+      <div id="infoErr" class="login-err" hidden></div>
+    </div>
+  </div>
+
   <div id="toast" role="status" aria-live="polite"></div>
 </div>
 
@@ -503,6 +599,11 @@ input[type=number]{width:100%;min-height:52px;padding:0 16px;border-radius:14px;
     verifs: [],
     verifStatus: '대기',
     community: [],
+    info: [],
+    infoStatus: '',
+    infoCat: '자격증',
+    infoEditingId: null,
+    homeCfg: [],
     quotes: [],
     logs: [],
     seedPreview: null,
@@ -636,12 +737,13 @@ input[type=number]{width:100%;min-height:52px;padding:0 16px;border-radius:14px;
 
   function switchPanel(name){
     state.panel = name;
-    var panels = ['stats', 'users', 'jobs', 'seekers', 'reports', 'verifications', 'community', 'quotes', 'broadcast', 'logs', 'theme'];
+    var panels = ['stats', 'users', 'jobs', 'seekers', 'reports', 'verifications', 'community', 'info', 'homecfg', 'quotes', 'broadcast', 'logs', 'theme'];
     panels.forEach(function(p){
       $('panel-' + p).hidden = (p !== name);
     });
     var rm = $('reportModal'); if (rm) rm.hidden = true;
     var bm = $('banModal'); if (bm) bm.hidden = true;
+    var im = $('infoModal'); if (im) im.hidden = true;
     var tabs = document.querySelectorAll('#tabs .tab');
     for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle('on', tabs[i].getAttribute('data-panel') === name);
     if (name === 'stats') loadStats();
@@ -651,6 +753,8 @@ input[type=number]{width:100%;min-height:52px;padding:0 16px;border-radius:14px;
     if (name === 'reports') loadReports();
     if (name === 'verifications') loadVerifications();
     if (name === 'community') loadCommunity();
+    if (name === 'info') loadInfo();
+    if (name === 'homecfg') loadHomeCfg();
     if (name === 'quotes') loadQuotes();
     if (name === 'logs') loadLogs();
     if (name === 'theme') { fetchConfig(); loadThemeState(); }
@@ -1156,6 +1260,288 @@ input[type=number]{width:100%;min-height:52px;padding:0 16px;border-radius:14px;
     }).catch(function(err){ toast((err && err.message) || '삭제하지 못했어요'); });
   }
 
+  /* ---------- 정보 헤드라인 ---------- */
+  function infoDayText(s){
+    var t = String(s || '').trim();
+    if (!t) return '';
+    if (/^\d{4}-\d{2}-\d{2}/.test(t)) return t.slice(0, 10).replace(/-/g, '.');
+    var d = new Date(t);
+    if (isNaN(d.getTime())) return t;
+    var p = function(n){ return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate());
+  }
+
+  function loadInfo(){
+    var q = ($('infoSearch').value || '').trim();
+    var params = [];
+    if (q) params.push('q=' + encodeURIComponent(q));
+    if (state.infoStatus) params.push('status=' + encodeURIComponent(state.infoStatus));
+    $('infoBody').innerHTML = '<div class="loading">불러오는 중…</div>';
+    api('/admin/info' + (params.length ? ('?' + params.join('&')) : '')).then(function(res){
+      state.info = res.items || [];
+      renderInfo(res.totals || null);
+    }).catch(function(err){ handleApiError(err, 'infoBody'); });
+  }
+
+  function renderInfo(totals){
+    if (totals) {
+      $('infoTotals').textContent = '전체 ' + totals.total + '건 · 보임 ' + (totals.total - totals.hidden) + '건 · 숨김 ' + totals.hidden + '건 · 고정 ' + totals.pinned + '건';
+    }
+    var list = state.info;
+    if (!list.length) {
+      $('infoBody').innerHTML = '<div class="empty">정보 헤드라인 항목이 없어요. 위 <b>JSON 일괄 추가</b>나 <b>새 항목 추가</b>로 넣어 보세요.</div>';
+      return;
+    }
+    $('infoBody').innerHTML = list.map(function(it){
+      var chips = '<span class="chip">' + esc(it.category) + '</span>';
+      if (it.pinned) chips += ' <span class="chip lime">고정</span>';
+      if (it.hidden) chips += ' <span class="chip danger">숨김</span>';
+      return '<div class="item">' +
+        '<div class="spread"><div class="title">' + esc(it.title) + '</div><div>' + chips + '</div></div>' +
+        '<div class="meta">' + esc(it.source || '출처 없음') + ' · 게시 ' + esc(infoDayText(it.publishedAt) || '없음') + ' · 등록 ' + esc(fmtDate(it.createdAt)) + ' · ' + esc(it.id) + '</div>' +
+        (it.summary ? '<div class="detail">' + esc(it.summary) + '</div>' : '') +
+        '<div class="meta"><a href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">' + esc(it.url) + '</a></div>' +
+        '<div class="actions">' +
+          '<button type="button" class="btn sm" data-info="' + esc(it.id) + '" data-iact="pin">' + (it.pinned ? '고정 해제' : '맨 위 고정') + '</button>' +
+          '<button type="button" class="btn sm" data-info="' + esc(it.id) + '" data-iact="hide">' + (it.hidden ? '다시 보이기' : '숨김') + '</button>' +
+          '<button type="button" class="btn sm" data-info="' + esc(it.id) + '" data-iact="edit">수정</button>' +
+          '<button type="button" class="btn sm danger" data-info="' + esc(it.id) + '" data-iact="delete">삭제</button>' +
+        '</div>' +
+        '</div>';
+    }).join('');
+  }
+
+  function infoAction(id, act){
+    var it = null;
+    for (var i = 0; i < state.info.length; i++) if (state.info[i].id === id) it = state.info[i];
+    if (!it) return;
+    if (act === 'edit') { openInfoModal(it); return; }
+    if (act === 'delete') {
+      if (!confirm('이 정보 항목을 삭제할까요?\n' + it.title)) return;
+      api('/admin/info/' + encodeURIComponent(id), { method: 'DELETE' }).then(function(){
+        toast('정보 항목을 삭제했어요');
+        loadInfo();
+      }).catch(function(err){ toast((err && err.message) || '삭제하지 못했어요'); });
+      return;
+    }
+    var body = act === 'pin' ? { pinned: !it.pinned } : { hidden: !it.hidden };
+    api('/admin/info/' + encodeURIComponent(id), { method: 'PATCH', body: body }).then(function(){
+      toast(act === 'pin' ? (body.pinned ? '맨 위에 고정했어요' : '고정을 풀었어요') : (body.hidden ? '사이트에서 숨겼어요' : '다시 보이게 했어요'));
+      loadInfo();
+    }).catch(function(err){ toast((err && err.message) || '바꾸지 못했어요'); });
+  }
+
+  function setInfoCat(cat){
+    state.infoCat = cat || '자격증';
+    var chips = document.querySelectorAll('#infoCatRow .chip');
+    for (var i = 0; i < chips.length; i++) chips[i].classList.toggle('on', chips[i].getAttribute('data-infocat') === state.infoCat);
+  }
+
+  function openInfoModal(it){
+    state.infoEditingId = it ? it.id : null;
+    $('infoModalTitle').textContent = it ? '정보 항목 수정' : '정보 항목 추가';
+    $('infoTitle').value = it ? it.title : '';
+    $('infoSummary').value = it ? (it.summary || '') : '';
+    $('infoSource').value = it ? (it.source || '') : '';
+    $('infoUrl').value = it ? it.url : '';
+    $('infoPublished').value = it ? (it.publishedAt || '') : '';
+    $('infoPinned').checked = it ? !!it.pinned : false;
+    $('infoHidden').checked = it ? !!it.hidden : false;
+    setInfoCat(it ? it.category : '자격증');
+    $('infoErr').hidden = true;
+    $('infoErr').textContent = '';
+    $('infoModal').hidden = false;
+    try { $('infoTitle').focus(); } catch (e){}
+  }
+  function closeInfoModal(){ $('infoModal').hidden = true; state.infoEditingId = null; }
+  function infoModalErr(msg){ $('infoErr').textContent = msg; $('infoErr').hidden = !msg; }
+
+  function saveInfo(){
+    var title = ($('infoTitle').value || '').trim();
+    var url = ($('infoUrl').value || '').trim();
+    if (!title) { infoModalErr('제목을 입력해 주세요.'); $('infoTitle').focus(); return; }
+    if (!/^https:\/\//i.test(url)) { infoModalErr('원문 링크는 https:// 로 시작해야 해요.'); $('infoUrl').focus(); return; }
+    var body = {
+      title: title,
+      summary: ($('infoSummary').value || '').trim(),
+      category: state.infoCat,
+      source: ($('infoSource').value || '').trim(),
+      url: url,
+      publishedAt: ($('infoPublished').value || '').trim(),
+      pinned: $('infoPinned').checked,
+      hidden: $('infoHidden').checked
+    };
+    var editing = state.infoEditingId;
+    $('infoSaveBtn').disabled = true;
+    var req = editing
+      ? api('/admin/info/' + encodeURIComponent(editing), { method: 'PATCH', body: body })
+      : api('/admin/info', { method: 'POST', body: body });
+    req.then(function(res){
+      if (!editing && res && res.invalid > 0) {
+        var bad = (res.results || []).filter(function(x){ return x.status === 'invalid'; })[0];
+        throw new Error((bad && bad.message) || '항목을 저장하지 못했어요.');
+      }
+      if (!editing && res && res.skipped > 0) {
+        toast('같은 링크가 이미 있어 건너뛰었어요');
+        closeInfoModal();
+        loadInfo();
+        return;
+      }
+      toast(editing ? '정보 항목을 수정했어요' : '정보 항목을 추가했어요');
+      closeInfoModal();
+      loadInfo();
+    }).catch(function(err){ infoModalErr((err && err.message) || '저장하지 못했어요'); })
+      .then(function(){ $('infoSaveBtn').disabled = false; });
+  }
+
+  function infoResultText(res){
+    var t = '추가 ' + res.inserted + '건';
+    if (res.skipped) t += ' · 건너뜀(중복) ' + res.skipped + '건';
+    if (res.invalid) t += ' · 실패 ' + res.invalid + '건';
+    var bad = (res.results || []).filter(function(x){ return x.status === 'invalid'; }).slice(0, 5);
+    if (bad.length) {
+      t += '\n' + bad.map(function(x){ return '· ' + (x.index + 1) + '번째: ' + (x.message || x.reason); }).join('\n');
+    }
+    return t;
+  }
+
+  function addInfoJson(){
+    var box = $('infoJsonResult');
+    var raw = ($('infoJson').value || '').trim();
+    box.hidden = true;
+    if (!raw) { toast('추가할 JSON 을 붙여넣어 주세요'); $('infoJson').focus(); return; }
+    var parsed;
+    try { parsed = JSON.parse(raw); } catch (e){
+      box.hidden = false;
+      box.textContent = 'JSON 을 읽지 못했어요. 쉼표·따옴표를 확인해 주세요.';
+      return;
+    }
+    var items = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.items) ? parsed.items : (parsed && typeof parsed === 'object' ? [parsed] : null));
+    if (!items || !items.length) { box.hidden = false; box.textContent = 'items 배열이 비어 있어요.'; return; }
+    if (items.length > 100) { box.hidden = false; box.textContent = '한 번에 100건까지 넣을 수 있어요.'; return; }
+    $('infoJsonAddBtn').disabled = true;
+    api('/admin/info', { method: 'POST', body: { items: items } }).then(function(res){
+      box.hidden = false;
+      box.style.whiteSpace = 'pre-wrap';
+      box.textContent = infoResultText(res);
+      if (res.inserted > 0) {
+        $('infoJson').value = '';
+        toast('JSON 에서 ' + res.inserted + '건을 추가했어요');
+        loadInfo();
+      }
+    }).catch(function(err){
+      box.hidden = false;
+      box.textContent = (err && err.message) || '추가하지 못했어요';
+    }).then(function(){ $('infoJsonAddBtn').disabled = false; });
+  }
+
+  function cleanupInfo(){
+    var days = parseInt($('infoCleanupDays').value, 10);
+    if (!days || days < 1 || days > 365) { toast('1~365 사이의 일수를 넣어 주세요'); return; }
+    if (!confirm(days + '일 지난 정보 항목을 지울까요? 맨 위 고정한 항목은 남아요.')) return;
+    api('/admin/info/cleanup', { method: 'POST', body: { days: days } }).then(function(res){
+      toast(res.deleted + '건 정리했어요 · 남은 항목 ' + res.remaining + '건');
+      loadInfo();
+    }).catch(function(err){ toast((err && err.message) || '정리하지 못했어요'); });
+  }
+
+  /* ---------- 홈 화면 구성 ---------- */
+  var HOME_SEC_LABEL = { info: '오늘의 현장 정보', tools: '도구 추천', jobs: '구인구직 한눈에', community: '커뮤니티 최신' };
+  var HOME_SEC_DESC = {
+    info: '현장 정보 헤드라인 — 자격증 · 교육 · 훈련 · 채용 · 정책 (/api/info)',
+    tools: '현장 도구 추천 — 워터마크 캠 · 용어 사전 · 일당 정산기 등 (/tools/)',
+    jobs: '내 동네 · 반경의 구인 공고 카드',
+    community: '현장생활 최신 글'
+  };
+  var HOME_CFG_DEFAULT = [
+    { key: 'info', visible: true, count: 3 },
+    { key: 'tools', visible: true, count: 3 },
+    { key: 'jobs', visible: true, count: 3 },
+    { key: 'community', visible: true, count: 2 }
+  ];
+
+  function loadHomeCfg(){
+    $('homeCfgStatus').textContent = '불러오는 중…';
+    api('/admin/home-config').then(function(res){
+      state.homeCfg = (res.config && res.config.sections) ? res.config.sections : [];
+      renderHomeCfg();
+      $('homeCfgStatus').textContent = '현재 저장된 구성이에요. 바꾼 뒤 저장을 눌러 주세요.';
+    }).catch(function(err){
+      handleApiError(err, null);
+      $('homeCfgStatus').textContent = (err && err.message) || '불러오지 못했어요';
+    });
+  }
+
+  function renderHomeCfg(){
+    var list = state.homeCfg;
+    if (!list.length) {
+      $('homeCfgBody').innerHTML = '<div class="empty">홈 화면 구성이 없어요. 새로고침을 눌러 주세요.</div>';
+      return;
+    }
+    $('homeCfgBody').innerHTML = list.map(function(s, i){
+      return '<div class="item">' +
+        '<div class="spread"><div class="title">' + (i + 1) + '. ' + esc(HOME_SEC_LABEL[s.key] || s.key) + ' <span class="muted small">' + esc(s.key) + '</span></div>' +
+        '<div class="actions" style="margin-top:0">' +
+          '<button type="button" class="btn sm" data-hcact="up" data-hcidx="' + i + '"' + (i === 0 ? ' disabled' : '') + '>↑ 위로</button>' +
+          '<button type="button" class="btn sm" data-hcact="down" data-hcidx="' + i + '"' + (i === list.length - 1 ? ' disabled' : '') + '>↓ 아래로</button>' +
+        '</div></div>' +
+        '<div class="meta">' + esc(HOME_SEC_DESC[s.key] || '') + '</div>' +
+        '<div class="row" style="margin-top:10px">' +
+          '<label class="checkline" style="margin-top:0"><input type="checkbox" data-hcfield="visible" data-hcidx="' + i + '"' + (s.visible ? ' checked' : '') + '> 보이기</label>' +
+          '<label class="checkline" style="margin-top:0">개수 <input type="number" data-hcfield="count" data-hcidx="' + i + '" min="1" max="10" value="' + esc(s.count) + '" style="width:96px;min-height:46px;margin-left:8px"></label>' +
+        '</div>' +
+        '</div>';
+    }).join('');
+  }
+
+  function readHomeCfgFromDom(){
+    var out = [];
+    var rows = document.querySelectorAll('#homeCfgBody .item');
+    for (var i = 0; i < rows.length; i++){
+      var sec = state.homeCfg[i] || HOME_CFG_DEFAULT[i];
+      var cb = rows[i].querySelector('[data-hcfield="visible"]');
+      var num = rows[i].querySelector('[data-hcfield="count"]');
+      var n = parseInt(num && num.value, 10);
+      if (!n || n < 1) n = 1;
+      if (n > 10) n = 10;
+      out.push({ key: sec.key, visible: cb ? !!cb.checked : true, count: n });
+    }
+    return out;
+  }
+
+  function homeCfgMove(idx, dir){
+    var list = readHomeCfgFromDom();
+    var j = idx + dir;
+    if (j < 0 || j >= list.length) return;
+    var tmp = list[idx];
+    list[idx] = list[j];
+    list[j] = tmp;
+    state.homeCfg = list;
+    renderHomeCfg();
+    $('homeCfgStatus').textContent = '순서를 바꿨어요. 저장을 눌러야 첫 화면에 반영돼요.';
+  }
+
+  function saveHomeCfg(){
+    var sections = readHomeCfgFromDom();
+    if (!sections.length) { toast('저장할 섹션이 없어요'); return; }
+    $('homeCfgSaveBtn').disabled = true;
+    api('/admin/home-config', { method: 'PUT', body: { sections: sections } }).then(function(res){
+      state.homeCfg = (res.config && res.config.sections) || sections;
+      renderHomeCfg();
+      $('homeCfgStatus').textContent = '저장했어요. laim.co.kr 첫 화면에 바로 반영돼요.';
+      toast('홈 화면 구성을 저장했어요');
+    }).catch(function(err){
+      $('homeCfgStatus').textContent = (err && err.message) || '저장하지 못했어요';
+      toast((err && err.message) || '저장하지 못했어요');
+    }).then(function(){ $('homeCfgSaveBtn').disabled = false; });
+  }
+
+  function resetHomeCfg(){
+    state.homeCfg = HOME_CFG_DEFAULT.map(function(s){ return { key: s.key, visible: s.visible, count: s.count }; });
+    renderHomeCfg();
+    $('homeCfgStatus').textContent = '기본값을 채웠어요. 저장을 눌러야 반영돼요.';
+  }
+
   /* ---------- 견적 상담 ---------- */
   function loadQuotes(){
     $('quotesBody').innerHTML = '<div class="loading">불러오는 중…</div>';
@@ -1635,7 +2021,7 @@ input[type=number]{width:100%;min-height:52px;padding:0 16px;border-radius:14px;
   });
 
   document.addEventListener('click', function(e){
-    var t = e.target && e.target.closest ? e.target.closest('[data-refresh],[data-goto],[data-user],[data-job],[data-report],[data-rstatus],[data-skin],[data-seeker],[data-verif],[data-vstatus],[data-post],[data-rdetail],[data-banopen],[data-rbanunban]') : null;
+    var t = e.target && e.target.closest ? e.target.closest('[data-refresh],[data-goto],[data-user],[data-job],[data-report],[data-rstatus],[data-skin],[data-seeker],[data-verif],[data-vstatus],[data-post],[data-rdetail],[data-banopen],[data-rbanunban],[data-info],[data-iact],[data-infocat],[data-infostatus],[data-hcact]') : null;
     if (!t) return;
     if (t.hasAttribute('data-refresh')) {
       var r = t.getAttribute('data-refresh');
@@ -1646,12 +2032,27 @@ input[type=number]{width:100%;min-height:52px;padding:0 16px;border-radius:14px;
       if (r === 'reports') loadReports();
       if (r === 'verifications') loadVerifications();
       if (r === 'community') loadCommunity();
+      if (r === 'info') loadInfo();
+      if (r === 'homecfg') loadHomeCfg();
       if (r === 'quotes') loadQuotes();
       if (r === 'logs') loadLogs();
       if (r === 'theme') loadThemeState();
       return;
     }
     if (t.hasAttribute('data-goto')) { switchPanel(t.getAttribute('data-goto')); return; }
+    if (t.hasAttribute('data-hcact')) {
+      homeCfgMove(parseInt(t.getAttribute('data-hcidx'), 10) || 0, t.getAttribute('data-hcact') === 'up' ? -1 : 1);
+      return;
+    }
+    if (t.hasAttribute('data-infocat')) { setInfoCat(t.getAttribute('data-infocat')); return; }
+    if (t.hasAttribute('data-infostatus')) {
+      state.infoStatus = t.getAttribute('data-infostatus') || '';
+      var ichips = document.querySelectorAll('#infoFilter .chip');
+      for (var ii = 0; ii < ichips.length; ii++) ichips[ii].classList.toggle('on', ichips[ii].getAttribute('data-infostatus') === state.infoStatus);
+      loadInfo();
+      return;
+    }
+    if (t.hasAttribute('data-info')) { infoAction(t.getAttribute('data-info'), t.getAttribute('data-iact')); return; }
     if (t.hasAttribute('data-skin')) { saveTheme(t.getAttribute('data-skin')); return; }
     if (t.hasAttribute('data-user')) {
       var act = t.getAttribute('data-act');
@@ -1717,6 +2118,26 @@ input[type=number]{width:100%;min-height:52px;padding:0 16px;border-radius:14px;
   $('banModal').addEventListener('click', function(e){ if (e.target === $('banModal')) closeBanModal(); });
   $('rdClose').addEventListener('click', closeReportModal);
   $('reportModal').addEventListener('click', function(e){ if (e.target === $('reportModal')) closeReportModal(); });
+  $('infoAddBtn').addEventListener('click', function(){ openInfoModal(null); });
+  $('infoModalClose').addEventListener('click', closeInfoModal);
+  $('infoModal').addEventListener('click', function(e){ if (e.target === $('infoModal')) closeInfoModal(); });
+  $('infoSaveBtn').addEventListener('click', saveInfo);
+  $('infoJsonAddBtn').addEventListener('click', addInfoJson);
+  $('infoJsonSampleBtn').addEventListener('click', function(){
+    $('infoJson').value = JSON.stringify({ items: [
+      { title: '2027년 전기기능사 필기시험 일정 안내', summary: '2027년 제1회 전기기능사 필기시험 원서접수와 시험일정이 공고됐어요. 현장에서 전기 업무를 하는 분은 미리 접수 일정을 확인해 두세요.', category: '자격증', source: '한국산업인력공단', url: 'https://www.q-net.or.kr/', publishedAt: '2026-12-26' }
+    ] }, null, 2);
+    $('infoJson').focus();
+  });
+  $('infoCleanupBtn').addEventListener('click', cleanupInfo);
+  $('infoSearchBtn').addEventListener('click', loadInfo);
+  $('infoSearch').addEventListener('keydown', function(e){ if (e.key === 'Enter') loadInfo(); });
+  $('homeCfgSaveBtn').addEventListener('click', saveHomeCfg);
+  $('homeCfgResetBtn').addEventListener('click', resetHomeCfg);
+  document.addEventListener('keydown', function(e){
+    if (e.key !== 'Escape') return;
+    if (!$('infoModal').hidden) closeInfoModal();
+  });
   document.addEventListener('keydown', function(e){
     if (e.key !== 'Escape') return;
     if (!$('banModal').hidden) closeBanModal();
