@@ -220,3 +220,18 @@ wrangler d1 execute laim-db --remote --command "SELECT COUNT(*) FROM users"
 - **커뮤니티 · 차단 목록 D1**: `GET/POST /api/blocks`, `DELETE /api/blocks/:id` (`user_blocks`), `GET/POST /api/community`, `DELETE /api/community/:id` (`community_posts`, 소프트 삭제), 관리자 `GET /api/admin/community`, `DELETE /api/admin/community/:id`.
 - **관리자 로그인 실패 제한**: 관리자 휴대폰 번호의 PIN/OTP 로그인 실패를 IP 해시 기준 10분에 5회로 제한(`admin_login_attempts`), 초과 시 429 `too_many_attempts`.
 - **CSV 내보내기**: 콘솔에서 회원 목록 · 신고 내역을 UTF-8 BOM CSV 로 내려받는다(클라이언트 생성).
+
+---
+
+## 3D 스캔 치수 받기 — 라임 앱 RoomPlan → 견적 스튜디오 (2026-12-26)
+
+라임 iOS 앱의 3D 공간 스캔 결과에서 `수공간 견적 스튜디오로 보내기`를 누르면 여는 주소로 스캔 요약 치수를 넘겨받는다. 서버·DB 변경 없음(정적 HTML 안의 순수 함수 + `localStorage['iqp_scan_import']`).
+
+- **주소 형식**: `/quote/?scan=1&fa=<바닥㎡>&wa=<벽㎡>&ch=<평균 천장고 m>&pm=<둘레 m>&dn=<문>&wn=<창문>&on=<개구부>&wl=<벽 수>&rm=<방 수>[&fe=1]`
+  - `wa` 는 문·창문·개구부 면적을 빼지 않은 스캔 겉면적, `fe=1` 이면 바닥 면적이 벽 위치로 추정한 값. 벽별 치수 전체는 URL 에 싣지 않는다(요약만).
+  - `quote/index.html` 의 `4b. 3D 스캔 치수 받기 (SCAN:START ~ SCAN:END)` 블록: `parseScanParams` → 값 범위 검증(바닥 0.5~2000㎡, 천장고 0.5~10m, 개수 0~99 등) → `iqp_scan_import` 에 저장 → `history.replaceState` 로 주소에서 `scan·fa·…` 파라미터 제거(새로고침해도 다시 들어오지 않음). `?id=` 공유 링크·`?demo=1` 체험 모드와 겹치지 않는다(체험 모드에서는 메모리 저장소).
+- **화면**
+  - 관리자 스튜디오 상단 **3D 스캔 바** (`#scanImportBar`, 보관함·상담 정리·견적 다듬기 공통): 받은 치수 요약 + `이 치수로 새 견적 시작`(상담 정리로) · `치수만으로 견적 다듬기`(공정을 모두 꺼 둔 초안을 바로 견적 다듬기로) · `지우기`.
+  - **상담 정리**의 `상담 내용 정리하기`: `parseConsultation(text, { scan })` — 상담 메모에 평형·면적이 없으면 스캔 값으로 평형(`4.6평형 (15.1㎡)` 형식)·평당 추정 기준을 채운다. 메모에 직접 적은 평형이 있으면 그쪽이 우선. 평형·면적 정규식이 소수(`17.5평`, `56.2㎡`)를 읽도록 넓어졌다.
+  - **견적 다듬기(STEP 2)**: 견적 초안에 `scan` 이 붙어 있으면 스캔 카드(치수 요약 · `평형에 넣기` · `이 견적에서 스캔 치수 빼기`)가 보인다. `scan` 은 `normalizeQuote`·보관함 저장·발행 payload 를 그대로 따라간다.
+- **검증**: 390×844 헤드리스 크롬 스모크 32개 통과(체험 모드 · 관리자 세션 모의 `/api/quote-admin/me` · 기존 샘플 상담 분석 34평형/6,320만원 회귀 포함, 콘솔 오류 0). 스크린샷: `/workspace/tmp/quote-shots/`.
