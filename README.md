@@ -321,3 +321,33 @@ wrangler d1 execute laim-db --remote --command "SELECT COUNT(*) FROM users"
 - **적용 범위**: 이번 단계는 `laim-web` API + 콘솔까지. 라임 앱(`laim-app`) 홈·메뉴의 모션·배너·이미지 렌더링과 `laim.co.kr` 첫 화면(웹) 히어로 반영은 별도 작업이다(응답 필드는 그대로 준비돼 있음).
 - **검증**: 로컬 `wrangler pages dev` + D1 사본으로 API 통합 테스트 65/65, 콘솔 Playwright(390×844 · 1280×800 · white-lime) 25/25 통과, `tsc --noEmit` 기저선 `auth.ts:36` 외 신규 오류 0. 스크린샷: `/workspace/verify-laim/home-cfg/`.
 
+---
+
+## 앱 내 1:1 음성 통화 — 신호 · 오디오 중계 (2026-12-26, 빌드 22)
+
+라임 앱 1:1 채팅방에서 앱→앱 음성 통화를 건다. **새 네이티브 모듈 · 새 DO 클래스 · D1 컬럼 변경 없이** 기존 인프라를 재사용한다
+(앱: expo-audio `AudioStream`(16kHz·int16·mono PCM) + `AudioPlaylist`(PCM→WAV 이어 재생) · 서버: 기존 RoomHub DO·ws-ticket·Expo 푸시).
+
+- **테이블**: `calls` — `migrations/0016_calls.sql` (비파괴 · 새 테이블만). `functions/_lib/calls.ts` 의 `ensureCallsTable()` 이 첫 요청에서 같은 테이블을 지연 생성한다.
+  - `status`: `ringing` → `active` → `ended` · `ringing` → `rejected`(거절) | `canceled`(발신자 취소) | `missed`(벨 45초 초과 · 부재중)
+  - 통화 기록 카드는 기존 `messages` 의 `kind='system'`(sender NULL): **"📞 통화 2분 30초" · "📞 통화 거절" · "📞 부재중 통화"** — 문구 형식은 앱 `src/domain/call.ts` 의 `formatCallDuration` 과 같아야 한다.
+- **신호 API** — `GET /api/rooms/:roomId/call` (지금 살아 있는 통화 하나 · `direction: incoming|outgoing` 포함) · `POST /api/rooms/:roomId/call` `{ action: 'invite'|'accept'|'reject'|'cancel'|'end', callId?, reason? }`:
+  - `invite`(방 참여자) → `calls` ringing 행 · 받는 사람에게 실시간 WS `{type:'call', action:'invite', callId, roomId, fromName}` + Expo 푸시 `data:{type:'call', action:'invite', callId, roomId}` (APNs 키 연결 전에는 best-effort)
+  - `accept`(받는 사람) → active · 발신자에게 `accept` 신호 · 양쪽 모두 오디오 채널(`/api/call-ws`) 오픈
+  - `reject`(받는 사람) → **"📞 통화 거절"** 카드 + 발신자에게 `reject` 신호
+  - `cancel`(발신자 · 벨 중, `reason:'timeout'` → `missed`) → **"📞 부재중 통화"** 카드 + 받는 사람에게 `cancel` 신호
+  - `end`(양쪽 · 통화 중) → `duration_ms` 확정(accepted_at ~ now) · **"📞 통화 n분 n초"** 카드 + 상대에게 `end` 신호(멱등 — 중복 카드 없음)
+  - 방 밖의 사람은 `roomContext` 가 403, 방이 취소·작업완료면 409 `room_closed`, 이미 통화가 있으면 409 `call_busy`.
+  - 안전장치: `expireStaleCalls()` — 벨 45초 초과 ringing → missed, active 3시간 초과 → ended + 종료 카드(다음 조회·신호 때 정리).
+- **오디오 중계** — `GET /api/call-ws?ticket=<1회용 ws-ticket>&callId=<callId>` (WebSocket 업그레이드)
+  - Pages Function `functions/api/call-ws.ts` 와 workers.dev 예비 경로(`laim-ws.<계정>.workers.dev/api/call-ws`) 모두 **기존 ws_tickets 1회용 티켓 검증** + `calls` 참여자·`status='active'` 확인 후
+    기존 `RoomHub` 클래스를 `call:<callId>` 이름의 DO 인스턴스로 불러 넘긴다 (**새 DO 클래스·마이그레이션 없음**).
+  - DO 는 소켓을 **2개(발신·수신)** 만 받고(세 번째는 409 `call_full`), 클라이언트가 보낸 **바이너리 프레임(16kHz·16bit·mono PCM 100ms = 3200바이트)을 상대 소켓으로 그대로 중계**한다. 텍스트 프레임은 `ping`→`pong` 만.
+  - 연결 시 `ready` → `{type:'call-peers', count}` 브로드캐스트(2가 되면 통화 시작) · 소켓이 끊기면 남은 한 명에게 `{type:'call-peer-left'}`.
+  - 통화 소켓은 Hibernation API(`ctx.acceptWebSocket`) 사용 · attachment `{kind:'call'}` 로 채팅 소켓과 구분한다(기존 `user:<id>` 채팅 동작은 그대로).
+- **배포 순서**: ① `functions/_lib/schema.ts` DDL 로 지연 생성되므로 D1 마이그레이션은 필수 아님(`wrangler d1 execute laim-db --remote --file migrations/0016_calls.sql` 는 선택) ② Pages(`laim-web`) 배포 ③ `cd ws && npx wrangler deploy` (RoomHub 통화 분기 반영 — Pages 보다 먼저 배포해도 무해).
+- **비용(무료 플랜)**: DO 요청 100,000/일 · 수신 WebSocket 메시지는 20:1 로 계산(100개=5요청) · 발신 메시지 무료.
+  100ms 청크면 양방향 합쳐 분당 약 1,200개 수신 메시지 = 약 60요청/분 → 하루 약 27시간 통화 여유. duration 한도 13,000 GB-s/일 ≈ 통화 약 28시간/일.
+- **검증**: 로컬 `wrangler pages dev` + D1 사본으로 신호 API 44항목 중 40 통과(나머지 4는 로컬 환경에 ROOM_HUB 바인딩이 없어 ws-ticket 503 이거나 테스트 기대값 오류),
+  로컬 `wrangler dev`(laim-ws) + WebSocket 2개로 DO 중계 14/14 통과(입장 검증 · call-peers · 바이너리 PCM 순서 중계 · ping/pong · peer-left · 재연결).
+

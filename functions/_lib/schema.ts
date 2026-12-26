@@ -126,6 +126,23 @@ const DDL: string[] = [
   )`,
   'CREATE UNIQUE INDEX IF NOT EXISTS idx_info_items_url ON info_items(url)',
   'CREATE INDEX IF NOT EXISTS idx_info_items_created ON info_items(created_at DESC)',
+
+  // ── 앱 내 1:1 음성 통화 (migrations/0016_calls.sql · functions/_lib/calls.ts 의 ensureCallsTable 과 같은 내용) ──
+  `CREATE TABLE IF NOT EXISTS calls (
+    id TEXT PRIMARY KEY,
+    room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+    caller_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    callee_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'ringing'
+      CHECK (status IN ('ringing', 'active', 'rejected', 'canceled', 'ended', 'missed')),
+    created_at INTEGER NOT NULL,
+    accepted_at INTEGER,
+    ended_at INTEGER,
+    duration_ms INTEGER,
+    ended_by TEXT
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_calls_room ON calls(room_id, created_at DESC)',
+  'CREATE INDEX IF NOT EXISTS idx_calls_status ON calls(status, created_at)',
 ];
 
 /** 확장 스키마 보강 — 격리 프로세스당 한 번만 실제로 확인한다 */

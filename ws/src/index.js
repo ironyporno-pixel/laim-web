@@ -26,10 +26,66 @@ async function sha256Hex(text) {
   return out;
 }
 
+const CALL_ID_PATTERN = /^call_[A-Za-z0-9_-]{8,64}$/;
+
+/** Hibernation 으로 깬 소켓의 첨부값(어떤 종류의 연결인지) — 실패하면 null */
+function safeAttachment(ws) {
+  try {
+    return typeof ws.deserializeAttachment === 'function' ? ws.deserializeAttachment() : null;
+  } catch {
+    return null;
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const upgrade = (request.headers.get('Upgrade') || '').toLowerCase();
+
+    if (url.pathname === '/api/call-ws' && upgrade === 'websocket') {
+      // 통화 오디오 예비 경로(workers.dev): 티켓을 D1 에서 직접 검증하고 통화 참여·상태를 확인한다.
+      const ticket = url.searchParams.get('ticket') || '';
+      if (!/^[a-f0-9]{64}$/.test(ticket)) {
+        return json({ ok: false, code: 'invalid_ticket', error: '실시간 연결 티켓이 올바르지 않아요.' }, 401);
+      }
+      const callId = url.searchParams.get('callId') || '';
+      if (!CALL_ID_PATTERN.test(callId)) {
+        return json({ ok: false, code: 'invalid_call', error: '통화 번호가 올바르지 않아요.' }, 400);
+      }
+      const ticketHash = await sha256Hex(ticket);
+      let userId = null;
+      let call = null;
+      try {
+        const row = await env.DB.prepare(
+          'DELETE FROM ws_tickets WHERE ticket_hash = ? AND expires_at > ? RETURNING user_id',
+        )
+          .bind(ticketHash, Date.now())
+          .first();
+        userId = row && row.user_id ? row.user_id : null;
+        if (userId) {
+          call = await env.DB.prepare('SELECT id, caller_id, callee_id, status FROM calls WHERE id = ?')
+            .bind(callId)
+            .first();
+        }
+      } catch (err) {
+        console.error('[laim-ws] call ticket/call lookup failed:', err && err.message ? err.message : err);
+        return json({ ok: false, code: 'ws_unavailable', error: '실시간 연결을 사용할 수 없어요.' }, 503);
+      }
+      if (!userId) {
+        return json({ ok: false, code: 'invalid_ticket', error: '실시간 연결 티켓이 만료됐어요.' }, 401);
+      }
+      if (!call) {
+        return json({ ok: false, code: 'call_not_found', error: '통화를 찾을 수 없어요.' }, 404);
+      }
+      if (call.caller_id !== userId && call.callee_id !== userId) {
+        return json({ ok: false, code: 'forbidden', error: '이 통화에 참여할 권한이 없어요.' }, 403);
+      }
+      if (call.status !== 'active') {
+        return json({ ok: false, code: 'call_not_active', error: '통화 중일 때만 연결할 수 있어요.' }, 409);
+      }
+      const callStub = env.ROOM_HUB.get(env.ROOM_HUB.idFromName(`call:${callId}`));
+      return callStub.fetch(request);
+    }
 
     if (url.pathname === '/api/ws' && upgrade === 'websocket') {
       // workers.dev 예비 경로: Pages Function 을 거치지 않아도 티켓을 직접 검증한다.
@@ -72,6 +128,38 @@ export class RoomHub {
   async fetch(request) {
     const url = new URL(request.url);
     const upgrade = (request.headers.get('Upgrade') || '').toLowerCase();
+
+    if (upgrade === 'websocket' && url.pathname === '/api/call-ws') {
+      // 통화 오디오 중계 — 통화 1건(call:<callId>)당 DO 1개, 소켓은 두 명(발신·수신)만 받는다.
+      //  · 클라이언트 → DO : 바이너리 프레임 (16kHz · 16bit · mono PCM 100ms = 3200바이트)
+      //  · DO → 상대 소켓 : 받은 프레임을 그대로 중계 (발신 WebSocket 메시지는 과금되지 않는다)
+      if (this.ctx.getWebSockets().length >= 2) {
+        return json({ ok: false, code: 'call_full', error: '통화 연결이 이미 가득 찼어요.' }, 409);
+      }
+      const pair = new WebSocketPair();
+      const client = pair[0];
+      const server = pair[1];
+      this.ctx.acceptWebSocket(server);
+      try {
+        server.serializeAttachment({
+          kind: 'call',
+          callId: url.searchParams.get('callId') || '',
+          connectedAt: Date.now(),
+        });
+        server.send(JSON.stringify({ type: 'ready', serverTime: Date.now() }));
+        const count = this.ctx.getWebSockets().length;
+        for (const ws of this.ctx.getWebSockets()) {
+          try {
+            ws.send(JSON.stringify({ type: 'call-peers', count }));
+          } catch {
+            /* 무시 */
+          }
+        }
+      } catch {
+        /* ready 전송 실패는 무시 */
+      }
+      return new Response(null, { status: 101, webSocket: client });
+    }
 
     if (upgrade === 'websocket') {
       const pair = new WebSocketPair();
@@ -121,8 +209,44 @@ export class RoomHub {
     return json({ ok: false, code: 'not_found', error: 'Not found' }, 404);
   }
 
-  /** 클라이언트가 보내는 메시지: 연결 유지용 ping/pong 만 처리 */
+  /**
+   * 클라이언트가 보내는 메시지
+   *  · 통화 소켓(attachment.kind === 'call'): 바이너리 = PCM 오디오 → 상대 소켓으로 그대로 중계 · 텍스트 = ping/pong
+   *  · 채팅 소켓: 연결 유지용 ping/pong 만 처리
+   */
   async webSocketMessage(ws, message) {
+    const attachment = safeAttachment(ws);
+    if (attachment && attachment.kind === 'call') {
+      if (typeof message === 'string') {
+        try {
+          const data = JSON.parse(message);
+          if (data && data.type === 'ping') {
+            ws.send(JSON.stringify({ type: 'pong', t: Date.now() }));
+          }
+        } catch {
+          /* 알 수 없는 제어 메시지는 무시 */
+        }
+        return;
+      }
+      // 바이너리 = 오디오 청크 — 같은 통화의 다른 소켓(한 명)에게 그대로 전달
+      for (const other of this.ctx.getWebSockets()) {
+        if (other === ws) continue;
+        const otherAttachment = safeAttachment(other);
+        if (otherAttachment && otherAttachment.kind === 'call') {
+          try {
+            other.send(message);
+          } catch {
+            try {
+              other.close(1011, 'send failed');
+            } catch {
+              /* 무시 */
+            }
+          }
+        }
+      }
+      return;
+    }
+
     let text = '';
     if (typeof message === 'string') text = message;
     else {
@@ -143,18 +267,47 @@ export class RoomHub {
   }
 
   async webSocketClose(ws, code, reason) {
+    const attachment = safeAttachment(ws);
     try {
       ws.close(code === 1005 ? 1000 : code, reason || '');
     } catch {
       /* 무시 */
     }
+    // 통화 소켓이 끊기면 남은 한 명에게 알린다 — 앱은 그 즉시 통화 종료(end)로 마무리한다
+    if (attachment && attachment.kind === 'call') {
+      for (const other of this.ctx.getWebSockets()) {
+        if (other === ws) continue;
+        const otherAttachment = safeAttachment(other);
+        if (otherAttachment && otherAttachment.kind === 'call') {
+          try {
+            other.send(JSON.stringify({ type: 'call-peer-left' }));
+          } catch {
+            /* 무시 */
+          }
+        }
+      }
+    }
   }
 
   async webSocketError(ws) {
+    const attachment = safeAttachment(ws);
     try {
       ws.close(1011, 'error');
     } catch {
       /* 무시 */
+    }
+    if (attachment && attachment.kind === 'call') {
+      for (const other of this.ctx.getWebSockets()) {
+        if (other === ws) continue;
+        const otherAttachment = safeAttachment(other);
+        if (otherAttachment && otherAttachment.kind === 'call') {
+          try {
+            other.send(JSON.stringify({ type: 'call-peer-left' }));
+          } catch {
+            /* 무시 */
+          }
+        }
+      }
     }
   }
 }
