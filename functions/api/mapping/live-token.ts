@@ -11,8 +11,19 @@
  *         "projectors": "1" | "2h" | "2v",                  // 1대 / 2대 가로(좌우) / 2대 세로(상하)
  *         "wallType": "flat" | "corner" | "curved",
  *         "overlapPct": 15, "gamma": 2.2, "note": "…", "symptom": "…"
- *       }
+ *       },
+ *       "voice": "ko-kr-concierge-1"                         // 선택 — AI 코치 목소리 (LIVE_VOICE_IDS 중 하나)
  *     }
+ *
+ *   목소리(voice) — 2026-12-26 추가:
+ *     · bidiGenerateContentSetup 을 fieldMask 없이 토큰에 잠그면(fieldMask 비움 + setup 있음)
+ *       "effective setup 은 토큰의 setup 을 그대로 쓰고 클라이언트 setup 메시지는 무시된다"(Google AuthToken.fieldMask 문서 · 실측: 클라이언트
+ *       setup 에 없는 목소리 이름을 넣어도 setupComplete 가 그대로 왔다). → 목소리는 토큰 발급 때 여기서 speechConfig 에 넣어 잠근다.
+ *     · Gemini Live 1 확장 음성 라이브러리(2,150개 프리셋)의 한국어(ko-KR · 서울말) 목소리만 화이트리스트로 받는다.
+ *       라이브러리 목소리 ID 는 speechConfig.voiceConfig.voice 에 넣는다(프리빌트 이름은 prebuiltVoiceConfig.voiceName).
+ *       실측(2026-12-26): ko-kr-concierge-1 · Kore 모두 토큰 발급 200 → setupComplete → 한국어 오디오 응답.
+ *     · 생략 · 빈 문자열 · 모르는 값은 기본 목소리(LIVE_DEFAULT_VOICE_ID = ko-kr-concierge-1, 밝고 상냥한 서울 여성 톤)로 발급한다.
+ *       (임의 문자열이 토큰에 들어가지 않게 화이트리스트 밖 값은 기본값으로 되돌린다 — 세션은 정상 연결된다)
  *
  *   응답 200:
  *     {
@@ -25,6 +36,7 @@
  *       expiresInSec: 900,
  *       newSessionExpiresInSec: 120,
  *       systemInstruction: "…",                 // 토큰에 잠가 둔 코치 지시문(앱이 참고/로컬 표시용)
+ *       voice: "ko-kr-concierge-1",             // 토큰에 잠근 목소리 (요청 값이 없거나 미지원이면 기본 목소리)
  *       setupLocked: true,                      // bidiGenerateContentSetup 으로 서버 측 잠금 완료
  *       latencyMs: 123
  *     }
@@ -32,7 +44,7 @@
  *   연결 방법(앱):
  *     wss://…BidiGenerateContentConstrained?access_token=<token>   (또는 Authorization: Token <token>)
  *     첫 메시지로 {"setup": {}} 를 보내면 서버가 setupComplete 를 돌려준다.
- *     model · responseModalities(AUDIO) · 한국어 systemInstruction 은 토큰에 잠겨 있어 앱이 따로 보내지 않아도 된다.
+ *     model · responseModalities(AUDIO) · 한국어 systemInstruction · 목소리(voiceConfig) 는 토큰에 잠겨 있어 앱이 따로 보내지 않아도 된다.
  *
  *   오류:
  *     400 bad_request (본문·context 형식 오류)
@@ -54,6 +66,29 @@ const LIVE_MODEL = 'models/gemini-live-1';
 const GEMINI_AUTH_TOKENS_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/auth_tokens';
 export const LIVE_WS_URL =
   'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained';
+
+/**
+ * AI 코치 목소리 화이트리스트 — Gemini Live 1 확장 음성 라이브러리의 한국어(ko-KR · 서울말) 목소리 ID.
+ *  · 앱(laim-app · GeminiLiveCoachModal)의 LIVE_VOICE_OPTIONS 와 같은 목록 · 같은 순서다.
+ *  · 설명은 Google 음성 목록(GET /v1beta/voices?type=prebuilt&languageCode=ko-KR)의 메타데이터 그대로다.
+ */
+export const LIVE_VOICE_IDS = [
+  'ko-kr-concierge-1',   // 기본 — 서울 투어 가이드(36세 여성) · 밝고 산뜻하고 생기 있는 (medium)
+  'ko-kr-podcaster-4',   // 서울 저널리스트(41세 여성) · 열정적이고 사람을 끄는 재미있는 (high)
+  'ko-kr-storyteller-4', // 자연 다큐 내레이터(27세 여성) · 따뜻하고 정다운 (medium)
+  'ko-kr-csagent-9',     // 서울 상담원(33세 여성) · 맑고 또렷하며 친절한 (high)
+  'ko-kr-podcaster-8',   // 서울 저널리스트(35세 남성) · 편안하고 다가가기 쉬운 (low)
+] as const;
+export type LiveVoiceId = (typeof LIVE_VOICE_IDS)[number];
+/** 기본 목소리 — 밝고 상냥한 '미스리 같은 밝은 목소리' */
+export const LIVE_DEFAULT_VOICE_ID: LiveVoiceId = 'ko-kr-concierge-1';
+
+/** 요청 voice → 적용할 목소리. 생략 · 빈 문자열 · 미지원 값이면 기본 목소리로 연결한다 */
+export function resolveLiveVoiceId(value: unknown): LiveVoiceId {
+  if (typeof value !== 'string') return LIVE_DEFAULT_VOICE_ID;
+  const v = value.trim();
+  return (LIVE_VOICE_IDS as readonly string[]).includes(v) ? (v as LiveVoiceId) : LIVE_DEFAULT_VOICE_ID;
+}
 
 /** 토큰으로 메시지를 주고받을 수 있는 시간 — 15분 */
 const TOKEN_TTL_MS = 15 * 60 * 1000;
@@ -228,6 +263,7 @@ async function createEphemeralToken(
   apiKey: string,
   systemInstruction: string,
   now: number,
+  voice: LiveVoiceId = LIVE_DEFAULT_VOICE_ID,
 ): Promise<{ token: string; expireTime: string; newSessionExpireTime: string }> {
   const expireTime = isoUtc(now + TOKEN_TTL_MS);
   const newSessionExpireTime = isoUtc(now + NEW_SESSION_TTL_MS);
@@ -241,7 +277,11 @@ async function createEphemeralToken(
       model: LIVE_MODEL,
       generationConfig: {
         responseModalities: ['AUDIO'],
-        speechConfig: { languageCode: 'ko-KR' },
+        speechConfig: {
+          languageCode: 'ko-KR',
+          // 확장 음성 라이브러리 목소리 ID — 토큰에 잠긴다 (클라이언트 setup 은 무시됨)
+          voiceConfig: { voice },
+        },
       },
       systemInstruction: { parts: [{ text: systemInstruction }] },
     },
@@ -301,8 +341,9 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
     throw new ApiError(503, 'ai_not_configured', '실시간 코치(GEMINI_API_KEY)가 아직 설정되지 않았어요.');
   }
 
-  // 본문은 선택 — 비어 있으면 context 없이 발급한다.
+  // 본문은 선택 — 비어 있으면 context 없이 · 기본 목소리로 발급한다.
   let ctx: LiveContext = {};
+  let requestedVoice = '';
   const text = await request.text();
   if (text.trim()) {
     if (text.length > MAX_BODY_CHARS) {
@@ -317,6 +358,8 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
     const body = asRecord(parsed);
     if (!body) throw badRequest('요청 본문(JSON)은 객체여야 해요.');
     ctx = parseContext(body.context);
+    // voice 는 문자열만 받는다 — 형식이 틀려도 세션을 막지 않고 기본 목소리로 연결한다
+    if (typeof body.voice === 'string') requestedVoice = body.voice.trim().slice(0, 64);
   }
 
   const ip = clientIp(request);
@@ -324,11 +367,15 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
 
   const started = Date.now();
   const systemInstruction = buildSystemInstruction(ctx);
-  const { token, expireTime, newSessionExpireTime } = await createEphemeralToken(apiKey, systemInstruction, started);
+  const voice = resolveLiveVoiceId(requestedVoice);
+  if (requestedVoice && requestedVoice !== voice) {
+    console.warn(`[mapping/live-token] unsupported voice — default 사용: ${requestedVoice.slice(0, 40)}`);
+  }
+  const { token, expireTime, newSessionExpireTime } = await createEphemeralToken(apiKey, systemInstruction, started, voice);
   const latencyMs = Date.now() - started;
 
   console.log(
-    `[mapping/live-token] ok latencyMs=${latencyMs} projectors=${ctx.projectors ?? '-'} wall=${ctx.wallType ?? '-'} token=${token.slice(0, 20)}…`,
+    `[mapping/live-token] ok latencyMs=${latencyMs} projectors=${ctx.projectors ?? '-'} wall=${ctx.wallType ?? '-'} voice=${voice} token=${token.slice(0, 20)}…`,
   );
 
   return json({
@@ -341,6 +388,7 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
     expiresInSec: Math.round(TOKEN_TTL_MS / 1000),
     newSessionExpiresInSec: Math.round(NEW_SESSION_TTL_MS / 1000),
     systemInstruction,
+    voice,
     setupLocked: true,
     latencyMs,
   });
