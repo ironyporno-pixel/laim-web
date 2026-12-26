@@ -259,3 +259,42 @@ wrangler d1 execute laim-db --remote --command "SELECT COUNT(*) FROM users"
 - **오류**: `400 bad_request`(본문·형식·context 검증) · `413 payload_too_large` · `405 method_not_allowed` · `429 too_many_requests`(같은 IP 10분 20회) · `502 ai_failed/ai_unreachable/ai_timeout/ai_invalid_response/ai_blocked/ai_rate_limited` · `503 ai_not_configured`(`GEMINI_API_KEY` 미설정 — 다른 기능은 영향 없음).
 - **모델 · 키**: 기본 `gemini-3.5-flash-lite` (`gemini-2.5-flash` 는 신규 사용자에 404 `no longer available to new users` 로 막혀 있어 Google 이 권고한 대체 모델 사용). `GEMINI_API_KEY` 는 Cloudflare Pages `laim-web` production Secret(`secret_text`)으로만 두고, 로그·오류 응답에 키를 남기지 않는다.
 - **호출 예**(앱): `POST https://laim.co.kr/api/mapping/diagnose`, `Content-Type: application/json`, `{ "imageBase64": "data:image/jpeg;base64,…", "context": { "projectors": "2h", "wallType": "flat" } }` → 3초 안팍에 위 JSON 응답. CORS 는 기존 `/api/*` 규칙 그대로다.
+
+---
+
+## 홈 화면 구성 확장 — 생동감 모션 · 히어로 배너 · 메뉴 비주얼 (2026-12-26)
+
+관리자 콘솔 `홈 화면 구성`(`/ops-k9m2/`)에서 앱 홈·메뉴의 움직임과 그림을 정한다. 기존 `sections` 계약은 그대로 두고 선택 필드만 덧붙여 **100% 하위 호환**이다.
+
+- **저장**: `app_settings(key = 'home_config')` JSON 재사용(새 테이블 없음). 예전에 저장된 `{ sections }` 레코드에는 새 필드를 기본값으로 자동 병합해 돌려준다.
+- **`GET /api/home-config`**(공개) · **`GET/PUT /api/admin/home-config`** 응답 `config`:
+  ```json
+  {
+    "sections": [ { "key": "info|tools|jobs|community", "visible": true, "count": 3 } ],
+    "motionEnabled": true,
+    "heroBanner": {
+      "enabled": true,
+      "badge": "LIVE · 현장 플랫폼",
+      "title": "오늘의 현장,\n라임 하나로 끝.",
+      "subtitle": "3D 스캔부터 AI 매핑·구인구직까지",
+      "imageUrl": "",
+      "ctaLabel": "도구 열기",
+      "ctaRoute": "/(tabs)/tools"
+    },
+    "menuVisuals": { "showImages": true, "style": "lime-glow" },
+    "toolImages": { "scan": "https://…" }
+  }
+  ```
+  - `motionEnabled` 기본 `true` — 앱 홈·메뉴 등장/눌림/은은한 모션 ON·OFF.
+  - `menuVisuals.style` — `lime-glow`(라임 글로우) · `minimal`(미니멀) · `photo`(사진 강조), 기본 `lime-glow`.
+  - `toolImages` — 도구별 이미지 URL override(`scan` · `mapping` · `pay` · `area` · `stair` · `tile` · `calc` · `unit` · `wmcam` · `dict` · `mat` · `level` · `color` 등). 키는 `^[a-z0-9][a-z0-9_-]{0,23}$`, 최대 30개. 빈 문자열 = 그 도구는 기본 그림.
+- **PUT 검증** (위반은 `400 bad_request`):
+  - 기존 `sections` 검증 그대로 — 배열 필수, 모르는 key · 중복 key · count 1~10 밖 · visible 비불리언 → 400, 빠진 key 는 기본값으로 채움.
+  - **새 필드는 보낸 것만 변경** — 예전 콘솔처럼 `sections` 만 보내면 나머지 설정은 저장된 값을 유지한다. `toolImages` 는 보내면 그 내용으로 전체 교체(빈 값은 해제).
+  - **이미지 URL(`heroBanner.imageUrl` · `toolImages[k]`)** 은 빈 문자열이거나 `https://` URL 만 허용. `javascript:` · `data:` · `http:` · 공백/따옴표/꺾쇠 포함 주소는 400(XSS 차단). 스킴은 소문자 `https://` 로 정규화.
+  - **`heroBanner.ctaRoute`** 는 빈 문자열 · `/` 로 시작하는 앱 경로(예: `/(tabs)/tools`) · `https://` 주소만 허용(`javascript:` · `//evil.com` 차단).
+  - 길이 상한: badge 40 · title 120(줄바꿈 허용) · subtitle 200 · ctaLabel 30 · ctaRoute 200 · 이미지 URL 500자. 모든 boolean 은 실제 `true`/`false` 만 받는다.
+- **콘솔 `홈 화면 구성` 탭**: 맨 위에 ①「생동감 모션 · 비주얼 스타일」(모션 사용 토글 · 메뉴 가상 이미지 표시 토글 · 비주얼 스타일 3개 선택 · 메뉴 타일 예시) ②「홈 상단 히어로 배너」(배너 표시 토글 · 배지/제목/부제/버튼 문구/이동 경로/이미지 URL 입력 · 사진 썸네일 · 다크+라임 실시간 미니 미리보기 카드) ③「도구별 이미지 주소」(접힘 details, 도구별 https URL + 썸네일 + 입력된 개수) 카드가 추가됐다. 아래 기존 섹션 순서(↑/↓) · 보이기 · 개수 편집과 **저장 버튼 하나**로 전체를 PUT 한다. 클라이언트에서도 잘못된 URL 을 먼저 막는다.
+- **적용 범위**: 이번 단계는 `laim-web` API + 콘솔까지. 라임 앱(`laim-app`) 홈·메뉴의 모션·배너·이미지 렌더링과 `laim.co.kr` 첫 화면(웹) 히어로 반영은 별도 작업이다(응답 필드는 그대로 준비돼 있음).
+- **검증**: 로컬 `wrangler pages dev` + D1 사본으로 API 통합 테스트 65/65, 콘솔 Playwright(390×844 · 1280×800 · white-lime) 25/25 통과, `tsc --noEmit` 기저선 `auth.ts:36` 외 신규 오류 0. 스크린샷: `/workspace/verify-laim/home-cfg/`.
+
