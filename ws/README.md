@@ -33,3 +33,9 @@ npx wrangler deploy
 - D1 `laim-db` 바인딩 `DB` 는 workers.dev 예비 경로의 티켓 검증에만 씁니다.
 - 마이그레이션: `migrations/0002_ws_tickets.sql`
 - 되돌리기: `npx wrangler delete` (Worker·DO 삭제) 후 `laim-web/wrangler.toml` 의 `[[durable_objects.bindings]]` 제거.
+
+## 채팅 영상 30일 만료 정리 (2026-12-26)
+
+- `scheduled` 핸들러가 매일 UTC 18:00(KST 03:00) 에 D1 `chat_media` 의 `expires_at <= now` 행을 100건씩 지우며 R2(`CHAT_MEDIA`) 객체를 함께 삭제합니다.
+- `ws/wrangler.toml` 의 `[[r2_buckets]] CHAT_MEDIA` · `[triggers] crons = ["0 18 * * *"]` 는 R2 버킷을 만든 뒤 주석을 풀어 켭니다. 바인딩이 없으면 핸들러는 아무 일도 하지 않습니다.
+- 검증: `laim-web/tests/chat-media-sweep.test.mjs` (가짜 env 로 3케이스).

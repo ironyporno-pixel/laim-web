@@ -25,3 +25,8 @@ database_id = "f4e531f6-b6dc-4095-9dc8-aaba38e58246"
 #  · 주소를 바꾸려면 wrangler secret 으로 SPLAT_REAP_URL 을 넣는다
 [triggers]
 crons = ["* * * * *"]
+
+# (선택) 채팅 영상 30일 만료 정리용 R2 — 버킷 만든 뒤 주석 해제, 매분 cron 이 같이 돈다
+# [[r2_buckets]]
+# binding = "CHAT_MEDIA"
+# bucket_name = "laim-chat-media"

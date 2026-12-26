@@ -1,5 +1,6 @@
 /** D1 조회 + 앱(laim-app)이 쓰는 DTO 모양으로 변환 */
 
+import { parseChatImages, parseChatVideo } from './chatMedia';
 import {
   DONG_LIST,
   clockLabel,
@@ -399,6 +400,11 @@ export async function loadRooms(db: D1Database, viewerId: string, roomId?: strin
         time: clockLabel(m.created_at),
         createdAt: m.created_at,
       };
+      // 사진·영상 첨부 (0017_chat_media.sql — 커뮤니티 글처럼 data URL 사진 + R2 영상 참조)
+      const images = parseChatImages(m.images_json);
+      if (images) base.images = images;
+      const video = parseChatVideo(m.video_json);
+      if (video) base.video = video;
       if (m.kind === 'confirm' && m.confirm_json) {
         try {
           base.confirm = JSON.parse(m.confirm_json);

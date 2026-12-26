@@ -134,6 +134,53 @@ export default {
     } catch (err) {
       console.error('[laim-ws] splat reap failed:', err && err.message ? err.message : err);
     }
+    try {
+      await this.sweepChatMedia(env);
+    } catch (err) {
+      console.error('[laim-ws] chat media sweep failed:', err && err.message ? err.message : err);
+    }
+  }
+
+  /**
+   * cron(매분) — 보관 30일이 지난 채팅 영상 정리 (R2 CHAT_MEDIA 바인딩이 있을 때만).
+   * D1 chat_media 의 expires_at <= now 행을 최대 100건씩 지운다.
+   */
+  async sweepChatMedia(env) {
+    const bucket = env && env.CHAT_MEDIA;
+    const db = env && env.DB;
+    if (!bucket || !db) return;
+    const now = Date.now();
+    let deleted = 0;
+    for (let round = 0; round < 5; round += 1) {
+      let rows = [];
+      try {
+        const due = await db
+          .prepare('SELECT id, r2_key FROM chat_media WHERE expires_at <= ? ORDER BY expires_at ASC LIMIT 100')
+          .bind(now)
+          .all();
+        rows = (due && due.results) || [];
+      } catch (err) {
+        console.error('[laim-ws] chat_media sweep lookup failed:', err && err.message ? err.message : err);
+        return;
+      }
+      if (!rows.length) break;
+      for (const row of rows) {
+        try {
+          if (row.r2_key) await bucket.delete(row.r2_key);
+        } catch (err) {
+          console.warn('[laim-ws] R2 delete failed:', row.id, err && err.message ? err.message : err);
+          continue; // 다음 cron 에서 다시 시도한다 (행을 남겨 둠)
+        }
+        try {
+          await db.prepare('DELETE FROM chat_media WHERE id = ?').bind(row.id).run();
+          deleted += 1;
+        } catch (err) {
+          console.warn('[laim-ws] chat_media row delete failed:', row.id, err && err.message ? err.message : err);
+        }
+      }
+      if (rows.length < 100) break;
+    }
+    console.log(`[laim-ws] chat_media sweep done: ${deleted} expired video(s) removed`);
   },
 };
 

@@ -35,6 +35,34 @@ export interface DurableObjectNamespaceLike {
   get(id: unknown): DurableObjectStubLike;
 }
 
+/** R2 버킷(CHAT_MEDIA)에서 쓰는 최소 부분만 직접 선언한다 */
+export interface R2ObjectBodyLike {
+  body: ReadableStream;
+  size?: number;
+  etag?: string;
+  httpMetadata?: { contentType?: string };
+}
+
+export interface R2ObjectHeadLike {
+  size: number;
+  etag?: string;
+  httpMetadata?: { contentType?: string };
+}
+
+export interface R2BucketLike {
+  put(
+    key: string,
+    value: ArrayBuffer | ReadableStream | string,
+    options?: {
+      httpMetadata?: { contentType?: string; cacheControl?: string };
+      customMetadata?: Record<string, string>;
+    },
+  ): Promise<unknown>;
+  get(key: string, options?: { range?: { offset: number; length?: number } }): Promise<R2ObjectBodyLike | null>;
+  head(key: string): Promise<R2ObjectHeadLike | null>;
+  delete(key: string | string[]): Promise<void>;
+}
+
 export interface Env {
   DB: D1Database;
   /** 실시간 채팅 Durable Object (laim-ws Worker 의 RoomHub) — wrangler.toml 의 ROOM_HUB 바인딩 */
@@ -107,7 +135,11 @@ export interface R2BucketLike {
     truncated?: boolean;
     cursor?: string;
   }>;
-}
+  /**
+   * 채팅 영상 저장용 R2 버킷 — wrangler.toml 의 [[r2_buckets]] binding = "CHAT_MEDIA"
+   * (버킷을 만들고 바인딩을 켜기 전에는 undefined → 영상 업로드 API 가 503 media_not_configured, 앱은 사진만 보낸다)
+   */
+  CHAT_MEDIA?: R2BucketLike;}
 
 export interface PagesContext {
   request: Request;
@@ -212,6 +244,10 @@ export interface MessageRow {
   text: string;
   confirm_json: string | null;
   review_json: string | null;
+  /** 0017_chat_media.sql — 사진 data URL 배열 JSON (사진 메시지일 때만) */
+  images_json?: string | null;
+  /** 0017_chat_media.sql — 영상 참조 JSON { id, durationMs, width, height, size, mime } */
+  video_json?: string | null;
   created_at: number;
 }
 

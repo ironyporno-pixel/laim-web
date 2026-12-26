@@ -32,3 +32,16 @@ binding = "AI"
 # [[r2_buckets]]
 # binding = "SPLAT_RESULTS"
 # bucket_name = "laim-splat-results"
+
+# ── 채팅 영상 저장용 R2 버킷 (선택 · 2026-12-26) ──────────────────────────────
+# 채팅 영상(POST /api/rooms/:roomId/media · GET /api/chat-media/:id)은 Cloudflare R2 에 올린다.
+# R2 는 Cloudflare 대시보드에서 결제 수단(카드) 등록으로 활성화한 뒤 버킷을 만든다.
+#   npx wrangler r2 bucket create laim-chat-media
+#   # (선택) 버킷 수명 규칙 — cron 이 밀려도 30일 뒤 자동 삭제
+#   npx wrangler r2 bucket lifecycle add laim-chat-media chat-media-30d --expire-days 30
+# 준비되면 아래 세 줄의 주석을 풀고 배포한다. 버킷이 없는 채로 바인딩을 켜면 배포가 실패하므로
+# 지금은 주석으로 둔다 (사진 채팅은 이 바인딩 없이 바로 동작한다).
+# 무료 한도: 저장 10GB/월 · Class A 100만/월 · Class B 1,000만/월 · egress 무료 (초과 시 저장 GB당 월 $0.015)
+# [[r2_buckets]]
+# binding = "CHAT_MEDIA"
+# bucket_name = "laim-chat-media"

@@ -37,6 +37,10 @@ interface DtoMessage {
   createdAt: number;
   confirm?: unknown;
   review?: { tags?: string[]; delta?: number; note?: string; direction?: string };
+  /** 사진 메시지의 data URL 배열 (0017_chat_media.sql) */
+  images?: string[];
+  /** 영상 메시지 참조 { id, url, durationMs, width, height, size, mime } */
+  video?: unknown;
 }
 
 export interface RoomDtoShape {
