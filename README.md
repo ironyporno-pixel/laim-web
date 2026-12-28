@@ -246,6 +246,8 @@ wrangler d1 execute laim-db --remote --command "SELECT COUNT(*) FROM users"
 | --- | --- |
 | `POST /api/mapping/diagnose` | 본문 `{ imageBase64, mimeType?, context? }` → `{ ok:true, status, summary, speech, steps, blendTip, colorCheck, projectorSettings, fineTune, question?, model, latencyMs }` |
 | `POST /api/mapping/live-token` | 본문 `{ context? }` → 15분 일회용 Gemini Live 임시 토큰 `{ ok:true, token, model, wsUrl, expireTime, newSessionExpireTime, expiresInSec, newSessionExpiresInSec, systemInstruction, setupLocked, latencyMs }` |
+| `POST /api/home/command` | 본문 `{ text }`(1~200자) → 자연어 의도 `{ ok:true, action, query?, dong?, process?, role?, urgent?, toolId?, tab?, draftTitle?, draftPay?, draftDate?, dateFilter?, reply?, model, latencyMs }` (Gemini `gemini-3.5-flash-lite`) |
+| `POST /api/home/transcribe` | 본문 JSON `{ audioBase64, mimeType? }` 또는 원시 오디오 바이트(최대 12MB) → `{ ok:true, transcript, engine:'workers-ai'|'gemini', model, latencyMs }` |
 
 - **입력**: `imageBase64` 는 순수 base64 또는 `data:image/png;base64,…` data URL(자동 제거, data URL 의 MIME 도 인식). 6MB(base64 문자) 초과는 413. `mimeType` 은 `image/jpeg` · `image/png` · `image/webp`(기본 `image/jpeg`, `image/jpg` 허용).
 - **`context`(선택)**: `{ projectors: '1'|'2h'|'2v', wallType: 'flat'|'corner'|'curved', symptom?, overlapPct?(0~60), gamma?(1~3.2), note? }` — 2대(`2h` 가로 · `2v` 세로)면 A 고정·B 조절로 안내하고, 기하가 맞기 전에는 Soft Edge 를 끄게 안내한다.
@@ -377,3 +379,24 @@ SaladCloud GPU 컨테이너 그룹 `laim-splat-gpu`(RTX 3090 · $0.127/h)를 앱
 - **검증**: 로컬 `wrangler pages dev` + D1 사본으로 신호 API 44항목 중 40 통과(나머지 4는 로컬 환경에 ROOM_HUB 바인딩이 없어 ws-ticket 503 이거나 테스트 기대값 오류),
   로컬 `wrangler dev`(laim-ws) + WebSocket 2개로 DO 중계 14/14 통과(입장 검증 · call-peers · 바이너리 PCM 순서 중계 · ping/pong · peer-left · 재연결).
 
+
+
+---
+
+## 홈 하이브리드 AI 검색 · 음성 커맨드 (2단계, 2026-12-28)
+
+라임 앱 홈 커맨드 바(`무엇이든 말하거나 검색...`)의 규칙 기반 빠른 명령 + AI 자연어 의도 파악 + 음성 입력.
+**새 테이블 · 마이그레이션 · 바인딩 추가 없음** — 기존 `GEMINI_API_KEY` Secret 과 `wrangler.toml` 의 `[ai] binding = "AI"`(Workers AI)를 그대로 쓴다.
+
+- **`POST /api/home/command`** (`functions/api/home/command.ts`) — 복잡한 자연어 하나를 아래 JSON 하나로 바꾼다.
+  - `action`: `search` | `open_tool` | `filter_jobs` | `draft_job` | `open_tab` | `answer`
+  - 필드: `query`, `dong`, `process`(24개 공정 허용값만), `role`(반장/팀·기공·준기공·조공·인부), `urgent`, `toolId`(11개 도구만), `tab`, `draftTitle`, `draftPay`, `draftDate`, `dateFilter`(선택 확장: 오늘·내일·이번 주), `reply`
+  - 모델 `gemini-3.5-flash-lite`, `responseSchema` + `maxOutputTokens 600` + 짧은 시스템 프롬프트(오늘 한국시간 날짜 포함)로 토큰을 아낀다. 같은 IP 10분 60회 제한.
+  - 앱 안 규칙 파서(`laim-app src/domain/homeCommand.ts`)가 먼저 처리하는 단순 명령(3D 스캔·수평기·줄자·물량 계산·일당·공고 쓰기·"송파 도배 급구"·"내일 목수 공고 올려줘" 등)은 이 API 를 부르지 않는다(0원 · 즉시).
+  - 오류: 400(빈 text·형식·200자 초과) · 413 · 429 · 502 `ai_timeout`·`ai_rate_limited`·`ai_failed`·`ai_unreachable`·`ai_invalid_response`·`ai_blocked` · 503 `ai_not_configured`. 앱은 어떤 오류에도 멈추지 않고 기존 글자 검색 결과 + 안내 문구로 폴백한다.
+- **`POST /api/home/transcribe`** (`functions/api/home/transcribe.ts`) — 짧은 음성 녹음 받아쓰기.
+  - 1단계: `env.AI` 가 있으면 `@cf/openai/whisper-large-v3-turbo` 로 전사 (`engine: "workers-ai"`). 프로덕션에서 이 바인딩이 실제 동작함을 견적 받아쓰기(`/api/quote/transcribe`)와 이 엔드포인트로 확인했다.
+  - 2단계: 바인딩이 없거나 실패하면 `GEMINI_API_KEY` + `gemini-3.5-flash-lite` 오디오 inlineData 전사로 폴백 (`engine: "gemini"`). 지시문 반복 같은 메타 응답은 빈 문자열로 걸러 낸다.
+  - 둘 다 안 되면 503 `transcribe_unavailable`. 빈 오디오 400, 12MB 초과 413, 같은 IP 5분 30회 제한.
+  - ⚠️ Gemini 무료 티어는 짧은 시간에 여러 번 부르면 429(quota)가 난다 — 평소에는 Workers AI 경로가 쓰이고, 그 경로가 실패했을 때만 Gemini 로 가므로 정상 상황에서는 무료 한도를 거의 쓰지 않는다.
+- **검증**: 로컬 `wrangler pages dev`(Gemini 키만 주입 · AI 바인딩 없음)로 `/api/home/command` 입력 검증 7/7 + 자연어 의도 6건 + `/api/home/transcribe` Gemini 폴백(mp3·m4a·원시 바이트) 확인. `functions` tsc 는 기저선 `auth.ts:36` 외 0.
