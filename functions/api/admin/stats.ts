@@ -1,5 +1,6 @@
 import { getThemeSkin, requireAdmin, maskPhone } from '../../_lib/admin';
 import { json } from '../../_lib/http';
+import { kstDayStart } from '../../_lib/toolUsage';
 import type { PagesContext } from '../../_lib/types';
 
 /** GET /api/admin/stats — 운영 현황판 지표 (관리자 전용) */
@@ -11,6 +12,16 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
     const row = await db.prepare(sql).first<{ n: number }>();
     return Number(row?.n ?? 0);
   };
+
+  const safeCount = async (sql: string, ...bind: unknown[]): Promise<number> => {
+    try {
+      const row = await db.prepare(sql).bind(...bind).first<{ n: number }>();
+      return Number(row?.n ?? 0);
+    } catch {
+      return 0;
+    }
+  };
+  const now = Date.now();
 
   const [users, jobs, jobsOpen, seekers, applications, rooms, reportsPending, reportsTotal, themeSkin] = await Promise.all([
     count('SELECT COUNT(*) AS n FROM users'),
@@ -24,6 +35,24 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
     getThemeSkin(db),
   ]);
 
+  // 운영 현황판 추가 카드 — 정지·차단 회원 · 3D GPU · 도구 사용(오늘)
+  const [bannedUsers, blocks, splatActive, usageToday, usageTotal] = await Promise.all([
+    safeCount("SELECT COUNT(*) AS n FROM users WHERE banned_at IS NOT NULL AND (banned_until IS NULL OR banned_until > ?) AND id NOT LIKE 'seed-%'", now),
+    safeCount("SELECT COUNT(*) AS n FROM user_blocks WHERE blocker_id NOT LIKE 'seed-%' AND blocked_id NOT LIKE 'seed-%'"),
+    safeCount("SELECT COUNT(*) AS n FROM splat_jobs WHERE status IN ('queued', 'running')"),
+    safeCount('SELECT COUNT(*) AS n FROM tool_usage WHERE created_at >= ?', kstDayStart(now)),
+    safeCount('SELECT COUNT(*) AS n FROM tool_usage'),
+  ]);
+  let splatState = 'unknown';
+  let splatConfigured = false;
+  try {
+    const row = await db.prepare('SELECT state FROM splat_server WHERE id = 1').first<{ state: string }>();
+    if (row?.state) splatState = row.state;
+    splatConfigured = !!(env.SPLAT_API_URL && env.SPLAT_API_TOKEN);
+  } catch {
+    /* splat_server 가 아직 없으면 unknown */
+  }
+
   return json({
     ok: true,
     stats: {
@@ -36,8 +65,15 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
       reportsPending,
       reportsTotal,
       themeSkin,
+      bannedUsers,
+      blocks,
+      splatState,
+      splatConfigured,
+      splatActive,
+      usageToday,
+      usageTotal,
       adminPhone: maskPhone(admin.phone),
-      serverTime: Date.now(),
+      serverTime: now,
     },
   });
 };

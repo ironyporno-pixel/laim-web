@@ -236,6 +236,20 @@ details.hc-details summary::-webkit-details-marker{display:none}
 details.hc-details summary::before{content:"▸";color:var(--lime-ink);font-size:14px;transition:transform .15s}
 details.hc-details[open] summary::before{transform:rotate(90deg)}
 
+/* ---------- 도구 사용 막대 · 3D 작업 ---------- */
+.usage-bars{display:flex;flex-direction:column;gap:10px;margin-top:4px}
+.usage-row{display:flex;align-items:center;gap:10px}
+.usage-name{width:124px;flex:none;font-size:14px;font-weight:800;color:var(--ink2);line-height:1.3}
+.usage-track{flex:1;min-width:60px;height:14px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);overflow:hidden}
+.usage-fill{height:100%;border-radius:999px;background:var(--lime);min-width:2px}
+.usage-num{width:124px;flex:none;text-align:right;font-size:13.5px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink2)}
+.usage-days{display:flex;align-items:flex-end;gap:3px;height:110px;margin-top:10px}
+.usage-day{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.usage-day .db{width:100%;border-radius:4px 4px 0 0;background:var(--lime);min-height:2px}
+.usage-day .dl{font-size:10px;color:var(--ink3);margin-top:3px;white-space:nowrap}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;word-break:break-all}
+@media(min-width:760px){.stats-grid.cols4{grid-template-columns:repeat(4,1fr)}}
+
 /* ---------- 토스트 ---------- */
 #toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,14px);opacity:0;pointer-events:none;z-index:90;background:var(--ink);color:var(--bg);font-weight:800;font-size:15px;padding:12px 18px;border-radius:999px;transition:opacity .18s,transform .18s;max-width:calc(100vw - 32px);text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
@@ -293,6 +307,9 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       <button type="button" class="tab" data-panel="jobs">공고 관리</button>
       <button type="button" class="tab" data-panel="seekers">구직글 관리</button>
       <button type="button" class="tab" data-panel="reports">신고/분쟁함</button>
+      <button type="button" class="tab" data-panel="splat">3D·GPU</button>
+      <button type="button" class="tab" data-panel="blocks">차단·정지</button>
+      <button type="button" class="tab" data-panel="usage">도구 사용</button>
       <button type="button" class="tab" data-panel="verifications">인증 심사</button>
       <button type="button" class="tab" data-panel="community">커뮤니티</button>
       <button type="button" class="tab" data-panel="info">정보 헤드라인</button>
@@ -635,6 +652,45 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       <div id="logsBody" class="list" style="margin-top:12px"></div>
     </section>
 
+    <!-- 10-1. 3D 스캔 · GPU 현황 -->
+    <section id="panel-splat" class="panel" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>3D 스캔 · GPU 현황</h2>
+          <p>걷기 3D 스캔 GPU 서버 상태와 최근 작업 · 결과 저장 용량을 봅니다.</p>
+        </div>
+        <div class="row">
+          <button type="button" class="btn sm danger" id="splatStopBtn">GPU 서버 끄기</button>
+          <button type="button" class="btn sm" data-refresh="splat">새로고침</button>
+        </div>
+      </div>
+      <div id="splatBody" class="loading">불러오는 중…</div>
+    </section>
+
+    <!-- 10-2. 차단 · 정지 회원 -->
+    <section id="panel-blocks" class="panel" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>차단 · 정지 회원</h2>
+          <p>회원 정지와 회원 간 차단, 신고 처리로 숨긴 기록을 봅니다. 차단 해제 · 정지 해제를 바로 할 수 있어요.</p>
+        </div>
+        <button type="button" class="btn sm" data-refresh="blocks">새로고침</button>
+      </div>
+      <div id="blocksBody" class="loading">불러오는 중…</div>
+    </section>
+
+    <!-- 10-3. 도구 사용 통계 -->
+    <section id="panel-usage" class="panel" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>도구 사용 통계</h2>
+          <p>앱 · 웹에서 도구를 연 횟수입니다. 앱이 도구를 열 때 <b>POST /api/usage/tool</b> 로 기록하면 여기에 쌓여요.</p>
+        </div>
+        <button type="button" class="btn sm" data-refresh="usage">새로고침</button>
+      </div>
+      <div id="usageBody" class="loading">불러오는 중…</div>
+    </section>
+
     <!-- 11. 스킨/설정 -->
     <section id="panel-theme" class="panel" hidden>
       <div class="panel-head">
@@ -776,6 +832,9 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     quotes: [],
     logs: [],
     seedPreview: null,
+    splat: null,
+    blocks: null,
+    usage: null,
     themeSkin: 'black-lime',
     panel: 'stats'
   };
@@ -906,7 +965,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
 
   function switchPanel(name){
     state.panel = name;
-    var panels = ['stats', 'users', 'jobs', 'seekers', 'reports', 'verifications', 'community', 'info', 'homecfg', 'quotes', 'broadcast', 'logs', 'theme'];
+    var panels = ['stats', 'users', 'jobs', 'seekers', 'reports', 'splat', 'blocks', 'usage', 'verifications', 'community', 'info', 'homecfg', 'quotes', 'broadcast', 'logs', 'theme'];
     panels.forEach(function(p){
       $('panel-' + p).hidden = (p !== name);
     });
@@ -920,6 +979,9 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     if (name === 'jobs') loadJobs();
     if (name === 'seekers') loadSeekers();
     if (name === 'reports') loadReports();
+    if (name === 'splat') loadSplat();
+    if (name === 'blocks') loadBlocks();
+    if (name === 'usage') loadUsage();
     if (name === 'verifications') loadVerifications();
     if (name === 'community') loadCommunity();
     if (name === 'info') loadInfo();
@@ -951,7 +1013,10 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       { k: '구직글', v: s.seekers, sub: '구직자 등록 글', cls: '', goto: 'seekers' },
       { k: '지원', v: s.applications, sub: '공고에 들어온 지원', cls: '', goto: 'jobs' },
       { k: '채팅방', v: s.rooms, sub: '지원 연결된 대화', cls: '', goto: '' },
-      { k: '신고 대기', v: s.reportsPending, sub: '전체 신고 ' + s.reportsTotal + '건', cls: s.reportsPending > 0 ? 'alert' : '', goto: 'reports' }
+      { k: '신고 대기', v: s.reportsPending, sub: '전체 신고 ' + s.reportsTotal + '건', cls: s.reportsPending > 0 ? 'alert' : '', goto: 'reports' },
+      { k: '3D GPU', v: splatStateLabel(s.splatState), sub: '진행 중 ' + (s.splatActive || 0) + '건 · ' + (s.splatConfigured ? '자동 전원' : '설정 없음'), cls: s.splatState === 'failed' ? 'alert' : '', goto: 'splat' },
+      { k: '정지 · 차단', v: (s.bannedUsers || 0), sub: '회원 간 차단 ' + (s.blocks || 0) + '건', cls: (s.bannedUsers || 0) > 0 ? 'alert' : '', goto: 'blocks' },
+      { k: '도구 사용 오늘', v: (s.usageToday || 0), sub: '누적 ' + (s.usageTotal || 0) + '회', cls: '', goto: 'usage' }
     ];
     var html = '<div class="stats-grid">' + cards.map(function(c){
       var tap = c.goto ? ' tap" data-goto="' + esc(c.goto) + '" role="button" tabindex="0"' : '"';
@@ -964,6 +1029,308 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       '<button type="button" class="btn sm" data-goto="theme">스킨 바꾸기</button></div></div>';
     $('statsBody').className = '';
     $('statsBody').innerHTML = html;
+  }
+
+  function splatStateLabel(state){
+    if (state === 'ready') return '켜짐';
+    if (state === 'starting') return '켜는 중';
+    if (state === 'stopping') return '끄는 중';
+    if (state === 'stopped') return '꺼짐';
+    if (state === 'failed') return '오류';
+    if (state === 'unavailable') return '꺼짐';
+    if (state === 'unknown') return '확인 불가';
+    return state || '—';
+  }
+
+  /* ---------- 3D 스캔 · GPU 현황 ---------- */
+  function fmtBytes(n){
+    var v = Number(n) || 0;
+    if (v < 1024) return v + 'B';
+    if (v < 1024 * 1024) return (v / 1024).toFixed(1) + 'KB';
+    if (v < 1024 * 1024 * 1024) return (v / (1024 * 1024)).toFixed(1) + 'MB';
+    return (v / (1024 * 1024 * 1024)).toFixed(2) + 'GB';
+  }
+  function splatChip(state){
+    var map = { ready: ['켜짐', 'ok'], starting: ['켜는 중', 'warn'], stopping: ['끄는 중', 'warn'], stopped: ['꺼짐', ''], failed: ['오류', 'danger'], unknown: ['확인 불가', 'warn'], unavailable: ['꺼짐', ''] };
+    var m = map[state] || [state || '—', ''];
+    return '<span class="chip ' + m[1] + '">' + esc(m[0]) + '</span>';
+  }
+  function splatJobChip(status){
+    var map = { queued: ['대기', 'warn'], running: ['진행 중', 'lime'], done: ['완료', 'ok'], failed: ['실패', 'danger'] };
+    var m = map[status] || [status || '—', ''];
+    return '<span class="chip ' + m[1] + '">' + esc(m[0]) + '</span>';
+  }
+  function fmtLeftSec(sec){
+    var n = Number(sec) || 0;
+    if (n <= 0) return '없음';
+    var m = Math.floor(n / 60), s = n % 60;
+    if (m >= 60) return Math.floor(m / 60) + '시간 ' + (m % 60) + '분';
+    return (m > 0 ? m + '분 ' : '') + s + '초';
+  }
+  function loadSplat(){
+    $('splatBody').className = 'loading';
+    $('splatBody').textContent = '불러오는 중…';
+    api('/admin/splat').then(function(res){
+      state.splat = res;
+      renderSplat();
+    }).catch(function(err){ handleApiError(err, 'splatBody'); });
+  }
+  function renderSplat(){
+    var d = state.splat;
+    if (!d) return;
+    var sv = d.server || {};
+    var sm = d.summary || {};
+    var jobs = d.jobs || [];
+    var row = sv.row || {};
+    var stopBtn = $('splatStopBtn');
+    if (stopBtn) {
+      var canStop = (sv.state === 'ready' || sv.state === 'starting' || sv.state === 'stopping' || sv.state === 'unknown');
+      stopBtn.disabled = !canStop || (sm.active > 0);
+      stopBtn.title = sm.active > 0 ? '진행 중인 작업이 있어 끌 수 없어요' : '';
+    }
+    var html = '<div class="card">' +
+      '<div class="spread"><div><div style="font-size:18px;font-weight:900">GPU 서버</div>' +
+      '<div class="meta">' + (sv.configured ? '게이트웨이 · SaladCloud 자동 전원' : '게이트웨이 설정 없음') + ' · 확인 ' + esc(fmtDate(sv.checkedAt)) + '</div></div>' +
+      '<div class="row">' + splatChip(sv.state) + '<span class="chip">' + (sv.autoPower ? '자동 전원 켜짐' : '자동 전원 없음') + '</span>' +
+      '<span class="chip">저장 ' + esc(sv.storage === 'r2' ? 'R2' : sv.storage === 'd1' ? 'D1 대체' : '없음') + '</span></div></div>' +
+      '<div class="kv" style="margin-top:10px">' +
+      '남은 임대: <b>' + esc(fmtLeftSec(sv.leaseLeftSec)) + '</b>' + (sv.leaseUntil ? ' (만료 ' + esc(fmtDate(sv.leaseUntil)) + ')' : '') +
+      (sv.state === 'starting' && sv.elapsedSec !== null && sv.elapsedSec !== undefined ? ' · 기동 ' + esc(sv.elapsedSec) + '초 경과 (보통 ' + Math.round((sv.etaMinSec || 240) / 60) + '~' + Math.round((sv.etaMaxSec || 420) / 60) + '분)' : '') +
+      '<br>활성 작업: <b>' + esc(sv.activeJobId || '없음') + '</b>' +
+      '<br>마지막 활동: ' + esc(row.lastActivityAt ? fmtDate(row.lastActivityAt) : '—') +
+      ' · 기동 요청: ' + esc(row.awakeAt ? fmtDate(row.awakeAt) : '—') +
+      ' · 준비: ' + esc(row.readyAt ? fmtDate(row.readyAt) : '—') +
+      (row.stopRequestedAt ? '<br>끄기 요청: ' + esc(fmtDate(row.stopRequestedAt)) + ' · 사유 ' + esc(row.stopReason || '—') : '') +
+      '</div></div>';
+
+    html += '<div class="stats-grid cols4" style="margin-top:12px">' +
+      '<div class="stat"><div class="k">진행 중</div><div class="v">' + esc(sm.active || 0) + '</div><div class="sub">대기 ' + esc(sm.queued || 0) + ' · 실행 ' + esc(sm.running || 0) + '</div></div>' +
+      '<div class="stat"><div class="k">완료</div><div class="v">' + esc(sm.done || 0) + '</div><div class="sub">실패 ' + esc(sm.failed || 0) + '건</div></div>' +
+      '<div class="stat"><div class="k">저장 용량</div><div class="v">' + esc(fmtBytes((sm.resultSplatBytes || 0) + (sm.resultPlyBytes || 0))) + '</div><div class="sub">결과 ' + esc(sm.resultCount || 0) + '건 · .splat ' + esc(fmtBytes(sm.resultSplatBytes || 0)) + ' · .ply ' + esc(fmtBytes(sm.resultPlyBytes || 0)) + '</div></div>' +
+      '<div class="stat"><div class="k">D1 조각</div><div class="v">' + esc(sm.chunkCount || 0) + '</div><div class="sub">' + esc(Number(sm.chunkChars || 0).toLocaleString('ko-KR')) + '글자 (약 ' + esc(fmtBytes(Math.round((sm.chunkChars || 0) * 0.75))) + ')</div></div>' +
+      '</div>';
+
+    if ((sm.recentFailed || []).length) {
+      html += '<div class="card" style="margin-top:12px"><div style="font-size:17px;font-weight:900">최근 실패 사유</div>';
+      html += sm.recentFailed.map(function(f){
+        return '<div class="kv"><b class="mono">' + esc(f.jobId) + '</b> · ' + esc(f.error || '사유 없음') + ' <span class="muted small">(' + esc(fmtDate(f.finishedAt || f.updatedAt)) + ' · ' + esc(f.frames || 0) + '장)</span></div>';
+      }).join('');
+      html += '</div>';
+    }
+
+    html += '<div class="subhead" style="margin-top:18px">최근 작업 <span class="muted small" style="font-weight:600">' + jobs.length + '건</span></div>';
+    if (!jobs.length) {
+      html += '<div class="empty">아직 3D 스캔 작업 기록이 없어요.</div>';
+    } else {
+      html += '<div class="list">' + jobs.map(function(j){
+        var owner = j.ownerName ? esc(j.ownerName) + (j.ownerIsAdmin ? ' <span class="chip lime">관리자</span>' : '') + (j.ownerIsSeed ? ' <span class="chip">샘플</span>' : '') : '익명';
+        var chips = splatJobChip(j.status);
+        if (j.quality) chips += '<span class="chip">' + esc(j.quality) + '</span>';
+        if (j.notifiedAt) chips += '<span class="chip ok">완성 알림 보냄</span>';
+        var meta = '요청 ' + esc(fmtDate(j.createdAt)) + ' · ' + esc(j.frames || 0) + '장';
+        if (j.finishedAt) meta += ' · 종료 ' + esc(fmtDate(j.finishedAt));
+        if (j.error) meta += ' · 사유 ' + esc(j.error);
+        if (j.ownerUserId) meta += ' · 소유자 ' + owner + ' <span class="muted">(' + esc(j.ownerUserId) + ')</span>';
+        else meta += ' · 소유자 익명';
+        var res = '';
+        if (j.result) {
+          res = '<div class="kv">보관 ' + esc(j.result.storage === 'r2' ? 'R2' : j.result.storage === 'd1' ? 'D1 대체' : j.result.storage || '—') +
+            ' · .splat ' + esc(fmtBytes(j.result.splatBytes)) + ' · .ply ' + esc(fmtBytes(j.result.plyBytes)) +
+            (j.result.gaussians ? ' · 가우시안 ' + esc(Number(j.result.gaussians).toLocaleString('ko-KR')) : '') +
+            ' · 조각 ' + esc((j.result.splatChunks || 0) + (j.result.plyChunks || 0)) + '개 · 보관 ' + esc(fmtDate(j.result.storedAt)) + '</div>';
+        }
+        var btns = '';
+        if (j.status === 'queued' || j.status === 'running') {
+          btns += '<button type="button" class="btn sm danger" data-splatjob="' + esc(j.jobId) + '" data-splatact="cancel">작업 취소</button>';
+        } else {
+          btns += '<button type="button" class="btn sm danger" data-splatjob="' + esc(j.jobId) + '" data-splatact="delete">' + (j.result ? '결과 삭제' : '기록 삭제') + '</button>';
+        }
+        return '<div class="item"><div class="spread"><div class="title mono">' + esc(j.jobId) + '</div><div class="row">' + chips + '</div></div>' +
+          '<div class="meta">' + meta + '</div>' + res + '<div class="actions">' + btns + '</div></div>';
+      }).join('') + '</div>';
+    }
+    $('splatBody').className = '';
+    $('splatBody').innerHTML = html;
+  }
+  function splatJobAction(jobId, act){
+    if (!jobId) return;
+    if (act === 'cancel') {
+      if (!confirm('이 작업을 취소(실패 처리)할까요?\n작업 ID: ' + jobId + '\nGPU 서버는 남은 작업이 없으면 임대 만료 뒤 자동으로 꺼져요.')) return;
+      api('/admin/splat/' + encodeURIComponent(jobId), { method: 'PATCH', body: { action: 'cancel' } }).then(function(){
+        toast('작업을 취소했어요');
+        loadSplat(); loadStats();
+      }).catch(function(err){ toast((err && err.message) || '취소하지 못했어요'); });
+      return;
+    }
+    if (act === 'delete') {
+      if (!confirm('이 작업의 결과(보관 파일 · 조각)와 작업 기록을 지울까요?\n되돌릴 수 없어요.\n작업 ID: ' + jobId)) return;
+      api('/admin/splat/' + encodeURIComponent(jobId), { method: 'DELETE' }).then(function(){
+        toast('삭제했어요');
+        loadSplat(); loadStats();
+      }).catch(function(err){ toast((err && err.message) || '삭제하지 못했어요'); });
+    }
+  }
+  function stopSplatServer(){
+    if (!confirm('GPU 서버를 지금 끌까요?\n진행 중인 작업이 있으면 끌 수 없어요. 끄면 다음 3D 스캔 때 다시 켜는 데 4~7분 걸려요.')) return;
+    var btn = $('splatStopBtn');
+    if (btn) btn.disabled = true;
+    api('/admin/splat/server', { method: 'POST', body: {} }).then(function(res){
+      toast(res && res.alreadyStopped ? 'GPU 서버는 이미 꺼져 있어요' : 'GPU 서버를 끄는 중이에요');
+      loadSplat(); loadStats();
+    }).catch(function(err){
+      toast((err && err.message) || 'GPU 서버를 끄지 못했어요');
+      if (btn) btn.disabled = false;
+    });
+  }
+
+  /* ---------- 차단 · 정지 회원 ---------- */
+  var BLOCK_REPORT_TARGET = { user: '회원', job: '공고', chat: '채팅', community: '커뮤니티 글', seeker: '구직글', comment: '댓글', etc: '기타' };
+  function loadBlocks(){
+    $('blocksBody').className = 'loading';
+    $('blocksBody').textContent = '불러오는 중…';
+    api('/admin/blocks').then(function(res){
+      state.blocks = res;
+      renderBlocks();
+    }).catch(function(err){ handleApiError(err, 'blocksBody'); });
+  }
+  function renderBlocks(){
+    var d = state.blocks;
+    if (!d) return;
+    var c = d.counts || {};
+    var banned = d.bannedUsers || [];
+    var blocks = d.blocks || [];
+    var reports = d.reportsDone || [];
+    var html = '';
+
+    html += '<div class="subhead" style="margin-top:0">정지된 회원 <span class="muted small" style="font-weight:600">' + banned.length + '명</span></div>';
+    if (!banned.length) html += '<div class="empty">정지 중인 회원이 없어요.</div>';
+    else html += '<div class="list">' + banned.map(function(u){
+      var label = u.bannedUntil ? ('정지 (~' + fmtMd(u.bannedUntil) + ')') : '영구 정지';
+      return '<div class="item"><div class="spread"><div class="title">' + esc(u.name) + ' <span class="muted small" style="font-weight:600">' + esc(u.role) + ' · ' + esc(u.dong) + '</span></div>' +
+        '<span class="chip danger">' + esc(label) + '</span></div>' +
+        '<div class="meta">' + esc(u.phoneMasked) + ' · 신뢰도 ' + esc(u.temp) + '° · 완료 ' + esc(u.completedJobs) + '건 · 정지 시작 ' + esc(fmtDate(u.bannedAt)) + (u.bannedUntil ? ' · 종료 ' + esc(fmtDate(u.bannedUntil)) : '') + '</div>' +
+        (u.bannedReason ? '<div class="detail">사유: ' + esc(u.bannedReason) + '</div>' : '') +
+        '<div class="actions">' +
+          '<button type="button" class="btn sm" data-blockunban="' + esc(u.id) + '" data-uname="' + esc(u.name) + '">정지 해제</button>' +
+          '<button type="button" class="btn sm" data-blockview="' + esc(u.name) + '">회원 보기</button>' +
+        '</div></div>';
+    }).join('') + '</div>';
+
+    html += '<div class="subhead" style="margin-top:18px">회원 간 차단 <span class="muted small" style="font-weight:600">' + blocks.length + '건</span></div>';
+    if (c.seedBlocks) html += '<div class="meta small muted" style="margin-bottom:8px">샘플(seed-) 회원이 낀 차단 ' + esc(c.seedBlocks) + '건은 숨겼어요.</div>';
+    if (!blocks.length) html += '<div class="empty">차단 기록이 없어요.</div>';
+    else html += '<div class="list">' + blocks.map(function(b){
+      return '<div class="item"><div class="spread"><div class="title">' + esc(b.blockerName) + ' <span class="muted" style="font-weight:600">→</span> ' + esc(b.blockedName) + '</div>' +
+        '<span class="chip">차단</span></div>' +
+        '<div class="meta">' + esc(fmtDate(b.createdAt)) + ' · ' + esc(b.blockerName) + (b.blockerRole ? ' (' + esc(b.blockerRole) + ' · ' + esc(b.blockerDong) + ')' : '') + ' → ' + esc(b.blockedName) + (b.blockedRole ? ' (' + esc(b.blockedRole) + ' · ' + esc(b.blockedDong) + ')' : '') + '</div>' +
+        '<div class="actions">' +
+          '<button type="button" class="btn sm" data-blockunblock="' + esc(b.blockerId) + '" data-blocked="' + esc(b.blockedId) + '" data-bnames="' + esc(b.blockerName) + ' → ' + esc(b.blockedName) + '">차단 해제</button>' +
+          '<button type="button" class="btn sm" data-blockview="' + esc(b.blockerName) + '">차단한 회원 보기</button>' +
+          '<button type="button" class="btn sm" data-blockview="' + esc(b.blockedName) + '">차단된 회원 보기</button>' +
+        '</div></div>';
+    }).join('') + '</div>';
+
+    html += '<div class="subhead" style="margin-top:18px">신고 처리로 숨김 · 제재된 기록 <span class="muted small" style="font-weight:600">' + reports.length + '건</span></div>';
+    if (!reports.length) html += '<div class="empty">신고 처리완료 기록이 없어요.</div>';
+    else html += '<div class="list">' + reports.map(function(r){
+      var t = BLOCK_REPORT_TARGET[r.targetType] || r.targetType || '';
+      return '<div class="item"><div class="spread"><div class="title">' + esc(t) + (r.targetTitle ? ' · ' + esc(r.targetTitle) : (r.targetId ? ' · ' + esc(r.targetId) : '')) + '</div>' +
+        '<div class="row"><span class="chip ok">처리완료</span>' + (r.hidden ? '<span class="chip danger">숨김</span>' : '') + '</div></div>' +
+        '<div class="meta">' + esc(r.reason || '') + ' · 신고자 ' + esc(r.reporterName) + ' · ' + esc(fmtDate(r.createdAt)) + ' · ' + esc(r.targetId) + '</div>' +
+        (r.detail ? '<div class="detail">' + esc(r.detail) + '</div>' : '') +
+        '<div class="actions"><button type="button" class="btn sm" data-goto="reports">신고/분쟁함에서 보기</button></div></div>';
+    }).join('') + '</div>';
+
+    if (c.seedBanned) html += '<div class="meta small muted" style="margin-top:12px">샘플(seed-) 회원 정지 ' + esc(c.seedBanned) + '명은 숨겼어요.</div>';
+    if (c.expiredBans) html += '<div class="meta small muted" style="margin-top:4px">기간이 지난 정지 기록 ' + esc(c.expiredBans) + '건은 목록에서 뺐어요.</div>';
+
+    $('blocksBody').className = '';
+    $('blocksBody').innerHTML = html;
+  }
+  function unblockRow(blockerId, blockedId, names){
+    if (!blockerId || !blockedId) return;
+    if (!confirm((names || '이 차단') + ' 차단을 해제할까요?')) return;
+    api('/admin/blocks?blocker=' + encodeURIComponent(blockerId) + '&blocked=' + encodeURIComponent(blockedId), { method: 'DELETE' }).then(function(){
+      toast('차단을 해제했어요');
+      loadBlocks(); loadStats();
+    }).catch(function(err){ toast((err && err.message) || '차단을 해제하지 못했어요'); });
+  }
+  function viewUserByName(name){
+    if (!name) return;
+    $('userSearch').value = name;
+    switchPanel('users');
+  }
+
+  /* ---------- 도구 사용 통계 ---------- */
+  function loadUsage(){
+    $('usageBody').className = 'loading';
+    $('usageBody').textContent = '불러오는 중…';
+    api('/admin/usage').then(function(res){
+      state.usage = res;
+      renderUsage();
+    }).catch(function(err){ handleApiError(err, 'usageBody'); });
+  }
+  function renderUsage(){
+    var d = state.usage;
+    if (!d) return;
+    var sm = d.summary || {};
+    if (!sm.total) {
+      $('usageBody').className = 'empty';
+      $('usageBody').innerHTML = '아직 사용 기록이 없어요.<br><span class="small">앱이 도구를 열 때 <b>POST /api/usage/tool</b> 로 기록하기 시작하면 여기에 쌓여요.</span>';
+      return;
+    }
+    var html = '<div class="stats-grid">' +
+      '<div class="stat"><div class="k">전체 사용</div><div class="v">' + esc(Number(sm.total || 0).toLocaleString('ko-KR')) + '</div><div class="sub">누적 기록</div></div>' +
+      '<div class="stat"><div class="k">오늘</div><div class="v">' + esc(Number(sm.today || 0).toLocaleString('ko-KR')) + '</div><div class="sub">KST 오늘</div></div>' +
+      '<div class="stat"><div class="k">최근 7일</div><div class="v">' + esc(Number(sm.last7 || 0).toLocaleString('ko-KR')) + '</div><div class="sub">오늘 포함 7일</div></div>' +
+      '</div>';
+
+    var tools = d.byTool || [];
+    var maxCount = 0;
+    tools.forEach(function(t){ if (t.count > maxCount) maxCount = t.count; });
+    html += '<div class="card" style="margin-top:12px"><div style="font-size:18px;font-weight:900">도구별 사용 횟수</div>' +
+      '<div class="meta">막대 길이는 가장 많이 쓴 도구 기준이에요.</div>';
+    if (!tools.length) {
+      html += '<div class="empty" style="margin-top:10px">도구별 기록이 없어요.</div>';
+    } else {
+      html += '<div class="usage-bars" style="margin-top:12px">' + tools.map(function(t){
+        var pct = maxCount > 0 ? Math.max(2, Math.round(t.count / maxCount * 100)) : 0;
+        var share = sm.total > 0 ? Math.round(t.count / sm.total * 100) : 0;
+        return '<div class="usage-row"><div class="usage-name">' + esc(t.label || t.toolId) + '</div>' +
+          '<div class="usage-track"><div class="usage-fill" style="width:' + pct + '%"></div></div>' +
+          '<div class="usage-num">' + esc(Number(t.count).toLocaleString('ko-KR')) + '회 · ' + share + '%<br><span class="muted small" style="font-weight:600">오늘 ' + esc(t.today || 0) + '</span></div></div>';
+      }).join('') + '</div>';
+    }
+    html += '</div>';
+
+    var daily = d.daily || [];
+    var maxDay = 0;
+    daily.forEach(function(x){ if (x.count > maxDay) maxDay = x.count; });
+    html += '<div class="card" style="margin-top:12px"><div style="font-size:18px;font-weight:900">최근 30일 일별 추이</div>' +
+      '<div class="meta">최고 ' + esc(maxDay) + '회 · 합계 ' + esc(Number(sm.last30 || 0).toLocaleString('ko-KR')) + '회</div>';
+    if (daily.length) {
+      html += '<div class="usage-days">' + daily.map(function(x, i){
+        var h = x.count > 0 ? Math.max(4, Math.round(x.count / maxDay * 80)) : 2;
+        var showLabel = (i === 0 || i === daily.length - 1 || i % 5 === 0);
+        var parts = String(x.date).split('-');
+        var lab = showLabel ? (Number(parts[1]) + '/' + Number(parts[2])) : '';
+        return '<div class="usage-day" title="' + esc(x.date + ' · ' + x.count + '회') + '">' +
+          '<div class="db" style="height:' + h + '%' + (x.count === 0 ? ';background:var(--panel3)' : '') + '"></div>' +
+          '<div class="dl">' + esc(lab) + '</div></div>';
+      }).join('') + '</div>';
+    }
+    html += '</div>';
+
+    var recent = d.recent || [];
+    if (recent.length) {
+      html += '<div class="card" style="margin-top:12px"><div style="font-size:18px;font-weight:900">최근 기록</div>' +
+        '<div class="list" style="margin-top:8px;gap:6px">' + recent.map(function(r){
+          return '<div class="kv" style="margin-top:0">' + esc(fmtDate(r.createdAt)) + ' · <b>' + esc(r.label || r.toolId) + '</b> · ' + esc(r.userName || '익명') + (r.source ? ' · ' + esc(r.source) : '') + '</div>';
+        }).join('') + '</div></div>';
+    }
+
+    $('usageBody').className = '';
+    $('usageBody').innerHTML = html;
   }
 
   /* ---------- 회원/인증 관리 ---------- */
@@ -1104,6 +1471,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     api('/admin/users/' + encodeURIComponent(id), { method: 'PATCH', body: { banned: false } }).then(function(){
       toast('정지를 해제했어요');
       if (state.panel === 'users') loadUsers();
+      if (state.panel === 'blocks') loadBlocks();
       if (state.reportDetail && state.reportDetail.report && state.reportDetail.targetUser && state.reportDetail.targetUser.id === id) {
         openReportDetail(state.reportDetail.report.id);
       }
@@ -1222,18 +1590,38 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     return '';
   }
 
+  var REPORT_TARGET_LABEL = { user: '회원', job: '공고', chat: '채팅', community: '커뮤니티 글', seeker: '구직글', comment: '댓글', etc: '기타' };
+  function reportTargetLabel(t){ return REPORT_TARGET_LABEL[t] || t || ''; }
+  function kstDayKey(ms){
+    var d = new Date(ms + 9 * 3600 * 1000);
+    return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1) + '-' + d.getUTCDate();
+  }
+  function reportSummaryHtml(list){
+    var today = kstDayKey(Date.now());
+    var todayCount = 0;
+    var byReporter = {};
+    list.forEach(function(r){
+      if (kstDayKey(r.createdAt) === today) todayCount += 1;
+      var k = r.reporterName || '(알 수 없음)';
+      byReporter[k] = (byReporter[k] || 0) + 1;
+    });
+    var top = Object.keys(byReporter).sort(function(a, b){ return byReporter[b] - byReporter[a]; }).slice(0, 3);
+    return '<div class="meta small muted" style="margin-bottom:8px">오늘(KST) 신고 ' + todayCount + '건 · 표시된 신고 ' + list.length + '건' +
+      (top.length ? ' · 신고자 상위: ' + top.map(function(k){ return esc(k) + ' ' + byReporter[k] + '건'; }).join(', ') : '') + '</div>';
+  }
+
   function renderReports(){
     var reports = state.reports;
     if (!reports.length) {
       $('reportsBody').innerHTML = '<div class="empty">접수된 신고가 없어요.</div>';
       return;
     }
-    $('reportsBody').innerHTML = reports.map(function(r){
+    $('reportsBody').innerHTML = reportSummaryHtml(reports) + reports.map(function(r){
       var btns = ['검토중', '처리완료', '기각'].map(function(st){
         return '<button type="button" class="btn sm" data-report="' + esc(r.id) + '" data-rval="' + esc(st) + '"' + (r.status === st ? ' disabled' : '') + '>' + esc(st) + '</button>';
       }).join('');
       return '<div class="item">' +
-        '<div class="spread"><div class="title">' + esc(r.reason) + ' <span class="muted small" style="font-weight:600">· ' + esc(r.targetType) + (r.targetId ? ' ' + esc(r.targetId) : '') + '</span></div>' +
+        '<div class="spread"><div class="title">' + esc(r.reason) + ' <span class="muted small" style="font-weight:600">· ' + esc(reportTargetLabel(r.targetType)) + (r.targetId ? ' ' + esc(r.targetId) : '') + '</span></div>' +
         '<span class="chip ' + reportStatusCls(r.status) + '">' + esc(r.status) + '</span></div>' +
         '<div class="detail">' + esc(r.detail || '내용 없음') + '</div>' +
         '<div class="meta">신고자 ' + esc(r.reporterName) + ' · ' + esc(fmtDate(r.createdAt)) + (r.hasEvidence ? ' · 증거 사진 있음' : '') + ' · ' + esc(r.id) + '</div>' +
@@ -1277,7 +1665,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     var r = d.report;
     var html = '';
     html += '<div class="spread"><div class="title" style="font-size:17px;font-weight:800">' + esc(r.reason) +
-      ' <span class="muted small" style="font-weight:600">· ' + esc(r.targetType) + (r.targetId ? ' ' + esc(r.targetId) : '') + '</span></div>' +
+      ' <span class="muted small" style="font-weight:600">· ' + esc(reportTargetLabel(r.targetType)) + (r.targetId ? ' ' + esc(r.targetId) : '') + '</span></div>' +
       '<span class="chip ' + reportStatusCls(r.status) + '">' + esc(r.status) + '</span></div>';
     html += '<div class="detail" style="margin-top:8px;font-size:15px;color:var(--ink2);white-space:pre-wrap;word-break:break-word">' + esc(r.detail || '내용 없음') + '</div>';
     if (r.evidenceUrl) {
@@ -1305,7 +1693,24 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
         esc(d.targetJob.site || '현장명 없음') + ' · ' + esc(d.targetJob.dong) + ' · ' + esc(d.targetJob.pay_type) + ' ' + esc(fmtMoney(d.targetJob.pay_amount)) + ' · ' + esc(fmtDate(d.targetJob.created_at)) + '</div>';
     }
     if (d.targetSeeker) {
-      html += '<div class="subhead">대상 구직글</div><div class="kv"><b>' + esc(d.targetSeeker.title) + '</b> · ' + esc(d.targetSeeker.process) + ' · ' + esc(d.targetSeeker.role) + '<br>' + esc(d.targetSeeker.body) + '</div>';
+      var sk = d.targetSeeker;
+      html += '<div class="subhead">대상 구직글</div><div class="kv"><b>' + esc(sk.title) + '</b> · ' + esc(sk.process) + ' · ' + esc(sk.role) +
+        (sk.hidden ? ' · <span class="muted small">숨김 처리됨</span>' : '') +
+        '<br>작성자 ' + esc(sk.authorName || (d.targetUser && d.targetUser.name) || '(알 수 없음)') + ' · ' + esc(fmtDate(sk.createdAt || 0)) +
+        '<br>' + esc(sk.body) + '</div>';
+    }
+    if (d.targetCommunity) {
+      var cmu = d.targetCommunity;
+      html += '<div class="subhead">' + (d.targetComment ? '원글 (커뮤니티)' : '대상 커뮤니티 글') + '</div><div class="kv"><b>' + esc(cmu.title) + '</b>' +
+        (cmu.hidden ? ' · <span class="muted small">숨김 처리됨</span>' : '') + (cmu.deleted ? ' · <span class="muted small">삭제됨</span>' : '') +
+        '<br>' + esc(cmu.cat) + ' · 작성자 ' + esc(cmu.authorName) + ' · ' + esc(fmtDate(cmu.createdAt)) + '<br>' + esc(cmu.body) + '</div>' +
+        (cmu.images && cmu.images.length ? '<div class="meta small muted">사진 ' + cmu.images.length + '장</div>' : '');
+    }
+    if (d.targetComment) {
+      var cm = d.targetComment;
+      html += '<div class="subhead">대상 댓글</div><div class="kv"><b>' + esc(cm.authorName) + '</b> · ' + esc(fmtDate(cm.createdAt)) +
+        (cm.hidden ? ' · <span class="muted small">숨김 처리됨</span>' : '') + (cm.deleted ? ' · <span class="muted small">삭제됨</span>' : '') +
+        '<br>' + esc(cm.body) + '</div>';
     }
     if (d.room) {
       html += '<div class="subhead">채팅방</div><div class="kv"><b>' + esc(d.room.jobTitle) + '</b> · ' + esc(d.room.status) +
@@ -2419,7 +2824,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
   });
 
   document.addEventListener('click', function(e){
-    var t = e.target && e.target.closest ? e.target.closest('[data-refresh],[data-goto],[data-user],[data-job],[data-report],[data-rstatus],[data-skin],[data-seeker],[data-verif],[data-vstatus],[data-post],[data-rdetail],[data-banopen],[data-rbanunban],[data-info],[data-iact],[data-infocat],[data-infostatus],[data-hcact],[data-hcstyle]') : null;
+    var t = e.target && e.target.closest ? e.target.closest('[data-refresh],[data-goto],[data-user],[data-job],[data-report],[data-rstatus],[data-skin],[data-seeker],[data-verif],[data-vstatus],[data-post],[data-rdetail],[data-banopen],[data-rbanunban],[data-info],[data-iact],[data-infocat],[data-infostatus],[data-hcact],[data-hcstyle],[data-splatjob],[data-blockunblock],[data-blockunban],[data-blockview]') : null;
     if (!t) return;
     if (t.hasAttribute('data-refresh')) {
       var r = t.getAttribute('data-refresh');
@@ -2428,6 +2833,9 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       if (r === 'jobs') loadJobs();
       if (r === 'seekers') loadSeekers();
       if (r === 'reports') loadReports();
+      if (r === 'splat') loadSplat();
+      if (r === 'blocks') loadBlocks();
+      if (r === 'usage') loadUsage();
       if (r === 'verifications') loadVerifications();
       if (r === 'community') loadCommunity();
       if (r === 'info') loadInfo();
@@ -2438,6 +2846,19 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       return;
     }
     if (t.hasAttribute('data-goto')) { switchPanel(t.getAttribute('data-goto')); return; }
+    if (t.hasAttribute('data-splatjob')) {
+      splatJobAction(t.getAttribute('data-splatjob'), t.getAttribute('data-splatact'));
+      return;
+    }
+    if (t.hasAttribute('data-blockunblock')) {
+      unblockRow(t.getAttribute('data-blockunblock'), t.getAttribute('data-blocked'), t.getAttribute('data-bnames'));
+      return;
+    }
+    if (t.hasAttribute('data-blockunban')) {
+      unbanUser(t.getAttribute('data-blockunban'), t.getAttribute('data-uname') || '');
+      return;
+    }
+    if (t.hasAttribute('data-blockview')) { viewUserByName(t.getAttribute('data-blockview')); return; }
     if (t.hasAttribute('data-hcact')) {
       homeCfgMove(parseInt(t.getAttribute('data-hcidx'), 10) || 0, t.getAttribute('data-hcact') === 'up' ? -1 : 1);
       return;
@@ -2557,6 +2978,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     if (!$('reportModal').hidden) closeReportModal();
   });
 
+  $('splatStopBtn').addEventListener('click', stopSplatServer);
   $('usersCsvBtn').addEventListener('click', exportUsersCsv);
   $('reportsCsvBtn').addEventListener('click', exportReportsCsv);
   $('bcSendBtn').addEventListener('click', sendBroadcast);
