@@ -12,6 +12,7 @@
  *    단, 서버에 닿지 못한 일시적 네트워크 오류(splat_unreachable)는 잠금만 풀어 두어 commit 재시도를 허용한다(30분 뒤 만료).
  */
 import { ApiError, json } from '../../../../_lib/http';
+import { optionalUser } from '../../../../_lib/auth';
 import type { PagesContext } from '../../../../_lib/types';
 import { normalizeSplatQuality, splatConfig, splatNotConfigured, submitSplatJobToGpu } from '../../../../_lib/splat';
 import { ensureSplatSchema, ensureGpuReadyForUpload, recordJob, splatWakingBody, touchUploadLease } from '../../../../_lib/splatPower';
@@ -114,7 +115,9 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
     }
 
     const submitted = await submitSplatJobToGpu(cfg, out);
-    await recordJob(env, { jobId: submitted.jobId, quality, frames: frames.length });
+    // 로그인 토큰이 있으면 잡 주인을 기억한다 — 완성 푸시용 (없으면 익명 잡)
+    const owner = await optionalUser(request, env.DB).catch(() => null);
+    await recordJob(env, { jobId: submitted.jobId, quality, frames: frames.length, ownerUserId: owner?.id ?? null });
     await markSplatUploadCommitted(db, uploadId, submitted.jobId, Date.now());
     return jobResponse(submitted.jobId, submitted.status, submitted.pollIntervalSec, { frames: frames.length });
   } catch (err) {

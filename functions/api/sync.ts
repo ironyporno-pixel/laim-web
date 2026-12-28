@@ -2,6 +2,7 @@ import { isAdminUser } from '../_lib/admin';
 import { requireUser } from '../_lib/auth';
 import { json } from '../_lib/http';
 import { loadApplications, loadJobs, loadNotices, loadRooms, loadSeekers, loadFavorites, toProfile } from '../_lib/repo';
+import { ensurePlatformSchema } from '../_lib/schema';
 import type { PagesContext } from '../_lib/types';
 
 /**
@@ -11,6 +12,7 @@ import type { PagesContext } from '../_lib/types';
 export const onRequestGet = async ({ request, env }: PagesContext): Promise<Response> => {
   const { user } = await requireUser(request, env.DB);
   const db = env.DB;
+  await ensurePlatformSchema(db);
 
   const [jobs, apps, rooms, seekerPosts, notices, favorites] = await Promise.all([
     loadJobs(db, user.id, { limit: 200 }),

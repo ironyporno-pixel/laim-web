@@ -1,7 +1,9 @@
 import { ensureAdminSchema, isAdminUser, logAdminAction, maskPhone, requireAdmin } from '../../../_lib/admin';
 import { isUserBanned } from '../../../_lib/auth';
+import { parseJsonArray } from '../../../_lib/domain';
 import { badRequest, json, notFound, readJson } from '../../../_lib/http';
 import { sendPushToUser } from '../../../_lib/push';
+import { applyReportStatusChange } from '../../../_lib/reports';
 import { noticeStmt } from '../../../_lib/repo';
 import type { PagesContext, UserRow } from '../../../_lib/types';
 
@@ -55,6 +57,66 @@ interface SeekerRowLite {
   created_at: number;
 }
 
+interface CommunityLiteRow {
+  id: string;
+  author_id: string;
+  cat: string;
+  title: string;
+  body: string;
+  images_json: string;
+  likes: number;
+  created_at: number;
+  deleted_at: number | null;
+  hidden_at?: number | null;
+}
+
+interface CommunityCommentLiteRow {
+  id: string;
+  post_id: string;
+  author_id: string;
+  body: string;
+  created_at: number;
+  deleted_at: number | null;
+  hidden_at?: number | null;
+}
+
+interface CommunityTargetDto {
+  id: string;
+  authorId: string;
+  authorName: string;
+  cat: string;
+  title: string;
+  body: string;
+  images: string[];
+  likes: number;
+  createdAt: number;
+  deleted: boolean;
+  hidden: boolean;
+}
+
+interface SeekerTargetDto {
+  id: string;
+  user_id: string;
+  authorName: string;
+  process: string;
+  role: string;
+  title: string;
+  body: string;
+  createdAt: number;
+  hidden: boolean;
+}
+
+interface CommentTargetDto {
+  id: string;
+  postId: string;
+  authorId: string;
+  authorName: string;
+  body: string;
+  createdAt: number;
+  deleted: boolean;
+  hidden: boolean;
+}
+
 interface MessageLite {
   id: string;
   sender_id: string | null;
@@ -92,6 +154,93 @@ async function loadUser(db: PagesContext['env']['DB'], id: string | null | undef
   return u ?? null;
 }
 
+/** 신고 대상이 커뮤니티 글일 때 — 제목·본문·작성자 */
+async function loadCommunityTarget(
+  db: PagesContext['env']['DB'],
+  id: string,
+): Promise<{ dto: CommunityTargetDto; author: UserRow | null } | null> {
+  const row = await db
+    .prepare(
+      'SELECT id, author_id, cat, title, body, images_json, likes, created_at, deleted_at, hidden_at FROM community_posts WHERE id = ?',
+    )
+    .bind(id)
+    .first<CommunityLiteRow>();
+  if (!row) return null;
+  const author = await loadUser(db, row.author_id);
+  return {
+    author,
+    dto: {
+      id: row.id,
+      authorId: row.author_id,
+      authorName: author?.name ?? '(탈퇴 회원)',
+      cat: row.cat,
+      title: row.title,
+      body: row.body,
+      images: parseJsonArray(row.images_json),
+      likes: row.likes,
+      createdAt: row.created_at,
+      deleted: !!row.deleted_at,
+      hidden: !!row.hidden_at,
+    },
+  };
+}
+
+/** 신고 대상이 구직글일 때 — 제목·작성자·본문 */
+async function loadSeekerTarget(
+  db: PagesContext['env']['DB'],
+  id: string,
+): Promise<{ dto: SeekerTargetDto; author: UserRow | null } | null> {
+  const row = await db
+    .prepare(
+      `SELECT s.id, s.user_id, s.process, s.role, s.title, s.body, s.created_at, s.hidden_at, u.name AS author_name
+         FROM seeker_posts s LEFT JOIN users u ON u.id = s.user_id WHERE s.id = ?`,
+    )
+    .bind(id)
+    .first<SeekerRowLite & { author_name: string | null; hidden_at?: number | null }>();
+  if (!row) return null;
+  const author = await loadUser(db, row.user_id);
+  return {
+    author,
+    dto: {
+      id: row.id,
+      user_id: row.user_id,
+      authorName: author?.name ?? row.author_name ?? '(탈퇴 회원)',
+      process: row.process,
+      role: row.role,
+      title: row.title,
+      body: row.body,
+      createdAt: row.created_at,
+      hidden: !!row.hidden_at,
+    },
+  };
+}
+
+/** 신고 대상이 댓글일 때 — 댓글 내용·작성자 (원글은 따로 불러온다) */
+async function loadCommentTarget(
+  db: PagesContext['env']['DB'],
+  id: string,
+): Promise<{ dto: CommentTargetDto; author: UserRow | null } | null> {
+  const row = await db
+    .prepare('SELECT id, post_id, author_id, body, created_at, deleted_at, hidden_at FROM community_comments WHERE id = ?')
+    .bind(id)
+    .first<CommunityCommentLiteRow>();
+  if (!row) return null;
+  const author = await loadUser(db, row.author_id);
+  return {
+    author,
+    dto: {
+      id: row.id,
+      postId: row.post_id,
+      authorId: row.author_id,
+      authorName: author?.name ?? '(탈퇴 회원)',
+      body: row.body,
+      createdAt: row.created_at,
+      deleted: !!row.deleted_at,
+      hidden: !!row.hidden_at,
+    },
+  };
+}
+
 /**
  * GET /api/admin/reports/:id — 신고 상세 (대상 회원 · 공고 · 구직글 · 채팅방/최근 메시지)
  *  · 채팅 메시지는 이 신고 상세를 통해서만 열린다(전체 채팅방을 훑는 별도 API 없음).
@@ -109,11 +258,38 @@ export const onRequestGet = async ({ request, env, params }: PagesContext): Prom
 
   let targetUserRow: UserRow | null = null;
   let job: JobRowLite | null = null;
-  let seeker: SeekerRowLite | null = null;
+  let seeker: SeekerTargetDto | null = null;
+  let community: CommunityTargetDto | null = null;
+  let comment: CommentTargetDto | null = null;
   let room: RoomRowLite | null = null;
 
   const type = report.target_type;
   const targetId = report.target_id || '';
+
+  const applyCommunity = async (id: string) => {
+    const t = await loadCommunityTarget(db, id);
+    if (t) {
+      community = t.dto;
+      targetUserRow = t.author;
+    }
+  };
+  const applySeeker = async (id: string) => {
+    const t = await loadSeekerTarget(db, id);
+    if (t) {
+      seeker = t.dto;
+      targetUserRow = t.author;
+    }
+  };
+  const applyComment = async (id: string) => {
+    const t = await loadCommentTarget(db, id);
+    if (!t) return;
+    comment = t.dto;
+    targetUserRow = t.author;
+    if (!community) {
+      const p = await loadCommunityTarget(db, t.dto.postId);
+      if (p) community = p.dto;
+    }
+  };
 
   if (type === 'chat' && targetId) {
     room = await db.prepare('SELECT * FROM rooms WHERE id = ?').bind(targetId).first<RoomRowLite>();
@@ -124,15 +300,15 @@ export const onRequestGet = async ({ request, env, params }: PagesContext): Prom
       .first<JobRowLite>();
     if (job) targetUserRow = await loadUser(db, job.owner_id);
   } else if (type === 'community' && targetId) {
-    seeker = await db
-      .prepare('SELECT id, user_id, process, role, title, body, created_at FROM seeker_posts WHERE id = ?')
-      .bind(targetId)
-      .first<SeekerRowLite>();
-    if (seeker) targetUserRow = await loadUser(db, seeker.user_id);
+    await applyCommunity(targetId);
+  } else if (type === 'seeker' && targetId) {
+    await applySeeker(targetId);
+  } else if (type === 'comment' && targetId) {
+    await applyComment(targetId);
   } else if (type === 'user') {
     if (targetId) targetUserRow = await loadUser(db, targetId);
   } else if (targetId) {
-    // etc — 대상 id 가 회원/채팅방/공고 중 무엇인지 추정해 본다
+    // etc — 대상 id 가 회원/채팅방/공고/커뮤니티 글/구직글/댓글 중 무엇인지 추정해 본다
     if (targetId.startsWith('u_')) targetUserRow = await loadUser(db, targetId);
     else if (targetId.startsWith('room_')) {
       room = await db.prepare('SELECT * FROM rooms WHERE id = ?').bind(targetId).first<RoomRowLite>();
@@ -142,6 +318,12 @@ export const onRequestGet = async ({ request, env, params }: PagesContext): Prom
         .bind(targetId)
         .first<JobRowLite>();
       if (job) targetUserRow = await loadUser(db, job.owner_id);
+    } else if (targetId.startsWith('cp_')) {
+      await applyCommunity(targetId);
+    } else if (targetId.startsWith('seek_')) {
+      await applySeeker(targetId);
+    } else if (targetId.startsWith('cc_')) {
+      await applyComment(targetId);
     }
   }
 
@@ -274,6 +456,8 @@ export const onRequestGet = async ({ request, env, params }: PagesContext): Prom
     targetUser: userBrief(targetUserRow, env),
     targetJob: job,
     targetSeeker: seeker,
+    targetCommunity: community,
+    targetComment: comment,
     room: roomDto,
     messages,
     messagesIncluded: messages.length > 0,
@@ -305,6 +489,9 @@ export const onRequestPatch = async ({ request, env, params }: PagesContext): Pr
   const now = Date.now();
   await env.DB.prepare('UPDATE reports SET status = ? WHERE id = ?').bind(status, row.id).run();
 
+  // 처리완료 → 대상 글/댓글/구직글을 전체 숨김 · 기각(또는 다른 상태로 되돌림) → 이 신고가 숨긴 경우 원상복구
+  const hideEffect = await applyReportStatusChange(env.DB, row, status, now);
+
   // 상태가 실제로 바뀐 경우에만 신고자에게 알림을 보낸다
   if (row.status !== status) {
     const tpl = STATUS_NOTICE[status];
@@ -327,8 +514,10 @@ export const onRequestPatch = async ({ request, env, params }: PagesContext): Pr
     action: 'report.status',
     targetType: 'report',
     targetId: row.id,
-    detail: `${row.reason} · ${row.status} → ${status}`,
+    detail: `${row.reason} · ${row.status} → ${status}${
+      hideEffect === 'hidden' ? ' (대상 숨김)' : hideEffect === 'restored' ? ' (대상 복구)' : ''
+    }`,
   });
 
-  return json({ ok: true, id: row.id, status });
+  return json({ ok: true, id: row.id, status, targetEffect: hideEffect });
 };

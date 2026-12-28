@@ -2,11 +2,13 @@ import { optionalUser, requireUser } from '../../_lib/auth';
 import { PAY_TYPES, PROCESSES, ROLES, parseJsonArray, round1 } from '../../_lib/domain';
 import { json, readJson, vEnum, vInt, vStr } from '../../_lib/http';
 import { loadSeekers, noticeStmt } from '../../_lib/repo';
+import { ensurePlatformSchema } from '../../_lib/schema';
 import type { PagesContext, UserRow } from '../../_lib/types';
 
-/** GET /api/seekers — 구직글 목록 */
+/** GET /api/seekers — 구직글 목록 (숨김 글 · 내가 신고한 글은 뺀다) */
 export const onRequestGet = async ({ request, env }: PagesContext): Promise<Response> => {
   const user = await optionalUser(request, env.DB);
+  await ensurePlatformSchema(env.DB);
   const seekerPosts = await loadSeekers(env.DB, user?.id ?? null, 100);
   return json({ ok: true, seekerPosts });
 };
@@ -14,6 +16,7 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
 /** POST /api/seekers — 구직글 쓰기 */
 export const onRequestPost = async ({ request, env }: PagesContext): Promise<Response> => {
   const { user } = await requireUser(request, env.DB);
+  await ensurePlatformSchema(env.DB);
   const body = await readJson(request);
 
   const process = vEnum(body.process, '공정', PROCESSES);

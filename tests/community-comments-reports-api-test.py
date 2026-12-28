@@ -1,0 +1,312 @@
+#!/usr/bin/env python3
+"""커뮤니티 댓글 + 구직 상세 + 신고 정책 통합 검증 (로컬 wrangler pages dev + D1)
+
+확인 항목
+  1) 커뮤니티 글 작성(공정·중고장터 분류·가격) · 목록/상세/댓글 수 실제 일치
+  2) 댓글 작성 · 목록 · 삭제 · 댓글 수 반영
+  3) 구직글 상세 GET /api/seekers/:id
+  4) 신고 정책
+     · 신고 접수(접수 상태) → 신고자 화면에서만 즉시 숨김 (다른 사람은 그대로 보임)
+     · 같은 대상 중복 신고 → 409 '이미 신고한 글이에요.'
+     · 하루(KST) 5건 초과 → 429 '오늘은 신고를 5번까지 할 수 있어요.'
+     · 관리자 상세 — seeker · comment · community 대상 정보(제목·작성자·본문/댓글 내용·원글)
+     · 관리자 처리완료 → 전체 숨김 · 기각 → 원상복구 (글 · 댓글 · 구직글)
+     · 목록(관리자 신고/분쟁함 GET /api/admin/reports)에 '접수' 로 뜬다
+
+실행: bash tests/community-comments-reports-runlocal.sh
+"""
+import glob
+import json
+import os
+import sqlite3
+import urllib.error
+import urllib.request
+
+BASE = os.environ.get('CR_TEST_BASE', 'http://127.0.0.1:8793')
+PERSIST = os.environ.get('CR_TEST_PERSIST', '/workspace/tmp/community-reports-persist')
+
+PASS = 0
+FAIL = 0
+FAILS = []
+
+
+def check(name, cond, detail=''):
+    global PASS, FAIL
+    if cond:
+        PASS += 1
+        print(f'  PASS  {name}')
+    else:
+        FAIL += 1
+        FAILS.append(f'{name} — {detail}')
+        print(f'  FAIL  {name}  {detail}')
+
+
+def req(method, path, body=None, token=None, timeout=30):
+    url = BASE + path
+    data = None
+    headers = {'Accept': 'application/json'}
+    if body is not None:
+        data = json.dumps(body).encode()
+        headers['Content-Type'] = 'application/json'
+    if token:
+        headers['Authorization'] = 'Bearer ' + token
+    r = urllib.request.Request(url, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(r, timeout=timeout) as res:
+            raw = res.read().decode('utf-8', 'replace')
+            try:
+                return res.status, json.loads(raw)
+            except Exception:
+                return res.status, raw
+    except urllib.error.HTTPError as e:
+        raw = e.read().decode('utf-8', 'replace')
+        try:
+            return e.code, json.loads(raw)
+        except Exception:
+            return e.code, raw
+
+
+def db_file():
+    paths = [
+        p for p in glob.glob(os.path.join(PERSIST, 'v3', 'd1', 'miniflare-D1DatabaseObject', '*.sqlite'))
+        if not p.endswith('metadata.sqlite')
+    ]
+    if not paths:
+        raise SystemExit('D1 sqlite 파일을 찾지 못했어요: ' + PERSIST)
+    return paths[0]
+
+
+def q(sql, args=()):
+    con = sqlite3.connect(db_file(), timeout=15)
+    con.row_factory = sqlite3.Row
+    rows = con.execute(sql, args).fetchall()
+    con.close()
+    return [dict(r) for r in rows]
+
+
+def q1(sql, args=()):
+    rows = q(sql, args)
+    return rows[0] if rows else None
+
+
+def register(phone, name):
+    st, js = req('POST', '/api/auth/register', {'phone': phone, 'name': name, 'pin': '1234'})
+    assert st == 201 and js.get('ok'), f'register {name}: {st} {js}'
+    row = q1('SELECT id FROM users WHERE phone = ?', (phone,))
+    return {'token': js['token'], 'id': row['id'], 'name': name}
+
+
+def create_community(user, cat, title, body, **extra):
+    payload = {'cat': cat, 'title': title, 'body': body}
+    payload.update(extra)
+    st, js = req('POST', '/api/community', payload, token=user['token'])
+    assert st == 201 and js.get('ok'), f'create_community: {st} {js}'
+    return js['post']
+
+
+def create_seeker(user, title='구직 테스트 글', body='성실한 기공입니다'):
+    st, js = req('POST', '/api/seekers', {
+        'process': '목공', 'role': '기공', 'title': title, 'body': body,
+        'payType': '일당', 'payAmount': 250000, 'available': '내일부터 가능',
+    }, token=user['token'])
+    assert st == 201 and js.get('ok'), f'create_seeker: {st} {js}'
+    return js['post']
+
+
+def main():
+    admin = register('01094978540', '테스트관리자')
+    author = register('01090000001', '작성자B')
+    reporter = register('01090000002', '신고자A')
+
+    # ── 1. 커뮤니티 글 + 상세 + 댓글 ─────────────────────────────
+    print('\n[1] 커뮤니티 글 · 댓글')
+    market = create_community(author, 'market', '레이저 레벨기 팝니다', '상태 좋아요', marketCategory='중고 공구', price=85000)
+    check('중고장터 글 — 분류·가격 저장', market.get('marketCategory') == '중고 공구' and market.get('price') == 85000, str(market))
+    review = create_community(author, 'review', '목공 마감 후기', '깔끔하게 끝냈습니다', process='목공')
+    check('작업후기 글 — 공정 저장', review.get('process') == '목공', str(review))
+
+    st, js = req('GET', f'/api/community/{market["id"]}', token=reporter['token'])
+    check('커뮤니티 상세 GET 200', st == 200 and js.get('post', {}).get('id') == market['id'], f'{st} {js}')
+    check('상세 DTO — 사진·분류·가격·댓글 수', js['post'].get('images') == [] and js['post'].get('comments') == 0, str(js))
+
+    st, js = req('POST', f'/api/community/{market["id"]}/comments', {'body': '가격 협의 가능할까요?'}, token=reporter['token'])
+    check('댓글 작성 201 + count 1', st == 201 and js.get('count') == 1 and js.get('comment', {}).get('mine') is True, f'{st} {js}')
+    c1 = js['comment']
+    st, js = req('POST', f'/api/community/{market["id"]}/comments', {'body': '네, 조금 가능해요'}, token=author['token'])
+    c2 = js['comment']
+    check('두 번째 댓글 count 2', js.get('count') == 2, str(js))
+
+    st, js = req('GET', f'/api/community/{market["id"]}/comments', token=author['token'])
+    check('댓글 목록 2건 (작성 순)', st == 200 and js.get('count') == 2 and [c['id'] for c in js['comments']] == [c1['id'], c2['id']], f'{st} {js}')
+
+    st, js = req('GET', '/api/community', token=reporter['token'])
+    row = next((p for p in js['posts'] if p['id'] == market['id']), None)
+    check('커뮤니티 목록 — comments 실제 개수 2', row is not None and row.get('comments') == 2, str(row))
+
+    st, js = req('POST', f'/api/community/{market["id"]}/comments', {'body': '지울 댓글'}, token=reporter['token'])
+    c3 = js['comment']
+    st, js = req('DELETE', f'/api/community/{market["id"]}/comments/{c3["id"]}', token=author['token'])
+    check('남의 댓글 삭제 403', st == 403, f'{st} {js}')
+    st, js = req('DELETE', f'/api/community/{market["id"]}/comments/{c3["id"]}', token=reporter['token'])
+    check('내 댓글 삭제 200 + count 2', st == 200 and js.get('count') == 2, f'{st} {js}')
+
+    # ── 2. 구직 상세 ─────────────────────────────────────────────
+    print('\n[2] 구직 상세')
+    sk1 = create_seeker(author, '목공 9년차', '아파트 마감 다수 경험')
+    st, js = req('GET', f'/api/seekers/{sk1["id"]}', token=reporter['token'])
+    check('구직 상세 GET 200 — 제목·본문·작성자', st == 200 and js.get('seekerPost', {}).get('title') == '목공 9년차'
+          and js['seekerPost'].get('name') == '작성자B' and js['seekerPost'].get('body') == '아파트 마감 다수 경험', f'{st} {js}')
+    st, js = req('GET', '/api/seekers', token=reporter['token'])
+    check('구직 목록에 노출', any(p['id'] == sk1['id'] for p in js.get('seekerPosts', [])), str(js)[:200])
+
+    # ── 3. 신고 — 신고자만 즉시 숨김 + 중복 + 하루 한도 ──────────
+    print('\n[3] 신고 정책')
+    cp2 = create_community(author, 'tip', '문틀 수평 팁', '수평계를 두 번 보세요', process='목공')
+    sk2 = create_seeker(author, '전기 기공 4년차', '조명 시공 가능')
+
+    st, js = req('POST', '/api/reports', {
+        'reason': '허위공고', 'detail': '허위 정보예요', 'targetType': 'community', 'targetId': market['id'],
+    }, token=reporter['token'])
+    check('커뮤니티 글 신고 201 · 상태 접수', st == 201 and js.get('report', {}).get('status') == '접수', f'{st} {js}')
+    rep_cp = js['report']['id']
+    rep_row = q1('SELECT * FROM reports WHERE id = ?', (rep_cp,))
+    check('reports 테이블에 접수 상태로 저장', rep_row is not None and rep_row['status'] == '접수' and rep_row['target_type'] == 'community', str(rep_row))
+
+    # 신고자 화면에서만 숨김
+    st, js = req('GET', '/api/community', token=reporter['token'])
+    check('신고자 목록에서 신고한 글 숨김', all(p['id'] != market['id'] for p in js['posts']), 'still visible')
+    st, js = req('GET', '/api/community', token=author['token'])
+    check('다른 사람 목록엔 그대로 보임', any(p['id'] == market['id'] for p in js['posts']), 'hidden for others')
+    st, js = req('GET', f'/api/community/{market["id"]}', token=reporter['token'])
+    check('신고자 상세 404', st == 404, f'{st} {js}')
+    st, js = req('GET', f'/api/community/{market["id"]}', token=author['token'])
+    check('작성자 상세 200', st == 200, f'{st} {js}')
+    st, js = req('GET', '/api/community', token=admin['token'])
+    check('관리자 목록엔 그대로 보임(전체 숨김 아님)', any(p['id'] == market['id'] for p in js['posts']), 'hidden globally')
+
+    # 중복 신고
+    st, js = req('POST', '/api/reports', {
+        'reason': '허위공고', 'detail': '또 신고', 'targetType': 'community', 'targetId': market['id'],
+    }, token=reporter['token'])
+    check('중복 신고 409 · 이미 신고한 글이에요', st == 409 and js.get('code') == 'duplicate_report' and '이미 신고한' in (js.get('error') or ''), f'{st} {js}')
+
+    # 댓글 신고 (c1)
+    st, js = req('POST', '/api/reports', {
+        'reason': '비매너', 'detail': '불쾌한 댓글이에요', 'targetType': 'comment', 'targetId': c1['id'],
+    }, token=reporter['token'])
+    check('댓글 신고 201', st == 201 and js.get('report', {}).get('targetType') == 'comment', f'{st} {js}')
+    rep_cm = js['report']['id']
+    st, js = req('GET', f'/api/community/{market["id"]}/comments', token=reporter['token'])
+    check('신고자 댓글 목록에서 그 댓글만 숨김', [c['id'] for c in js['comments']] == [c2['id']] and js['count'] == 1, f'{st} {js}')
+    st, js = req('GET', f'/api/community/{market["id"]}/comments', token=author['token'])
+    check('다른 사람 댓글 목록엔 그대로', [c['id'] for c in js['comments']] == [c1['id'], c2['id']], f'{st} {js}')
+
+    # 구직글 신고
+    st, js = req('POST', '/api/reports', {
+        'reason': '허위공고', 'detail': '허위 구직글이에요', 'targetType': 'seeker', 'targetId': sk1['id'],
+    }, token=reporter['token'])
+    check('구직글 신고 201 · targetType seeker', st == 201 and js.get('report', {}).get('targetType') == 'seeker', f'{st} {js}')
+    rep_sk = js['report']['id']
+    st, js = req('GET', '/api/seekers', token=reporter['token'])
+    check('신고자 구직 목록에서 숨김', all(p['id'] != sk1['id'] for p in js['seekerPosts']), 'still visible')
+    st, js = req('GET', '/api/seekers', token=author['token'])
+    check('다른 사람 구직 목록엔 보임', any(p['id'] == sk1['id'] for p in js['seekerPosts']), 'hidden')
+    st, js = req('GET', f'/api/seekers/{sk1["id"]}', token=reporter['token'])
+    check('신고자 구직 상세 404', st == 404, f'{st} {js}')
+
+    # 한도 (현재 3건) — 2건 더 = 5건, 6번째 429
+    st, js = req('POST', '/api/reports', {
+        'reason': '스팸', 'detail': '스팸 광고예요', 'targetType': 'community', 'targetId': cp2['id'],
+    }, token=reporter['token'])
+    # '스팸' 은 REPORT_REASONS 에 없다 → 기타로
+    if st == 400:
+        st, js = req('POST', '/api/reports', {
+            'reason': '기타', 'detail': '스팸 광고예요', 'targetType': 'community', 'targetId': cp2['id'],
+        }, token=reporter['token'])
+    check('4번째 신고 201', st == 201, f'{st} {js}')
+    st, js = req('POST', '/api/reports', {
+        'reason': '기타', 'detail': '허위 구직글이에요', 'targetType': 'seeker', 'targetId': sk2['id'],
+    }, token=reporter['token'])
+    check('5번째 신고 201', st == 201, f'{st} {js}')
+
+    cp3 = create_community(author, 'promo', '셀프홍보 테스트', '홍보 문구', process='목공')
+    st, js = req('POST', '/api/reports', {
+        'reason': '기타', 'detail': '6번째 신고 시도', 'targetType': 'community', 'targetId': cp3['id'],
+    }, token=reporter['token'])
+    check('6번째 신고 429 · 오늘은 신고를 5번까지 할 수 있어요',
+          st == 429 and js.get('code') == 'report_limit' and '5번까지' in (js.get('error') or ''), f'{st} {js}')
+
+    # ── 4. 관리자 신고/분쟁함 + 상세 ─────────────────────────────
+    print('\n[4] 관리자 신고/분쟁함 · 상세')
+    st, js = req('GET', '/api/admin/reports', token=admin['token'])
+    ids = [r['id'] for r in js.get('reports', [])]
+    check('관리자 신고 목록에 접수 신고 5건', st == 200 and all(x in ids for x in [rep_cp, rep_cm, rep_sk]), f'{st} {len(ids)}')
+
+    st, js = req('GET', f'/api/admin/reports/{rep_cp}', token=admin['token'])
+    tc = js.get('targetCommunity') or {}
+    check('관리자 상세(community) — 제목·작성자·본문',
+          st == 200 and tc.get('title') == '레이저 레벨기 팝니다' and tc.get('authorName') == '작성자B' and tc.get('body') == '상태 좋아요', str(tc))
+
+    st, js = req('GET', f'/api/admin/reports/{rep_sk}', token=admin['token'])
+    ts = js.get('targetSeeker') or {}
+    check('관리자 상세(seeker) — 제목·작성자·본문',
+          st == 200 and ts.get('title') == '목공 9년차' and ts.get('authorName') == '작성자B' and ts.get('body') == '아파트 마감 다수 경험', str(ts))
+
+    st, js = req('GET', f'/api/admin/reports/{rep_cm}', token=admin['token'])
+    tcm = js.get('targetComment') or {}
+    tc2 = js.get('targetCommunity') or {}
+    check('관리자 상세(comment) — 댓글 내용·작성자·원글',
+          st == 200 and tcm.get('body') == '가격 협의 가능할까요?' and tcm.get('authorName') == '신고자A'
+          and tc2.get('id') == market['id'] and tc2.get('title') == '레이저 레벨기 팝니다', f'{tcm} / {tc2}')
+
+    # ── 5. 처리완료 = 전체 숨김 / 기각 = 원상복구 ─────────────────
+    print('\n[5] 관리자 처리완료 · 기각')
+    st, js = req('PATCH', f'/api/admin/reports/{rep_cp}', {'status': '처리완료'}, token=admin['token'])
+    check('커뮤니티 글 신고 처리완료', st == 200 and js.get('targetEffect') == 'hidden', f'{st} {js}')
+    st, js = req('GET', '/api/community', token=author['token'])
+    check('처리완료 → 전체 목록에서 숨김', all(p['id'] != market['id'] for p in js['posts']), 'still visible')
+    st, js = req('GET', f'/api/community/{market["id"]}', token=author['token'])
+    check('처리완료 → 상세 404 (전체)', st == 404, f'{st} {js}')
+    st, js = req('PATCH', f'/api/admin/reports/{rep_cp}', {'status': '기각'}, token=admin['token'])
+    check('커뮤니티 글 신고 기각', st == 200 and js.get('targetEffect') == 'restored', f'{st} {js}')
+    st, js = req('GET', '/api/community', token=author['token'])
+    check('기각 → 전체 목록 복구', any(p['id'] == market['id'] for p in js['posts']), 'not restored')
+    st, js = req('GET', '/api/community', token=reporter['token'])
+    check('기각 → 신고자 화면에도 다시 보임', any(p['id'] == market['id'] for p in js['posts']), 'still hidden for reporter')
+    st, js = req('GET', f'/api/community/{market["id"]}', token=reporter['token'])
+    check('기각 → 신고자 상세 200', st == 200, f'{st} {js}')
+
+    st, js = req('PATCH', f'/api/admin/reports/{rep_cm}', {'status': '처리완료'}, token=admin['token'])
+    check('댓글 신고 처리완료', st == 200 and js.get('targetEffect') == 'hidden', f'{st} {js}')
+    st, js = req('GET', f'/api/community/{market["id"]}/comments', token=author['token'])
+    check('처리완료 → 그 댓글만 전체 숨김 (count 1)', [c['id'] for c in js['comments']] == [c2['id']] and js['count'] == 1, f'{st} {js}')
+    st, js = req('GET', '/api/community', token=author['token'])
+    row = next((p for p in js['posts'] if p['id'] == market['id']), None)
+    check('댓글 숨김 → 글 목록 comments 1 로 반영', row is not None and row.get('comments') == 1, str(row))
+    st, js = req('PATCH', f'/api/admin/reports/{rep_cm}', {'status': '기각'}, token=admin['token'])
+    check('댓글 신고 기각', st == 200 and js.get('targetEffect') == 'restored', f'{st} {js}')
+    st, js = req('GET', f'/api/community/{market["id"]}/comments', token=author['token'])
+    check('기각 → 댓글 복구 (count 2)', [c['id'] for c in js['comments']] == [c1['id'], c2['id']], f'{st} {js}')
+
+    st, js = req('PATCH', f'/api/admin/reports/{rep_sk}', {'status': '처리완료'}, token=admin['token'])
+    check('구직글 신고 처리완료', st == 200 and js.get('targetEffect') == 'hidden', f'{st} {js}')
+    st, js = req('GET', '/api/seekers', token=author['token'])
+    check('처리완료 → 구직 목록 전체 숨김', all(p['id'] != sk1['id'] for p in js['seekerPosts']), 'still visible')
+    st, js = req('GET', f'/api/seekers/{sk1["id"]}', token=author['token'])
+    check('처리완료 → 구직 상세 404', st == 404, f'{st} {js}')
+    st, js = req('PATCH', f'/api/admin/reports/{rep_sk}', {'status': '기각'}, token=admin['token'])
+    check('구직글 신고 기각', st == 200 and js.get('targetEffect') == 'restored', f'{st} {js}')
+    st, js = req('GET', '/api/seekers', token=author['token'])
+    check('기각 → 구직 목록 복구', any(p['id'] == sk1['id'] for p in js['seekerPosts']), 'not restored')
+    st, js = req('GET', f'/api/seekers/{sk1["id"]}', token=author['token'])
+    check('기각 → 구직 상세 200', st == 200, f'{st} {js}')
+
+    print(f'\n결과: PASS {PASS} / FAIL {FAIL}')
+    if FAIL:
+        for f in FAILS:
+            print('  -', f)
+        raise SystemExit(1)
+
+
+if __name__ == '__main__':
+    main()

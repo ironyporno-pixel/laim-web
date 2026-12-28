@@ -481,26 +481,17 @@ function groupBy<T>(list: T[], keyOf: (item: T) => string): Map<string, T[]> {
 
 /* ───────────── 구직글 · 알림 ───────────── */
 
-export async function loadSeekers(db: D1Database, viewerId: string | null, limit = 100) {
-  const { results } = await db
-    .prepare(
-      `SELECT s.*, u.name AS u_name, u.initial AS u_initial, u.dong AS u_dong, u.career_years AS u_career_years,
-              u.temp AS u_temp, u.tags_received AS u_tags_received
-       FROM seeker_posts s JOIN users u ON u.id = s.user_id
-       ORDER BY s.created_at DESC LIMIT ?`,
-    )
-    .bind(limit)
-    .all<
-      SeekerPostRow & {
-        u_name: string;
-        u_initial: string;
-        u_dong: string;
-        u_career_years: number;
-        u_temp: number;
-        u_tags_received: string;
-      }
-    >();
-  return (results ?? []).map((r) => ({
+type SeekerJoinRow = SeekerPostRow & {
+  u_name: string;
+  u_initial: string;
+  u_dong: string;
+  u_career_years: number;
+  u_temp: number;
+  u_tags_received: string;
+};
+
+function toSeekerDto(r: SeekerJoinRow, viewerId: string | null) {
+  return {
     id: r.id,
     name: r.u_name,
     initial: r.u_initial,
@@ -518,7 +509,46 @@ export async function loadSeekers(db: D1Database, viewerId: string | null, limit
     tagsCount: parseJsonArray(r.u_tags_received).length,
     createdAt: r.created_at,
     mine: viewerId ? r.user_id === viewerId : false,
-  }));
+  };
+}
+
+/** 구직글 목록 — 처리완료로 숨김된 글(hidden_at)과 내가 신고한 글(기각 전)은 뺀다 */
+export async function loadSeekers(db: D1Database, viewerId: string | null, limit = 100) {
+  const where: string[] = ['s.hidden_at IS NULL'];
+  const bind: unknown[] = [];
+  if (viewerId) {
+    where.push(
+      "s.id NOT IN (SELECT target_id FROM reports WHERE reporter_id = ? AND target_type = 'seeker' AND status != '기각')",
+    );
+    bind.push(viewerId);
+  }
+  bind.push(limit);
+  const { results } = await db
+    .prepare(
+      `SELECT s.*, u.name AS u_name, u.initial AS u_initial, u.dong AS u_dong, u.career_years AS u_career_years,
+              u.temp AS u_temp, u.tags_received AS u_tags_received
+       FROM seeker_posts s JOIN users u ON u.id = s.user_id
+       WHERE ${where.join(' AND ')}
+       ORDER BY s.created_at DESC LIMIT ?`,
+    )
+    .bind(...bind)
+    .all<SeekerJoinRow>();
+  return (results ?? []).map((r) => toSeekerDto(r, viewerId));
+}
+
+/** 구직글 하나 — 없거나 숨김이면 null */
+export async function loadSeekerById(db: D1Database, id: string, viewerId: string | null) {
+  const row = await db
+    .prepare(
+      `SELECT s.*, u.name AS u_name, u.initial AS u_initial, u.dong AS u_dong, u.career_years AS u_career_years,
+              u.temp AS u_temp, u.tags_received AS u_tags_received, s.hidden_at AS s_hidden_at
+       FROM seeker_posts s JOIN users u ON u.id = s.user_id
+       WHERE s.id = ? AND s.hidden_at IS NULL`,
+    )
+    .bind(id)
+    .first<SeekerJoinRow>();
+  if (!row) return null;
+  return toSeekerDto(row, viewerId);
 }
 
 export async function loadNotices(db: D1Database, userId: string, limit = 100) {

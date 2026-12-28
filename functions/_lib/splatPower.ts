@@ -13,6 +13,8 @@
  *  상태 저장은 D1 `splat_server`(1행) · `splat_jobs` · `splat_results` · `splat_result_chunks` (ensureSplatSchema 가 첫 요청에 생성).
  */
 import { ApiError } from './http';
+import { sendPushToUser } from './push';
+import { noticeStmt } from './repo';
 import { splatConfig, type SplatConfig } from './splat';
 import { archiveJobResult, getStoredResultMeta, splatStoreKind, SPLAT_ARCHIVE_LOCK_MS, type SplatStoreKind } from './splatStore';
 import type { D1Database, Env } from './types';
@@ -228,10 +230,19 @@ export async function ensureSplatSchema(db: D1Database): Promise<void> {
           finished_at INTEGER,
           stored_at INTEGER,
           archive_started_at INTEGER,
-          error TEXT
+          error TEXT,
+          owner_user_id TEXT,
+          notified_at INTEGER
         )`,
       )
       .run();
+    // 이미 만들어진 splat_jobs 에도 소유자 · 완성 알림 표시 컬럼을 보강한다 (2026-12-28 · migrations/0021)
+    await ensureSplatJobColumns(db);
+    try {
+      await db.prepare('CREATE INDEX IF NOT EXISTS idx_splat_jobs_owner ON splat_jobs(owner_user_id, created_at DESC)').run();
+    } catch {
+      /* 인덱스는 있으면 좋은 정도 */
+    }
     await db.prepare('CREATE INDEX IF NOT EXISTS idx_splat_jobs_status ON splat_jobs(status, updated_at)').run();
     await db
       .prepare(
@@ -332,6 +343,31 @@ export interface SplatJobRow {
   stored_at: number | null;
   archive_started_at: number | null;
   error: string | null;
+  /** 로그인 토큰이 있던 잡 생성·커밋 요청의 회원 id (익명이면 null) */
+  owner_user_id?: string | null;
+  /** 완성 푸시를 보낸 시각 — 한 번만 보내기 위한 표시 */
+  notified_at?: number | null;
+}
+
+/** splat_jobs 에 소유자 · 완성 알림 표시 컬럼을 안전하게 보강한다 */
+async function ensureSplatJobColumns(db: D1Database): Promise<void> {
+  try {
+    const res = await db.prepare('PRAGMA table_info(splat_jobs)').all<{ name: string }>();
+    const names = new Set((res.results ?? []).map((c) => c.name));
+    for (const [name, type] of [
+      ['owner_user_id', 'TEXT'],
+      ['notified_at', 'INTEGER'],
+    ] as [string, string][]) {
+      if (names.has(name)) continue;
+      try {
+        await db.prepare(`ALTER TABLE splat_jobs ADD COLUMN ${name} ${type}`).run();
+      } catch {
+        /* 다른 요청이 먼저 추가했을 수 있다 */
+      }
+    }
+  } catch {
+    /* 테이블이 없으면 지금 막 만든 뒤라 무시 */
+  }
 }
 
 function newServerRow(now: number): SplatServerRow {
@@ -444,10 +480,11 @@ export async function updateJobRow(db: D1Database, jobId: string, patch: JobPatc
   }
 }
 
-/** 잡 등록 — POST /api/splat/jobs 성공 시 */
+/** 잡 등록 — POST /api/splat/jobs · /api/splat/uploads/:id/commit 성공 시
+ *  ownerUserId: Authorization 토큰으로 확인한 회원 id (없으면 null — 익명 잡은 완성 푸시를 보내지 않는다) */
 export async function recordJob(
   env: Env,
-  input: { jobId: string; quality: string; frames: number; now?: number },
+  input: { jobId: string; quality: string; frames: number; ownerUserId?: string | null; now?: number },
 ): Promise<void> {
   const now = input.now ?? Date.now();
   const db = env.DB;
@@ -455,11 +492,13 @@ export async function recordJob(
   try {
     await db
       .prepare(
-        `INSERT INTO splat_jobs (job_id, status, quality, frames, created_at, updated_at)
-         VALUES (?, 'queued', ?, ?, ?, ?)
-         ON CONFLICT(job_id) DO UPDATE SET status = 'queued', quality = excluded.quality, frames = excluded.frames, updated_at = excluded.updated_at`,
+        `INSERT INTO splat_jobs (job_id, status, quality, frames, owner_user_id, created_at, updated_at)
+         VALUES (?, 'queued', ?, ?, ?, ?, ?)
+         ON CONFLICT(job_id) DO UPDATE SET status = 'queued', quality = excluded.quality, frames = excluded.frames,
+           owner_user_id = COALESCE(splat_jobs.owner_user_id, excluded.owner_user_id),
+           updated_at = excluded.updated_at`,
       )
-      .bind(input.jobId, input.quality, input.frames, now, now)
+      .bind(input.jobId, input.quality, input.frames, input.ownerUserId ?? null, now, now)
       .run();
   } catch {
     /* 무시 */
@@ -864,8 +903,46 @@ export async function finalizeDoneJob(
     return { stored: false, storage: meta?.storage ?? kind, gaussians, stopped: false, error: archiveError };
   }
 
+  // 보관 성공 — 이 잡을 만든 로그인 회원에게 완성 푸시·알림을 한 번만 보낸다 (폴링·cron 동시 진입 대비 원자적 선점)
+  await notifySplatDoneOnce(env, jobId, now);
+
   const stopRes = await stopServerIfIdle(env, cfg, 'job_done', now);
   return { stored: true, storage: meta?.storage ?? kind, gaussians, stopped: stopRes.ok };
+}
+
+/**
+ * 3D 스캔 완성 알림 — 앱이 닫혀 있어도 cron 이 잡을 마무리하면 푸시가 간다.
+ *  · notified_at 이 아직 NULL 일 때만 원자적으로 선점해 기록한다 → 두 번 울리지 않는다
+ *  · owner_user_id 가 없는 익명 잡은 보내지 않는다
+ *  · 푸시·알림 실패는 잡 완성 처리를 막지 않는다
+ */
+export async function notifySplatDoneOnce(env: Env, jobId: string, now: number = Date.now()): Promise<boolean> {
+  try {
+    const db = env.DB;
+    const row = await getJobRow(db, jobId);
+    if (!row || !row.owner_user_id || row.notified_at) return false;
+    const claim = await db
+      .prepare('UPDATE splat_jobs SET notified_at = ? WHERE job_id = ? AND notified_at IS NULL AND owner_user_id IS NOT NULL')
+      .bind(now, jobId)
+      .run();
+    if ((claim.meta?.changes ?? 0) <= 0) return false;
+    const ownerId = row.owner_user_id;
+    const title = '3D 스캔이 완성됐어요';
+    const bodyText = '지금 열어 확인해 보세요';
+    try {
+      await noticeStmt(db, ownerId, 'system', title, bodyText, now).run();
+    } catch {
+      /* 알림함 기록 실패 — 푸시는 계속 */
+    }
+    await sendPushToUser(env, ownerId, {
+      title,
+      body: bodyText,
+      data: { type: 'splat', jobId },
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /* ───────────────────────── 유휴 자동 끄기 (reap) ───────────────────────── */

@@ -1,51 +1,18 @@
 import { optionalUser, requireUser } from '../../_lib/auth';
-import { parseJsonArray } from '../../_lib/domain';
-import { badRequest, json, readJson, vEnum, vStr } from '../../_lib/http';
+import { MARKET_CATEGORIES, COMMUNITY_CATS, COMMUNITY_SELECT, toCommunityDto, type CommunityRow } from '../../_lib/community';
+import { PROCESSES } from '../../_lib/domain';
+import { badRequest, json, readJson, vEnum, vInt, vStr } from '../../_lib/http';
 import { ensurePlatformSchema } from '../../_lib/schema';
 import type { PagesContext } from '../../_lib/types';
 
-/** 커뮤니티 분류 — 앱의 CommunityKind 와 같은 값 (작업후기 · 기술공유 · 중고장터 · 셀프홍보) */
-export const COMMUNITY_CATS = ['review', 'tip', 'market', 'promo'] as const;
+export { COMMUNITY_CATS };
 const MAX_IMAGES = 10;
 const MAX_IMAGE_TOTAL_CHARS = 4_000_000;
 const IMAGE_RE = /^(data:image\/[a-z0-9.+-]+;base64,|https:\/\/)/i;
 
-interface CommunityRow {
-  id: string;
-  author_id: string;
-  cat: string;
-  title: string;
-  body: string;
-  images_json: string;
-  likes: number;
-  created_at: number;
-  author_name: string | null;
-  author_initial: string | null;
-  author_dong: string | null;
-  author_role: string | null;
-  author_photo: string | null;
-}
-
-function toPostDto(r: CommunityRow, viewerId: string | null) {
-  return {
-    id: r.id,
-    authorId: r.author_id,
-    authorName: r.author_name ?? '(탈퇴 회원)',
-    authorInitial: r.author_initial ?? '?',
-    authorDong: r.author_dong ?? '',
-    authorRole: r.author_role ?? '',
-    authorPhoto: r.author_photo ?? null,
-    cat: r.cat,
-    title: r.title,
-    body: r.body,
-    images: parseJsonArray(r.images_json),
-    likes: r.likes,
-    createdAt: r.created_at,
-    mine: viewerId ? r.author_id === viewerId : false,
-  };
-}
-
-/** GET /api/community — 커뮤니티 글 목록 (차단한 회원의 글은 숨긴다) */
+/** GET /api/community — 커뮤니티 글 목록
+ *  · 차단한 회원의 글 · 관리자 처리완료(hidden_at) 글 · 내가 신고한 글(기각 전)은 숨긴다
+ *  · comments 는 삭제·숨김 댓글을 뺀 실제 개수 */
 export const onRequestGet = async ({ request, env }: PagesContext): Promise<Response> => {
   const viewer = await optionalUser(request, env.DB);
   await ensurePlatformSchema(env.DB);
@@ -54,7 +21,7 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
   const q = (url.searchParams.get('q') ?? '').trim();
   const limit = Math.min(Math.max(Number(url.searchParams.get('limit') ?? '100') || 100, 1), 300);
 
-  const where: string[] = ['p.deleted_at IS NULL'];
+  const where: string[] = ['p.deleted_at IS NULL', 'p.hidden_at IS NULL'];
   const bind: unknown[] = [];
   if ((COMMUNITY_CATS as readonly string[]).includes(cat)) {
     where.push('p.cat = ?');
@@ -70,14 +37,16 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
       'p.author_id NOT IN (SELECT blocked_id FROM user_blocks WHERE blocker_id = ?) AND p.author_id NOT IN (SELECT blocker_id FROM user_blocks WHERE blocked_id = ?)',
     );
     bind.push(viewer.id, viewer.id);
+    // 신고한 본인 화면에서만 즉시 숨김 — 관리자가 기각하면 다시 보인다
+    where.push(
+      "p.id NOT IN (SELECT target_id FROM reports WHERE reporter_id = ? AND target_type = 'community' AND status != '기각')",
+    );
+    bind.push(viewer.id);
   }
   bind.push(limit);
 
   const { results } = await env.DB.prepare(
-    `SELECT p.id, p.author_id, p.cat, p.title, p.body, p.images_json, p.likes, p.created_at,
-            u.name AS author_name, u.initial AS author_initial, u.dong AS author_dong,
-            u.role AS author_role, u.photo_uri AS author_photo
-       FROM community_posts p LEFT JOIN users u ON u.id = p.author_id
+    `${COMMUNITY_SELECT}
       WHERE ${where.join(' AND ')}
       ORDER BY p.created_at DESC
       LIMIT ?`,
@@ -85,11 +54,11 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
     .bind(...bind)
     .all<CommunityRow>();
 
-  const posts = (results ?? []).map((r) => toPostDto(r, viewer?.id ?? null));
+  const posts = (results ?? []).map((r) => toCommunityDto(r, viewer?.id ?? null));
   return json({ ok: true, posts, count: posts.length });
 };
 
-/** POST /api/community — 커뮤니티 글쓰기 (body: { cat, title, body?, images? }) */
+/** POST /api/community — 커뮤니티 글쓰기 (body: { cat, title, body?, images?, process?, marketCategory?, price? }) */
 export const onRequestPost = async ({ request, env }: PagesContext): Promise<Response> => {
   const { user } = await requireUser(request, env.DB);
   await ensurePlatformSchema(env.DB);
@@ -98,6 +67,24 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
   const cat = vEnum(body.cat, '분류', COMMUNITY_CATS);
   const title = vStr(body.title, '제목', { min: 1, max: 80 });
   const text = body.body === undefined ? '' : vStr(body.body, '내용', { min: 0, max: 2000, optional: true });
+
+  // 공정 (작업후기 · 기술공유 · 셀프홍보) — 없으면 빈 문자열
+  let process = '';
+  if (body.process !== undefined && body.process !== null && body.process !== '') {
+    process = vEnum(body.process, '공정', PROCESSES);
+  }
+  // 중고장터 분류 · 가격
+  let marketCategory = '';
+  let price: number | null = null;
+  if (cat === 'market') {
+    marketCategory =
+      body.marketCategory === undefined || body.marketCategory === null || body.marketCategory === ''
+        ? '기타'
+        : vEnum(body.marketCategory, '중고장터 분류', MARKET_CATEGORIES);
+    if (body.price !== undefined && body.price !== null && body.price !== '') {
+      price = vInt(body.price, '가격', { min: 0, max: 1_000_000_000 });
+    }
+  }
 
   let images: string[] = [];
   if (body.images !== undefined && body.images !== null) {
@@ -118,10 +105,10 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
   const now = Date.now();
   const id = `cp_${crypto.randomUUID()}`;
   await env.DB.prepare(
-    `INSERT INTO community_posts (id, author_id, cat, title, body, images_json, likes, created_at, deleted_at)
-     VALUES (?, ?, ?, ?, ?, ?, 0, ?, NULL)`,
+    `INSERT INTO community_posts (id, author_id, cat, process, market_category, price, title, body, images_json, likes, created_at, deleted_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, NULL)`,
   )
-    .bind(id, user.id, cat, title, text, JSON.stringify(images), now)
+    .bind(id, user.id, cat, process, marketCategory, price, title, text, JSON.stringify(images), now)
     .run();
 
   return json(
@@ -134,11 +121,16 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
         authorInitial: user.initial,
         authorDong: user.dong,
         authorRole: user.role,
+        authorPhoto: user.photo_uri ?? null,
         cat,
+        process,
+        marketCategory,
+        price,
         title,
         body: text,
         images,
         likes: 0,
+        comments: 0,
         createdAt: now,
         mine: true,
       },

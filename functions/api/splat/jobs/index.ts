@@ -18,6 +18,7 @@
  *            SALAD_API_KEY (SaladCloud Public API — 자동 켜기/끄기), SPLAT_RESULTS (R2 바인딩, 결과 영구 보관)
  */
 import { ApiError, badRequest, json } from '../../../_lib/http';
+import { optionalUser } from '../../../_lib/auth';
 import type { PagesContext } from '../../../_lib/types';
 import {
   SPLAT_MAX_IMAGE_BYTES,
@@ -129,8 +130,11 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
   const submitted = await submitSplatJobToGpu(cfg, out);
   const jobId = submitted.jobId;
 
+  // 로그인 토큰이 있으면 잡 주인을 기억한다 — 완성됐을 때 푸시를 보내기 위해서 (없으면 익명 잡, 기존처럼 동작)
+  const owner = await optionalUser(request, env.DB).catch(() => null);
+
   // 잡 등록 — reap(유휴 정리)과 자동 끄기가 "잡이 도는 중"을 알 수 있게
-  await recordJob(env, { jobId, quality, frames: count });
+  await recordJob(env, { jobId, quality, frames: count, ownerUserId: owner?.id ?? null });
 
   return json(
     {

@@ -16,7 +16,9 @@
  *  · admin_login_attempts                             — 관리자 로그인 실패 횟수 제한
  *  · verification_requests                            — 사업자/자격 인증 서류 접수
  *  · user_blocks                                      — 차단 목록
- *  · community_posts                                  — 커뮤니티 글
+ *  · community_posts                                  — 커뮤니티 글 (+ process · market_category · price · hidden_at · hidden_report_id)
+ *  · community_comments                               — 커뮤니티 댓글 (+ deleted_at · hidden_at · hidden_report_id)
+ *  · seeker_posts.hidden_at / hidden_report_id        — 신고 처리완료로 전체 숨김
  *  · info_items                                       — 현장 정보 헤드라인 (자격증 · 교육 · 훈련 · 채용 · 정책)
  */
 
@@ -101,16 +103,37 @@ const DDL: string[] = [
     id TEXT PRIMARY KEY,
     author_id TEXT NOT NULL,
     cat TEXT NOT NULL DEFAULT 'review',
+    process TEXT DEFAULT '',
+    market_category TEXT DEFAULT '',
+    price INTEGER,
     title TEXT NOT NULL,
     body TEXT NOT NULL DEFAULT '',
     images_json TEXT NOT NULL DEFAULT '[]',
     likes INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL,
     deleted_at INTEGER,
+    hidden_at INTEGER,
+    hidden_report_id TEXT,
     FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE CASCADE
   )`,
   'CREATE INDEX IF NOT EXISTS idx_community_posts_created ON community_posts(created_at DESC)',
   'CREATE INDEX IF NOT EXISTS idx_community_posts_author ON community_posts(author_id, created_at DESC)',
+
+  // ── 커뮤니티 댓글 (migrations/0020_community_comments_and_report_policy.sql) ──
+  `CREATE TABLE IF NOT EXISTS community_comments (
+    id TEXT PRIMARY KEY,
+    post_id TEXT NOT NULL,
+    author_id TEXT NOT NULL,
+    body TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    deleted_at INTEGER,
+    hidden_at INTEGER,
+    hidden_report_id TEXT,
+    FOREIGN KEY (post_id) REFERENCES community_posts(id) ON DELETE CASCADE,
+    FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE CASCADE
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_community_comments_post ON community_comments(post_id, created_at ASC)',
+  'CREATE INDEX IF NOT EXISTS idx_community_comments_author ON community_comments(author_id, created_at DESC)',
 
   // ── 현장 정보 헤드라인 (migrations/0014_info_items.sql) ──
   `CREATE TABLE IF NOT EXISTS info_items (
@@ -164,6 +187,25 @@ export async function ensurePlatformSchema(db: D1Database): Promise<void> {
     ]);
     await ensureColumns(db, 'applications', [['cancelled_at', 'INTEGER']]);
     await ensureColumns(db, 'jobs', [['closed_notified_at', 'INTEGER']]);
+    // 커뮤니티 글 — 공정·중고장터 분류·가격, 신고 처리완료 숨김 (migrations/0020)
+    await ensureColumns(db, 'community_posts', [
+      ['process', 'TEXT'],
+      ['market_category', 'TEXT'],
+      ['price', 'INTEGER'],
+      ['hidden_at', 'INTEGER'],
+      ['hidden_report_id', 'TEXT'],
+    ]);
+    // 구직글 — 신고 처리완료 숨김
+    await ensureColumns(db, 'seeker_posts', [
+      ['hidden_at', 'INTEGER'],
+      ['hidden_report_id', 'TEXT'],
+    ]);
+    // 댓글 — 이미 만들어진 DB 에도 안전하게 (DDL 이 먼저 만들어도 무해)
+    await ensureColumns(db, 'community_comments', [
+      ['deleted_at', 'INTEGER'],
+      ['hidden_at', 'INTEGER'],
+      ['hidden_report_id', 'TEXT'],
+    ]);
 
     for (const sql of DDL) {
       try {
