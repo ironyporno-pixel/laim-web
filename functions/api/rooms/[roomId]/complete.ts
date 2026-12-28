@@ -2,6 +2,7 @@ import { requireUser } from '../../../_lib/auth';
 import { isAdminUser } from '../../../_lib/admin';
 import { COMPLETE_DELTA, clampTemp, round1 } from '../../../_lib/domain';
 import { ApiError, json } from '../../../_lib/http';
+import { notifyOtherApplicantsJobClosed } from '../../../_lib/jobClose';
 import { sendPushToUser } from '../../../_lib/push';
 import { pushPeerRoomEvent, pushRoomDto } from '../../../_lib/realtime';
 import type { RoomDtoShape } from '../../../_lib/realtime';
@@ -51,6 +52,10 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
     noticeStmt(env.DB, peerId, 'hired', '작업이 완료됐어요', `${job.title} · 추천 태그를 남겨 보세요`, now),
   ];
   await env.DB.batch(statements);
+
+  // 채용 완료: 공고에 지원했던 다른 지원자들에게도 '채용이 완료됐어요' 알림 · 실시간 sync · 앱 푸시
+  // (작업 확정 때 이미 보낸 공고면 closed_notified_at 표시로 건너뛴다 — 공고당 1회)
+  await notifyOtherApplicantsJobClosed(env, job, [user.id, peerId, room.contractor_id, room.applicant_id], now);
 
   const updatedMe = (await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(user.id).first<UserRow>()) as UserRow;
   const dto = await getRoomDto(env.DB, room.id, user.id);

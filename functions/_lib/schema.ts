@@ -8,6 +8,7 @@
  *  · reports.evidence_url                             — 신고 증거 사진 (data URL · https URL)
  *  · rooms.cancelled_at / cancel_kind / cancel_reason / cancelled_by
  *  · applications.cancelled_at                        — 작업 확정 취소 · 노쇼
+ *  · jobs.closed_notified_at                          — 채용(작업 확정/완료) 공고의 다른 지원자에게 채용 완료 알림을 보낸 시각 (공고당 1회)
  *      ※ rooms.status · applications.status 는 CHECK 제약으로 '취소' 값을 받지 못한다(D1 에서는 CHECK 를 바꾸려면
  *        테이블을 다시 만들어야 하고, 부모 테이블 DROP 시 ON DELETE CASCADE 로 메시지까지 지워진다).
  *        그래서 상태 자체는 그대로 두고 cancelled_at 으로 취소를 표시하며, API 응답(DTO)에서 status 를 '취소' 로 내려준다.
@@ -162,6 +163,7 @@ export async function ensurePlatformSchema(db: D1Database): Promise<void> {
       ['cancelled_by', 'TEXT'],
     ]);
     await ensureColumns(db, 'applications', [['cancelled_at', 'INTEGER']]);
+    await ensureColumns(db, 'jobs', [['closed_notified_at', 'INTEGER']]);
 
     for (const sql of DDL) {
       try {

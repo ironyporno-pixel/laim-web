@@ -1,5 +1,6 @@
 import { requireUser } from '../../../_lib/auth';
 import { ApiError, badRequest, json, readJson, vStr } from '../../../_lib/http';
+import { notifyOtherApplicantsJobClosed } from '../../../_lib/jobClose';
 import { sendPushToUser } from '../../../_lib/push';
 import { pushPeerRoomEvent, pushRoomDto } from '../../../_lib/realtime';
 import type { RoomDtoShape } from '../../../_lib/realtime';
@@ -57,6 +58,9 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
     ),
   ];
   await env.DB.batch(statements);
+
+  // 채용 확정: 이 공고에 지원했던 다른 지원자들에게도 '채용이 완료됐어요' 알림 · 실시간 sync · 앱 푸시 (공고당 1회)
+  await notifyOtherApplicantsJobClosed(env, job, [user.id, peerId, room.contractor_id, room.applicant_id], now);
 
   const dto = await getRoomDto(env.DB, room.id, user.id);
   // 실시간: 상대 화면에 확정 카드·상태·알림 즉시 반영 (내 다른 기기 포함)

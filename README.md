@@ -80,8 +80,8 @@ python3 -m http.server 8000
 | `GET /api/rooms` · `GET /api/rooms/:roomId` | 내 채팅방 목록(+메시지·안읽음) / 채팅방 하나 |
 | `GET/POST /api/rooms/:roomId/messages` | 메시지 조회 / 보내기(작업 완료된 방은 읽기 전용) |
 | `POST /api/rooms/:roomId/read` | 읽음 처리(안읽음 0) |
-| `POST /api/rooms/:roomId/confirm` | 작업 확정 카드 → `작업확정`, 공고 `마감`·`confirmedWith` |
-| `POST /api/rooms/:roomId/complete` | 작업 완료 → 양쪽 신뢰도 +1.0°, 완료 작업 +1 |
+| `POST /api/rooms/:roomId/confirm` | 작업 확정 카드 → `작업확정`, 공고 `마감`·`confirmedWith` · 다른 지원자에게 ‘채용이 완료됐어요’ 알림 |
+| `POST /api/rooms/:roomId/complete` | 작업 완료 → 양쪽 신뢰도 +1.0°, 완료 작업 +1 (알림 표시가 없는 공고면 다른 지원자에게 ‘채용이 완료됐어요’ 알림) |
 | `POST /api/rooms/:roomId/review` | 추천 태그·한 줄 후기 → 상대 신뢰도 상승(태그 0.5°/개 최대 1.5° + 재호출 2.0°), 받은 태그 누적 |
 | `GET/POST /api/seekers` · `DELETE /api/seekers/:id` | 구직글 |
 | `GET /api/notices` · `POST /api/notices/read` | 알림 / 하나(`id`)·전체(`all:true`) 읽음 |
@@ -91,6 +91,7 @@ python3 -m http.server 8000
 | `GET /api/ws?ticket=...` | (WebSocket 업그레이드) 티켓 검증 → 사용자별 Durable Object(`laim-ws` 의 `RoomHub`)로 연결 |
 
 - 모든 응답은 JSON 이며 성공은 `{ "ok": true, ... }`, 실패는 `{ "ok": false, "code": "...", "error": "..." }` (400/401/403/404/409/413/5xx).
+- **채용 완료 알림**: 공고가 마감(작업 확정)되거나 완료되면 그 공고에 지원했던 다른 지원자(확정된 지원자·공고주 제외)에게 알림(kind `hired`, 제목 `채용이 완료됐어요`, 본문 `공고 제목 · 동네`) · 실시간 `sync`(알림 배지 즉시 갱신) · 앱 푸시(`data: { type: 'jobClosed', jobId }`)가 공고당 한 번 나갑니다. 중복 방지는 `jobs.closed_notified_at`(첫 확정/완료 요청에 지연 보강, `migrations/0019_job_closed_notify.sql` 은 기록용) — `functions/_lib/jobClose.ts`.
 - CORS 는 `laim.co.kr`, `www.laim.co.kr`, `*.laim-web.pages.dev`, `localhost`·`127.0.0.1` Origin 만 허용합니다 (`functions/api/_middleware.ts`).
 - 시드(체험) 데이터는 실서버로 이관하지 않았습니다 — 실제 회원이 없을 때의 빈 화면은 정상이며, 체험 모드(시드)는 로그인 전 "둘러보기"로 그대로 볼 수 있습니다.
 

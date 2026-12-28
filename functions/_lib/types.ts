@@ -153,6 +153,8 @@ export interface JobRow {
   image_key: string | null;
   status: string;
   confirmed_with: string | null;
+  /** 채용 완료 알림(다른 지원자)을 보낸 시각 — 공고당 1회 (migrations/0019 · schema.ts 지연 보강) */
+  closed_notified_at?: number | null;
   created_at: number;
 }
 
