@@ -53,13 +53,13 @@ RUN /opt/venv/bin/pip install -q \
 #       - scikit-learn + matplotlib (examples/utils.py 가 top-level import)
 #       - tensorboard (simple_trainer top-level: from torch.utils.tensorboard import SummaryWriter)
 #       - viser + nerfview (simple_trainer·gsplat_viewer 가 --disable_viewer 여도 top-level import)
-#       - torchmetrics[image] (PSNR·SSIM·LPIPS top-level import), rich + jaxtyping (gsplat 의존성)
+#       - splines : nerfview/render_panel.py 가 top-level 로 import (splines.quaternion 포함) — 빼면 ImportError
+#       - torchmetrics[image] (PSNR·SSIM·LPIPS top-level import), rich + jaxtyping (gsplat·nerfview 의존성)
 #       - pycolmap==3.12.6 (gsplat_colmap.py — 공식 Reconstruction API 사용, 바로 핀 고정)
 #       - fastapi + uvicorn (server.py) + python-multipart (request.form())
 #   · 제거(2026-12-28 다이어트)
 #       - imageio[ffmpeg] → imageio : imageio-ffmpeg(내장 ffmpeg 바이너리 ~68MB 휠) 제거
 #       - tensorly : examples/lib_bilagrid.py 에서 --use_bilateral_grid 일 때만 lazy import (server 는 미사용)
-#       - splines  : gsplat v1.5.3 어디에서도 import 없음
 #       - fastapi[standard] → fastapi + uvicorn : fastapi-cli·fastapi-cloud-cli·opentelemetry·sentry-sdk·
 #         httpx·uvloop·watchfiles·email-validator 등 부수 패키지 35개 제거
 RUN /opt/venv/bin/pip install -q \
@@ -68,6 +68,7 @@ RUN /opt/venv/bin/pip install -q \
       "pycolmap==3.12.6" \
       "viser" \
       "git+https://github.com/nerfstudio-project/nerfview@4538024fe0d15fd1a0e4d760f3695fc44ca72787" \
+      "splines" \
       "imageio" \
       "scikit-learn" \
       "tqdm" \
