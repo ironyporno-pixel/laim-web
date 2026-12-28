@@ -1,0 +1,320 @@
+/**
+ * 걷기 스캔 3D — 나눠 올리기(chunked upload) 스테이징 저장소 (D1)
+ *
+ *  문제(2026-12-28 · IMG_5160): 49장/~20MB 를 한 번의 multipart/form-data POST 로 폰 → Cloudflare → GPU 에
+ *  통째로 보내다 iOS 에서 연결이 끊겼다(사진을 올리는 중에 연결이 끊겼어요).
+ *  해결: 앱이 1~4장(약 4MB)씩 작은 요청으로 여러 번 나눠 올려 D1 에 임시 보관하고,
+ *        마지막 commit 한 번으로 서버가 frame_0001.jpg… 순서의 multipart 를 조립해 GPU POST /jobs 로 보낸다.
+ *
+ *  저장 방식 — R2 바인딩이 아직 운영에 없으므로(wrangler.toml 주석) D1 에 조각으로 보관한다.
+ *   · splat_uploads        : 업로드 한 건 메타(품질 · 장수 · 합계 바이트 · 만료 · commit 상태)
+ *   · splat_upload_frames  : 프레임 한 장 메타(순번 · 파일 이름 · MIME · 바이트 · 조각 수)
+ *   · splat_upload_parts   : base64 조각 — 행 하나가 SPLAT_UPLOAD_PART_CHARS(450,000글자 ≈ 450KB)
+ *                            (D1 행 한도 2,000,000바이트 아래로 안전하게 · 한 장이 2MB여도 6행)
+ *
+ *  안전 상한 — Worker 메모리(128MB) 안에서 commit 이 blob 들을 조립해야 하므로
+ *   · 한 업로드 합계 36MB · 최대 100장
+ *   · 한 chunk 요청 합계 10MB · 8장
+ *   · 임시 보관 TTL 30분 · 미완료 업로드는 최근 SPLAT_UPLOAD_KEEP_OPEN(2)건만 남긴다 (D1 500MB 보호)
+ *   · commit 성공/실패(전송 시도가 끝난 뒤) 모두 프레임·조각을 즉시 지운다 (성공 시 잡 ID 만 남겨 중복 commit 에 idempotent 응답)
+ */
+import { ApiError } from './http';
+import { base64ToBytes, bytesToBase64 } from './splatStore';
+import type { D1Database } from './types';
+
+/** 앱에 권장하는 한 묶음 장수 */
+export const SPLAT_UPLOAD_CHUNK_SIZE = 4;
+/** 한 업로드 최대 장수 (commit 재조립 메모리 안전 상한) */
+export const SPLAT_UPLOAD_MAX_FRAMES = 100;
+/** 한 업로드 최대 합계 바이트(원본 기준) */
+export const SPLAT_UPLOAD_MAX_BYTES = 36 * 1024 * 1024;
+/** 한 chunk 요청 최대 합계 바이트 */
+export const SPLAT_UPLOAD_CHUNK_MAX_BYTES = 10 * 1024 * 1024;
+/** 한 chunk 요청 최대 장수 */
+export const SPLAT_UPLOAD_CHUNK_MAX_FRAMES = 8;
+/** D1 행 하나에 넣는 base64 글자 수 (450KB) */
+export const SPLAT_UPLOAD_PART_CHARS = 450_000;
+/** 업로드 스테이징 유효 시간 (마지막 갱신 + 30분) */
+export const SPLAT_UPLOAD_TTL_MS = 30 * 60 * 1000;
+/** D1 에 동시에 남겨 두는 미완료 업로드 최대 건수 */
+export const SPLAT_UPLOAD_KEEP_OPEN = 2;
+export const SPLAT_UPLOAD_ID_RE = /^[0-9a-f]{24}$/;
+
+export interface SplatUploadRow {
+  upload_id: string;
+  quality: string;
+  state: string; // open | committing | committed
+  frame_count: number;
+  total_bytes: number;
+  job_id: string | null;
+  created_at: number;
+  updated_at: number;
+  expires_at: number;
+  commit_started_at: number | null;
+}
+
+export interface SplatUploadFrameRow {
+  upload_id: string;
+  frame_index: number;
+  name: string;
+  mime: string;
+  bytes: number;
+  parts: number;
+  updated_at: number;
+}
+
+/** 24자리 hex 난수 업로드 ID (96비트) */
+export function newSplatUploadId(): string {
+  const bytes = new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 1) out += bytes[i].toString(16).padStart(2, '0');
+  return out;
+}
+
+export function isSplatUploadId(value: string): boolean {
+  return SPLAT_UPLOAD_ID_RE.test(value);
+}
+
+export async function purgeSplatUpload(db: D1Database, uploadId: string): Promise<void> {
+  await db.batch([
+    db.prepare('DELETE FROM splat_upload_parts WHERE upload_id = ?').bind(uploadId),
+    db.prepare('DELETE FROM splat_upload_frames WHERE upload_id = ?').bind(uploadId),
+    db.prepare('DELETE FROM splat_uploads WHERE upload_id = ?').bind(uploadId),
+  ]);
+}
+
+/** 업로드의 프레임·조각만 지운다 (성공한 commit 행은 잡 ID 재응답용으로 남긴다) */
+export async function clearSplatUploadFrames(db: D1Database, uploadId: string, now: number): Promise<void> {
+  await db.batch([
+    db.prepare('DELETE FROM splat_upload_parts WHERE upload_id = ?').bind(uploadId),
+    db.prepare('DELETE FROM splat_upload_frames WHERE upload_id = ?').bind(uploadId),
+    db
+      .prepare('UPDATE splat_uploads SET frame_count = 0, total_bytes = 0, updated_at = ?, expires_at = ? WHERE upload_id = ?')
+      .bind(now, now + SPLAT_UPLOAD_TTL_MS, uploadId),
+  ]);
+}
+
+/** 만료된 업로드와 오래된 미완료 업로드를 정리한다 (D1 500MB 보호) */
+export async function pruneSplatUploads(db: D1Database, now: number, keepOpen: number = SPLAT_UPLOAD_KEEP_OPEN): Promise<number> {
+  let rows: { upload_id: string; state: string; expires_at: number }[] = [];
+  try {
+    const res = await db
+      .prepare('SELECT upload_id, state, expires_at FROM splat_uploads ORDER BY updated_at DESC')
+      .all<{ upload_id: string; state: string; expires_at: number }>();
+    rows = res.results ?? [];
+  } catch {
+    return 0;
+  }
+  const drop: string[] = [];
+  let openKept = 0;
+  for (const r of rows) {
+    const expired = Number(r.expires_at) <= now;
+    if (r.state === 'open' || r.state === 'committing') {
+      if (expired || openKept >= keepOpen) {
+        drop.push(r.upload_id);
+        continue;
+      }
+      openKept += 1;
+    } else if (expired) {
+      drop.push(r.upload_id);
+    }
+  }
+  for (const id of drop) {
+    try {
+      await purgeSplatUpload(db, id);
+    } catch {
+      /* 정리 실패는 다음 요청에서 다시 */
+    }
+  }
+  return drop.length;
+}
+
+export async function createSplatUpload(
+  db: D1Database,
+  input: { quality: string; now?: number },
+): Promise<SplatUploadRow> {
+  const now = input.now ?? Date.now();
+  await pruneSplatUploads(db, now);
+  const row: SplatUploadRow = {
+    upload_id: newSplatUploadId(),
+    quality: input.quality || 'standard',
+    state: 'open',
+    frame_count: 0,
+    total_bytes: 0,
+    job_id: null,
+    created_at: now,
+    updated_at: now,
+    expires_at: now + SPLAT_UPLOAD_TTL_MS,
+    commit_started_at: null,
+  };
+  await db
+    .prepare(
+      `INSERT INTO splat_uploads (upload_id, quality, state, frame_count, total_bytes, job_id, created_at, updated_at, expires_at, commit_started_at)
+       VALUES (?, ?, 'open', 0, 0, NULL, ?, ?, ?, NULL)`,
+    )
+    .bind(row.upload_id, row.quality, now, now, row.expires_at)
+    .run();
+  return row;
+}
+
+/** 만료되지 않은 업로드 한 건 — 없거나 만료면 null */
+export async function getSplatUpload(db: D1Database, uploadId: string, now: number = Date.now()): Promise<SplatUploadRow | null> {
+  if (!isSplatUploadId(uploadId)) return null;
+  let row: SplatUploadRow | null = null;
+  try {
+    row = await db.prepare('SELECT * FROM splat_uploads WHERE upload_id = ?').bind(uploadId).first<SplatUploadRow>();
+  } catch {
+    return null;
+  }
+  if (!row) return null;
+  if (Number(row.expires_at) <= now && row.state !== 'committed') return null;
+  return row;
+}
+
+/** 업로드 임대·만료 연장 (chunk 마다) */
+export async function touchSplatUpload(db: D1Database, uploadId: string, now: number): Promise<void> {
+  await db
+    .prepare('UPDATE splat_uploads SET updated_at = ?, expires_at = ? WHERE upload_id = ?')
+    .bind(now, now + SPLAT_UPLOAD_TTL_MS, uploadId)
+    .run();
+}
+
+export async function listSplatUploadFrames(db: D1Database, uploadId: string): Promise<SplatUploadFrameRow[]> {
+  const res = await db
+    .prepare('SELECT upload_id, frame_index, name, mime, bytes, parts, updated_at FROM splat_upload_frames WHERE upload_id = ? ORDER BY frame_index ASC')
+    .bind(uploadId)
+    .all<SplatUploadFrameRow>();
+  return res.results ?? [];
+}
+
+export async function getSplatUploadFrame(
+  db: D1Database,
+  uploadId: string,
+  frameIndex: number,
+): Promise<SplatUploadFrameRow | null> {
+  const row = await db
+    .prepare('SELECT upload_id, frame_index, name, mime, bytes, parts, updated_at FROM splat_upload_frames WHERE upload_id = ? AND frame_index = ?')
+    .bind(uploadId, frameIndex)
+    .first<SplatUploadFrameRow>();
+  return row ?? null;
+}
+
+export interface StoreFrameResult {
+  frameCount: number;
+  totalBytes: number;
+  replaced: boolean;
+  parts: number;
+}
+
+/**
+ * 프레임 한 장을 base64 조각으로 나눠 D1 에 저장한다 (같은 frame_index 는 덮어쓰기 — idempotent).
+ *  · 조각 하나가 SPLAT_UPLOAD_PART_CHARS(450,000글자) — 행 한도 2MB 아래로 안전
+ */
+export async function storeSplatUploadFrame(
+  db: D1Database,
+  input: { uploadId: string; frameIndex: number; mime: string; name: string; bytes: Uint8Array; now: number },
+): Promise<StoreFrameResult> {
+  const { uploadId, frameIndex, bytes, now } = input;
+  if (!bytes.byteLength) throw new ApiError(400, 'bad_request', '빈 사진 파일이에요.');
+  const b64 = bytesToBase64(bytes);
+  const parts: string[] = [];
+  for (let i = 0; i < b64.length; i += SPLAT_UPLOAD_PART_CHARS) {
+    parts.push(b64.slice(i, i + SPLAT_UPLOAD_PART_CHARS));
+  }
+  const existing = await getSplatUploadFrame(db, uploadId, frameIndex);
+
+  const statements = [
+    db.prepare('DELETE FROM splat_upload_parts WHERE upload_id = ? AND frame_index = ?').bind(uploadId, frameIndex),
+  ];
+  for (let seq = 0; seq < parts.length; seq += 1) {
+    statements.push(
+      db
+        .prepare('INSERT INTO splat_upload_parts (upload_id, frame_index, seq, data) VALUES (?, ?, ?, ?)')
+        .bind(uploadId, frameIndex, seq, parts[seq]),
+    );
+  }
+  statements.push(
+    db
+      .prepare(
+        `INSERT INTO splat_upload_frames (upload_id, frame_index, name, mime, bytes, parts, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(upload_id, frame_index) DO UPDATE SET
+           name = excluded.name, mime = excluded.mime, bytes = excluded.bytes, parts = excluded.parts, updated_at = excluded.updated_at`,
+      )
+      .bind(uploadId, frameIndex, input.name, input.mime, bytes.byteLength, parts.length, now),
+  );
+  await db.batch(statements);
+
+  const totals = await db
+    .prepare('SELECT COUNT(*) AS c, COALESCE(SUM(bytes), 0) AS b FROM splat_upload_frames WHERE upload_id = ?')
+    .bind(uploadId)
+    .first<{ c: number; b: number }>();
+  const frameCount = Number(totals?.c ?? 0);
+  const totalBytes = Number(totals?.b ?? 0);
+  await db
+    .prepare('UPDATE splat_uploads SET frame_count = ?, total_bytes = ?, updated_at = ?, expires_at = ? WHERE upload_id = ?')
+    .bind(frameCount, totalBytes, now, now + SPLAT_UPLOAD_TTL_MS, uploadId)
+    .run();
+  return { frameCount, totalBytes, replaced: !!existing, parts: parts.length };
+}
+
+/** 프레임 한 장의 조각을 이어 붙여 원본 바이트로 되돌린다 (한 장씩만 메모리에 올린다) */
+export async function readSplatUploadFrameBytes(
+  db: D1Database,
+  uploadId: string,
+  frame: SplatUploadFrameRow,
+): Promise<Uint8Array> {
+  const res = await db
+    .prepare('SELECT seq, data FROM splat_upload_parts WHERE upload_id = ? AND frame_index = ? ORDER BY seq ASC')
+    .bind(uploadId, frame.frame_index)
+    .all<{ seq: number; data: string }>();
+  const parts = res.results ?? [];
+  if (!parts.length || parts.length !== Number(frame.parts)) {
+    throw new ApiError(409, 'upload_incomplete', '올리던 사진이 일부 비어 있어요. 다시 올려 주세요.');
+  }
+  const joined = parts.map((p) => p.data).join('');
+  return base64ToBytes(joined);
+}
+
+/** commit 성공 기록 — 잡 ID 를 남기고 프레임·조각은 지운다 (중복 commit 은 같은 잡을 돌려준다) */
+export async function markSplatUploadCommitted(
+  db: D1Database,
+  uploadId: string,
+  jobId: string,
+  now: number,
+): Promise<void> {
+  await db.batch([
+    db.prepare('DELETE FROM splat_upload_parts WHERE upload_id = ?').bind(uploadId),
+    db.prepare('DELETE FROM splat_upload_frames WHERE upload_id = ?').bind(uploadId),
+    db
+      .prepare("UPDATE splat_uploads SET state = 'committed', job_id = ?, frame_count = 0, total_bytes = 0, updated_at = ?, expires_at = ? WHERE upload_id = ?")
+      .bind(jobId, now, now + SPLAT_UPLOAD_TTL_MS, uploadId),
+  ]);
+}
+
+/** commit 실패로 업로드를 버린다 (전송 시도가 끝난 뒤 — 성공/실패 모두 청소) */
+export async function abortSplatUpload(db: D1Database, uploadId: string): Promise<void> {
+  try {
+    await purgeSplatUpload(db, uploadId);
+  } catch {
+    /* 무시 */
+  }
+}
+
+/** commit 시작 잠금 — 동시에 두 번 commit 되지 않게. 성공하면 true */
+export async function claimSplatUploadCommit(db: D1Database, uploadId: string, now: number): Promise<boolean> {
+  const res = await db
+    .prepare("UPDATE splat_uploads SET state = 'committing', commit_started_at = ?, updated_at = ? WHERE upload_id = ? AND state = 'open' AND commit_started_at IS NULL")
+    .bind(now, now, uploadId)
+    .run();
+  return Number(res.meta?.changes ?? 0) === 1;
+}
+
+/** commit 이 실패했지만 다시 시도할 수 있게 잠금만 푼다 (예: GPU 가 다시 잠들어 waking — 스테이징 유지) */
+export async function releaseSplatUploadCommit(db: D1Database, uploadId: string, now: number): Promise<void> {
+  await db
+    .prepare("UPDATE splat_uploads SET state = 'open', commit_started_at = NULL, updated_at = ?, expires_at = ? WHERE upload_id = ? AND state = 'committing'")
+    .bind(now, now + SPLAT_UPLOAD_TTL_MS, uploadId)
+    .run();
+}

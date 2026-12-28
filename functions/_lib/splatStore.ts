@@ -70,7 +70,7 @@ export interface ArchiveResult {
 // base64 변환은 가능하면 V8 내장(Uint8Array.prototype.toBase64 / fromBase64)을 쓴다 —
 // Workers Free CPU 한도(10ms/요청)를 조금이라도 아끼려고 (JS 루프는 4.6MB에 ~67ms, 내장은 ~13ms).
 // 오래된 런타임처럼 내장이 없으면 JS 루프로 떨어진다.
-function bytesToBase64(bytes: Uint8Array): string {
+export function bytesToBase64(bytes: Uint8Array): string {
   const native = (bytes as unknown as { toBase64?: () => string }).toBase64;
   if (typeof native === 'function') return native.call(bytes);
   let binary = '';
@@ -82,7 +82,7 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-function base64ToBytes(b64: string): Uint8Array {
+export function base64ToBytes(b64: string): Uint8Array {
   const native = (Uint8Array as unknown as { fromBase64?: (s: string) => Uint8Array }).fromBase64;
   if (typeof native === 'function') return native(b64);
   const bin = atob(b64);

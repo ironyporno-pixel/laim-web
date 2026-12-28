@@ -15,6 +15,7 @@
 """
 import argparse
 import json
+import re
 import secrets
 import threading
 import time
@@ -25,9 +26,11 @@ STATE = {
     'group_status': 'stopped',   # pending | deploying | running | stopped | succeeded | failed
     'salad_fail': False,
     'start_fail': False,
+    'jobs_fail': False,
     'jobs': {},                  # job_id -> dict
 }
 CALLS = {'start': 0, 'stop': 0, 'health': 0, 'jobs_post': 0, 'group_get': 0, 'job_get': 0, 'result_get': 0}
+LAST_JOB = {}
 LOCK = threading.Lock()
 GROUP_PATH = '/salad/organizations/laim/projects/default/containers/laim-splat-gpu'
 
@@ -99,7 +102,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {'ok': True, 'service': 'laim-splat-gpu', 'version': '0.1.0'})
 
             if path == '/__control/calls':
-                return self._send(200, dict(CALLS))
+                out = dict(CALLS)
+                out['last_job'] = LAST_JOB
+                return self._send(200, out)
+
+            if path == '/__control/last_job':
+                return self._send(200, LAST_JOB)
 
             if path == '/__control/state':
                 return self._send(200, {
@@ -155,6 +163,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/__control/reset':
                 for k in CALLS:
                     CALLS[k] = 0
+                LAST_JOB.clear()
                 return self._send(200, {'ok': True})
 
             if path == '/__control/state':
@@ -162,7 +171,7 @@ class Handler(BaseHTTPRequestHandler):
                     patch = json.loads(body.decode('utf-8') or '{}')
                 except Exception:
                     return self._send(400, {'detail': 'bad json'})
-                for key in ('gateway_ready', 'group_status', 'salad_fail', 'start_fail'):
+                for key in ('gateway_ready', 'group_status', 'salad_fail', 'start_fail', 'jobs_fail'):
                     if key in patch:
                         STATE[key] = patch[key]
                 if isinstance(patch.get('job'), dict):
@@ -196,6 +205,33 @@ class Handler(BaseHTTPRequestHandler):
                 CALLS['jobs_post'] += 1
                 if not STATE['gateway_ready']:
                     return self._html403()
+                if STATE.get('jobs_fail'):
+                    return self._send(500, {'detail': 'mock jobs failure'})
+                # 멀티파트 내용 기록 (나눠 올리기 commit 검증용 — 품질 · 파일 이름 · 크기)
+                ctype = self.headers.get('Content-Type') or ''
+                parsed = {'quality': None, 'images': [], 'other_fields': []}
+                m = re.search(r'boundary=([^;]+)', ctype)
+                if m:
+                    boundary = m.group(1).strip().strip('"').encode('utf-8')
+                    for raw in body.split(b'--' + boundary):
+                        if not raw or raw in (b'--', b'--\r\n', b'\r\n'):
+                            continue
+                        head, _, data = raw.partition(b'\r\n\r\n')
+                        if data.endswith(b'\r\n'):
+                            data = data[:-2]
+                        hm = re.search(rb'name="([^"]+)"(?:; filename="([^"]*)")?', head)
+                        if not hm:
+                            continue
+                        field = hm.group(1).decode('utf-8', 'replace')
+                        fname = hm.group(2).decode('utf-8', 'replace') if hm.group(2) else None
+                        if field == 'quality':
+                            parsed['quality'] = data.decode('utf-8', 'replace')
+                        elif fname is not None:
+                            parsed['images'].append({'field': field, 'name': fname, 'size': len(data)})
+                        else:
+                            parsed['other_fields'].append(field)
+                LAST_JOB.clear()
+                LAST_JOB.update(parsed)
                 job_id = secrets.token_hex(12)
                 STATE['jobs'][job_id] = {
                     'status': 'queued', 'stage': None, 'progress': 0.0,

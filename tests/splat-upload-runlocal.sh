@@ -1,0 +1,64 @@
+#!/bin/bash
+# 로컬 wrangler pages dev + 목 GPU 게이트웨이로 '나눠 올리기(chunked upload)' 통합 검증
+# 사용: bash tests/splat-upload-runlocal.sh
+set -uo pipefail
+WT="$(cd "$(dirname "$0")/.." && pwd)"
+export PATH=/workspace/tools/node/bin:$PATH
+export WRANGLER_SEND_METRICS=false
+W="/workspace/tools/node/bin/node -r /workspace/zstd-shim.js /workspace/.tools/wrangler-tool/node_modules/wrangler/wrangler-dist/cli.js"
+PERSIST="/workspace/tmp/splat-upload-persist"
+MOCK_PORT=8889
+PORT=8789
+LOG="/workspace/tmp/splat-upload-pages"
+
+rm -rf "$PERSIST"
+python3 "$WT/tests/splat-autopower-mock.py" --port "$MOCK_PORT" > "/workspace/tmp/splat-upload-mock.log" 2>&1 &
+MOCK_PID=$!
+sleep 0.6
+
+cp "$WT/wrangler.toml" "/workspace/tmp/splat-upload-wrangler.toml.bak"
+PID=""
+restore() {
+  [ -n "$PID" ] && kill "$PID" 2>/dev/null
+  kill "$MOCK_PID" 2>/dev/null
+  cp "/workspace/tmp/splat-upload-wrangler.toml.bak" "$WT/wrangler.toml"
+  wait 2>/dev/null
+  return 0
+}
+trap restore EXIT
+
+# 로컬 테스트용 최소 설정 (원격 DO · AI 바인딩은 뺀다)
+cat > "$WT/wrangler.toml" <<'TOML'
+name = "laim-web"
+compatibility_date = "2026-12-21"
+pages_build_output_dir = "."
+
+[[d1_databases]]
+binding = "DB"
+database_name = "laim-db"
+database_id = "f4e531f6-b6dc-4095-9dc8-aaba38e58246"
+TOML
+
+cd "$WT"
+env CLOUDFLARE_API_TOKEN= CLOUDFLARE_ACCOUNT_ID= $W pages dev . --port "$PORT" --ip 127.0.0.1 --persist-to "$PERSIST" \
+  --binding "SPLAT_API_URL=http://127.0.0.1:$MOCK_PORT" \
+  --binding "SPLAT_API_TOKEN=test-gpu-token" \
+  --binding "SALAD_API_KEY=test-salad-key" \
+  --binding "SALAD_API_BASE=http://127.0.0.1:$MOCK_PORT/salad" \
+  > "$LOG-$PORT.log" 2>&1 &
+PID=$!
+
+for i in $(seq 1 140); do
+  if curl -sf -m 1 "http://127.0.0.1:$PORT/api/splat/uploads" > /dev/null 2>&1; then break; fi
+  if ! kill -0 "$PID" 2>/dev/null; then echo "[pages dev exited early]"; tail -30 "$LOG-$PORT.log"; exit 1; fi
+  sleep 0.5
+  if [ "$i" = "140" ]; then echo "[pages dev not ready]"; tail -40 "$LOG-$PORT.log"; exit 1; fi
+done
+echo "[pages dev ready :$PORT]"
+
+SPLAT_TEST_BASE="http://127.0.0.1:$PORT" \
+SPLAT_TEST_MOCK="http://127.0.0.1:$MOCK_PORT" \
+SPLAT_TEST_DB_DIR="$PERSIST/v3/d1/miniflare-D1DatabaseObject" \
+python3 "$WT/tests/splat-upload-api-test.py"
+RC=$?
+exit "$RC"

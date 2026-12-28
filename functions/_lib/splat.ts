@@ -81,6 +81,74 @@ export function normalizeSplatJob(id: string, src: Record<string, unknown>): Rec
 }
 
 /** Modal 오류 응답(JSON {detail} 또는 평문)에서 사람이 읽을 설명만 뽑는다 (토큰·주소는 절대 담지 않는다) */
+export interface SplatGpuSubmitResult {
+  jobId: string;
+  status: string;
+  pollIntervalSec: number;
+}
+
+/**
+ * GPU POST /jobs 로 multipart(quality + images) 를 넘기고 job_id 를 받는다.
+ *  · 기존 POST /api/splat/jobs 와 새 POST /api/splat/uploads/:id/commit 이 같이 쓴다.
+ *  · 호스트 오류를 앱이 아는 ApiError 코드로 그대로 매핑한다 (429 splat_busy · 400 splat_bad_request · 413 …).
+ */
+export async function submitSplatJobToGpu(
+  cfg: SplatConfig,
+  out: FormData,
+  timeoutMs: number = SPLAT_UPSTREAM_TIMEOUT_MS,
+): Promise<SplatGpuSubmitResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let upstream: Response;
+  try {
+    upstream = await fetch(`${cfg.baseUrl}/jobs`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${cfg.token}`, Accept: 'application/json' },
+      body: out,
+      signal: controller.signal,
+    });
+  } catch {
+    clearTimeout(timer);
+    throw new ApiError(502, 'splat_unreachable', '3D 복원 서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.');
+  }
+  clearTimeout(timer);
+
+  const text = await upstream.text();
+  let data: Record<string, unknown> | null = null;
+  try {
+    data = text ? (JSON.parse(text) as Record<string, unknown>) : null;
+  } catch {
+    data = null;
+  }
+
+  if (!upstream.ok) {
+    const detail = upstreamDetail(text);
+    if (upstream.status === 429) {
+      throw new ApiError(429, 'splat_busy', '지금 3D 복원 작업이 많아요. 잠시 후 다시 시도해 주세요.');
+    }
+    if (upstream.status === 401 || upstream.status === 403) {
+      throw new ApiError(502, 'splat_auth', '3D 복원 서버 인증 설정(SPLAT_API_TOKEN)을 확인해 주세요.');
+    }
+    if (upstream.status === 400) {
+      throw new ApiError(400, 'splat_bad_request', detail || '3D 복원 서버가 사진을 받지 못했어요.');
+    }
+    if (upstream.status === 413) {
+      throw new ApiError(413, 'payload_too_large', detail || '사진 용량이 너무 커요.');
+    }
+    throw new ApiError(502, 'splat_upstream_error', '3D 복원 서버가 잠시 문제가 있어요. 잠시 후 다시 시도해 주세요.');
+  }
+
+  const jobId = typeof data?.job_id === 'string' ? data.job_id : '';
+  if (!/^[0-9a-f]{24}$/.test(jobId)) {
+    throw new ApiError(502, 'splat_invalid_response', '3D 복원 서버 응답을 해석하지 못했어요. 잠시 후 다시 시도해 주세요.');
+  }
+  return {
+    jobId,
+    status: typeof data?.status === 'string' ? data.status : 'queued',
+    pollIntervalSec: Number(data?.poll_interval_sec) || 3,
+  };
+}
+
 export function upstreamDetail(text: string): string {
   try {
     const parsed = JSON.parse(text) as { detail?: unknown };

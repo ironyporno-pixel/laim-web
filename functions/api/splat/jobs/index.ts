@@ -24,17 +24,17 @@ import {
   SPLAT_MAX_IMAGES,
   SPLAT_MAX_UPLOAD_BYTES,
   SPLAT_QUALITIES,
-  SPLAT_UPSTREAM_TIMEOUT_MS,
   normalizeSplatQuality,
   splatConfig,
   splatNotConfigured,
-  upstreamDetail,
+  submitSplatJobToGpu,
 } from '../../../_lib/splat';
 import {
   checkGatewayHealth,
-  ensureAwake,
+  ensureGpuReadyForUpload,
   recordJob,
   saladConfig,
+  splatWakingBody,
   touchUploadLease,
 } from '../../../_lib/splatPower';
 import { splatStoreKind } from '../../../_lib/splatStore';
@@ -72,31 +72,8 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
   if (!cfg) throw splatNotConfigured();
 
   // 0) GPU 가 떠 있는지 먼저 확인 — 꺼져 있으면 자동으로 켜고, 준비될 때까지 앱이 폴링하게 한다
-  const health = await checkGatewayHealth(cfg);
-  if (!health.ok) {
-    const view = await ensureAwake(env, cfg);
-    if (view.state !== 'ready') {
-      if (view.state === 'unavailable') {
-        throw new ApiError(503, 'splat_power_unavailable', '3D 서버가 꺼져 있고 자동으로 켤 수 없어요. 잠시 후 다시 시도해 주세요.');
-      }
-      if (view.state === 'failed') {
-        throw new ApiError(502, 'splat_wake_failed', '3D 서버를 켜지 못했어요. 잠시 후 다시 시도해 주세요.');
-      }
-      return json(
-        {
-          ok: false,
-          code: 'splat_waking',
-          error: '3D 서버를 켜고 있어요. 보통 4~7분 걸려요. 준비되면 자동으로 이어서 올려요.',
-          state: view.state,
-          elapsed_sec: view.elapsedSec,
-          eta_min_sec: view.etaMinSec,
-          eta_max_sec: view.etaMaxSec,
-          retry_after_sec: 5,
-        },
-        503,
-      );
-    }
-  }
+  const gate = await ensureGpuReadyForUpload(env, cfg);
+  if (!gate.ready) return json(splatWakingBody(gate.view), 503);
 
   const contentType = request.headers.get('content-type') ?? '';
   if (!contentType.toLowerCase().includes('multipart/form-data')) {
@@ -149,51 +126,8 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
   }
   if (count === 0) throw badRequest('올릴 사진이 없어요.');
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), SPLAT_UPSTREAM_TIMEOUT_MS);
-  let upstream: Response;
-  try {
-    upstream = await fetch(`${cfg.baseUrl}/jobs`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${cfg.token}`, Accept: 'application/json' },
-      body: out,
-      signal: controller.signal,
-    });
-  } catch {
-    clearTimeout(timer);
-    throw new ApiError(502, 'splat_unreachable', '3D 복원 서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.');
-  }
-  clearTimeout(timer);
-
-  const text = await upstream.text();
-  let data: Record<string, unknown> | null = null;
-  try {
-    data = text ? (JSON.parse(text) as Record<string, unknown>) : null;
-  } catch {
-    data = null;
-  }
-
-  if (!upstream.ok) {
-    const detail = upstreamDetail(text);
-    if (upstream.status === 429) {
-      throw new ApiError(429, 'splat_busy', '지금 3D 복원 작업이 많아요. 잠시 후 다시 시도해 주세요.');
-    }
-    if (upstream.status === 401 || upstream.status === 403) {
-      throw new ApiError(502, 'splat_auth', '3D 복원 서버 인증 설정(SPLAT_API_TOKEN)을 확인해 주세요.');
-    }
-    if (upstream.status === 400) {
-      throw new ApiError(400, 'splat_bad_request', detail || '3D 복원 서버가 사진을 받지 못했어요.');
-    }
-    if (upstream.status === 413) {
-      throw new ApiError(413, 'payload_too_large', detail || '사진 용량이 너무 커요.');
-    }
-    throw new ApiError(502, 'splat_upstream_error', '3D 복원 서버가 잠시 문제가 있어요. 잠시 후 다시 시도해 주세요.');
-  }
-
-  const jobId = typeof data?.job_id === 'string' ? data.job_id : '';
-  if (!/^[0-9a-f]{24}$/.test(jobId)) {
-    throw new ApiError(502, 'splat_invalid_response', '3D 복원 서버 응답을 해석하지 못했어요. 잠시 후 다시 시도해 주세요.');
-  }
+  const submitted = await submitSplatJobToGpu(cfg, out);
+  const jobId = submitted.jobId;
 
   // 잡 등록 — reap(유휴 정리)과 자동 끄기가 "잡이 도는 중"을 알 수 있게
   await recordJob(env, { jobId, quality, frames: count });
@@ -202,8 +136,8 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
     {
       ok: true,
       job_id: jobId,
-      status: typeof data?.status === 'string' ? data.status : 'queued',
-      poll_interval_sec: Number(data?.poll_interval_sec) || 3,
+      status: submitted.status,
+      poll_interval_sec: submitted.pollIntervalSec,
       status_url: `/api/splat/jobs/${jobId}`,
       result_url: `/api/splat/jobs/${jobId}/result?format=splat`,
     },

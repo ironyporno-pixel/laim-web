@@ -110,7 +110,41 @@ export async function saladGroupStatus(cfg: SaladConfig): Promise<{ ok: boolean;
   return { ok: true, status, httpStatus: res.status };
 }
 
-/* ───────────────────────── GPU 게이트웨이 헬스 ───────────────────────── */
+/* ───────────────────────── GPU 게이트웨이 헬스 · 업로드 준비 확인 ───────────────────────── */
+
+/**
+ * 업로드·commit 전에 GPU 가 떠 있는지 확인하고, 꺼져 있으면 자동으로 켠다.
+ *  · ready  → { ready: true }
+ *  · 기동 중 → { ready: false } — 호출 쪽이 503 splat_waking 응답(앱이 폴링하며 이어서 올림)을 만든다
+ *  · 자동 전원 불가·기동 실패 → ApiError throw (기존 POST /api/splat/jobs 와 같은 상태·코드)
+ */
+export async function ensureGpuReadyForUpload(env: Env, cfg: SplatConfig): Promise<{ ready: true } | { ready: false; view: SplatServerView }> {
+  const health = await checkGatewayHealth(cfg);
+  if (health.ok) return { ready: true };
+  const view = await ensureAwake(env, cfg);
+  if (view.state === 'ready') return { ready: true };
+  if (view.state === 'unavailable') {
+    throw new ApiError(503, 'splat_power_unavailable', '3D 서버가 꺼져 있고 자동으로 켤 수 없어요. 잠시 후 다시 시도해 주세요.');
+  }
+  if (view.state === 'failed') {
+    throw new ApiError(502, 'splat_wake_failed', '3D 서버를 켜지 못했어요. 잠시 후 다시 시도해 주세요.');
+  }
+  return { ready: false, view };
+}
+
+/** GPU 가 기동 중일 때 돌려주는 503 splat_waking 본문 (기존 jobs 프록시와 같은 모양) */
+export function splatWakingBody(view: SplatServerView): Record<string, unknown> {
+  return {
+    ok: false,
+    code: 'splat_waking',
+    error: '3D 서버를 켜고 있어요. 보통 4~7분 걸려요. 준비되면 자동으로 이어서 올려요.',
+    state: view.state,
+    elapsed_sec: view.elapsedSec,
+    eta_min_sec: view.etaMinSec,
+    eta_max_sec: view.etaMaxSec,
+    retry_after_sec: 5,
+  };
+}
 
 export async function checkGatewayHealth(cfg: SplatConfig): Promise<{ ok: boolean; checkedAt: number }> {
   const checkedAt = Date.now();
@@ -224,6 +258,49 @@ export async function ensureSplatSchema(db: D1Database): Promise<void> {
         )`,
       )
       .run();
+    // 나눠 올리기(chunked upload) 스테이징 — 2026-12-28 (functions/_lib/splatUpload.ts)
+    await db
+      .prepare(
+        `CREATE TABLE IF NOT EXISTS splat_uploads (
+          upload_id TEXT PRIMARY KEY,
+          quality TEXT NOT NULL DEFAULT 'standard',
+          state TEXT NOT NULL DEFAULT 'open',
+          frame_count INTEGER NOT NULL DEFAULT 0,
+          total_bytes INTEGER NOT NULL DEFAULT 0,
+          job_id TEXT,
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL,
+          expires_at INTEGER NOT NULL,
+          commit_started_at INTEGER
+        )`,
+      )
+      .run();
+    await db
+      .prepare(
+        `CREATE TABLE IF NOT EXISTS splat_upload_frames (
+          upload_id TEXT NOT NULL,
+          frame_index INTEGER NOT NULL,
+          name TEXT NOT NULL DEFAULT '',
+          mime TEXT NOT NULL DEFAULT 'image/jpeg',
+          bytes INTEGER NOT NULL DEFAULT 0,
+          parts INTEGER NOT NULL DEFAULT 0,
+          updated_at INTEGER NOT NULL,
+          PRIMARY KEY (upload_id, frame_index)
+        )`,
+      )
+      .run();
+    await db
+      .prepare(
+        `CREATE TABLE IF NOT EXISTS splat_upload_parts (
+          upload_id TEXT NOT NULL,
+          frame_index INTEGER NOT NULL,
+          seq INTEGER NOT NULL,
+          data TEXT NOT NULL,
+          PRIMARY KEY (upload_id, frame_index, seq)
+        )`,
+      )
+      .run();
+    await db.prepare('CREATE INDEX IF NOT EXISTS idx_splat_uploads_updated ON splat_uploads(updated_at)').run();
     ensured = true;
   } catch (err) {
     console.warn('[splatPower] ensure schema failed:', err instanceof Error ? err.message : err);
