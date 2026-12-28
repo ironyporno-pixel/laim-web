@@ -90,6 +90,42 @@ PRESETS: dict[str, dict[str, Any]] = {
     },
 }
 
+# 2026-12-29: COLMAP exit 1 원인 규명(잡 55b97ee6…) 후 진단·복구 강화
+#  · 실패 로그 꼬리를 20줄 → 120줄로 (진짜 원인 줄이 잘리지 않게), 명령·단계 시간·매칭 DB 통계도 붙인다
+#  · mapper 를 걷기 스캔(전진 이동·실내 저텍스처)에 맞게 완화하고, 실패 시 완화 폴백 2단계
+TAIL_LINES = 120                  # 실패 시 에러 메시지에 남기는 로그 줄 수
+TAIL_MAX_CHARS = 12000            # 로그 꼬리 최대 글자 수 (앱 폴링 응답이 너무 커지지 않게)
+COLMAP_STAGE_BUDGET_SEC = 1200    # COLMAP 단계 전체 상한(초) — JOB_TIMEOUT(2100) - 학습 몫 300 - 여유
+
+# COLMAP 3.7(Ubuntu 22.04 colmap 패키지) CLI 옵션 이름 기준.
+#  기본값: init_min_num_inliers 100 · init_min_tri_angle 16° · init_max_forward_motion 0.95
+#           abs_pose_min_num_inliers 30 · min_model_size 10
+_MAPPER_RELAXED = [
+    "--Mapper.init_min_num_inliers", "50",
+    "--Mapper.init_min_tri_angle", "8",
+    "--Mapper.init_max_forward_motion", "1.0",
+    "--Mapper.abs_pose_min_num_inliers", "15",
+    "--Mapper.min_model_size", "3",
+]
+_MAPPER_LOOSE = [
+    "--Mapper.init_min_num_inliers", "20",
+    "--Mapper.init_min_tri_angle", "3",
+    "--Mapper.init_max_forward_motion", "1.0",
+    "--Mapper.init_max_error", "6",
+    "--Mapper.abs_pose_min_num_inliers", "10",
+    "--Mapper.abs_pose_min_inlier_ratio", "0.1",
+    "--Mapper.filter_max_reproj_error", "6",
+    "--Mapper.filter_min_tri_angle", "1.0",
+    "--Mapper.min_model_size", "3",
+]
+# 휴대폰(ARKit wide) 프레임: 초점 ≈ 0.72×긴변 인데 COLMAP 기본 가정은 1.2×긴변 → 두-view 인라이어가 줄어든다
+#  (EstimateCalibrated 가 카메라 내부 파라미터로 정규화하므로 초점 가정이 어긋나면 E 행렬 인라이어가 크게 준다)
+_PHONE_FEATURE_EXTRA = [
+    "--ImageReader.default_focal_length_factor", "0.75",
+    "--SiftExtraction.peak_threshold", "0.004",
+    "--SiftExtraction.max_num_features", "16384",
+]
+
 
 # ─────────────────────────── 공통 헬퍼 (상태 · 정리) ───────────────────────────
 def _now_iso() -> str:
@@ -155,12 +191,12 @@ def _prune_old_jobs(keep_days: int = RESULT_KEEP_DAYS) -> None:
         print(f"[{SERVICE}] prune failed: {exc}")
 
 
-def _tail(path: Path, lines: int = 25) -> str:
+def _tail(path: Path, lines: int = TAIL_LINES) -> str:
     try:
         text = path.read_text("utf-8", errors="replace")
     except Exception:
         return "(로그 없음)"
-    tail = text[-8000:].splitlines()[-lines:]
+    tail = text[-TAIL_MAX_CHARS:].splitlines()[-lines:]
     return "\n".join(tail) if tail else "(빈 로그)"
 
 
@@ -209,7 +245,8 @@ def _download_file(url: str, dest: Path, max_bytes: int = MAX_VIDEO_BYTES, timeo
 
 # ─────────────────────────── 서브프로세스 헬퍼 ───────────────────────────
 def _run_cmd(cmd: Iterable[Any], log_file: Path, cwd: Path | None = None,
-             env: dict[str, str] | None = None, timeout: int | None = None) -> None:
+             env: dict[str, str] | None = None, timeout: int | None = None,
+             tail_lines: int = TAIL_LINES) -> None:
     args = [str(c) for c in cmd]
     log_file.parent.mkdir(parents=True, exist_ok=True)
     with log_file.open("ab") as lf:
@@ -219,12 +256,18 @@ def _run_cmd(cmd: Iterable[Any], log_file: Path, cwd: Path | None = None,
             proc = subprocess.run(args, cwd=str(cwd) if cwd else None, stdout=lf,
                                   stderr=subprocess.STDOUT, env=env, timeout=timeout)
         except subprocess.TimeoutExpired as exc:
-            raise RuntimeError(f"{Path(args[0]).name}: 시간 초과({timeout}s)") from exc
+            raise RuntimeError(
+                f"{Path(args[0]).name}: 시간 초과({timeout}s)\n"
+                f"명령: {' '.join(args)}\n"
+                f"최근 로그(마지막 {tail_lines}줄 · stdout+stderr):\n{_tail(log_file, tail_lines)}"
+            ) from exc
         except FileNotFoundError as exc:
             raise RuntimeError(f"실행 파일을 찾을 수 없습니다: {args[0]}") from exc
     if proc.returncode != 0:
         raise RuntimeError(
-            f"{Path(args[0]).name} 실패 (exit {proc.returncode})\n최근 로그:\n{_tail(log_file, 20)}"
+            f"{Path(args[0]).name} 실패 (exit {proc.returncode})\n"
+            f"명령: {' '.join(args)}\n"
+            f"최근 로그(마지막 {tail_lines}줄 · stdout+stderr):\n{_tail(log_file, tail_lines)}"
         )
 
 
@@ -257,7 +300,10 @@ def _run_cmd_streaming(cmd: list[str], log_file: Path, cwd: Path | None,
         finally:
             proc.wait()
     if proc.returncode != 0:
-        raise RuntimeError(f"학습 실패 (exit {proc.returncode})\n최근 로그:\n{_tail(log_file, 20)}")
+        raise RuntimeError(
+            f"학습 실패 (exit {proc.returncode})\n명령: {' '.join(cmd)}\n"
+            f"최근 로그(마지막 {TAIL_LINES}줄 · stdout+stderr):\n{_tail(log_file, TAIL_LINES)}"
+        )
 
 
 # ─────────────────────────── 파이프라인 단계 ───────────────────────────
@@ -382,70 +428,291 @@ def _count_registered_images(sparse_dir: Path) -> int:
         return 0
 
 
-def _stage_colmap(job_dir: Path, log_file: Path, sequential: bool) -> int:
-    """COLMAP feature_extractor → sequential/exhaustive matcher → mapper. 등록 이미지 수 반환."""
+def _sparse_models(sparse_dir: Path) -> list[tuple[Path, int]]:
+    """COLMAP 이 만든 모델 폴더(sparse/0, sparse/1 …)를 등록 장수 내림차순으로 돌려준다."""
+    out: list[tuple[Path, int]] = []
+    try:
+        for d in sorted(sparse_dir.iterdir()):
+            if d.is_dir() and (d / "images.bin").exists():
+                out.append((d, _count_registered_images(d)))
+    except Exception:
+        pass
+    out.sort(key=lambda t: (-t[1], t[0].name))
+    return out
+
+
+def _promote_best_model(sparse_dir: Path) -> int:
+    """한 폴더 안에 모델이 여럿이면 가장 큰 것을 sparse/0 으로 옮긴다 (gsplat Parser 는 sparse/0 을 읽는다)."""
+    models = _sparse_models(sparse_dir)
+    if not models:
+        return 0
+    best_dir, best_count = models[0]
+    target = sparse_dir / "0"
+    if best_dir == target:
+        return best_count
+    try:
+        others = sparse_dir / "_other"
+        others.mkdir(exist_ok=True)
+        for d, _ in models:
+            if d == best_dir:
+                continue
+            if d == target:
+                d.rename(others / "0_old")
+            else:
+                d.rename(others / d.name)
+        best_dir.rename(target)
+        return best_count
+    except Exception as exc:
+        print(f"[{SERVICE}] sparse 모델 승격 실패: {exc}")
+        # 옮기지 못해도 sparse/0 이 원래 있으면 그것을 센다
+        return _count_registered_images(target) if target.exists() else 0
+
+
+def _install_sparse_model(data_dir: Path, best_dir: Path) -> int:
+    """고른 COLMAP 모델을 data/sparse/0 으로 설치하고 시도별 임시 폴더(sparse_*)를 정리한다."""
+    sparse = data_dir / "sparse"
+    shutil.rmtree(sparse, ignore_errors=True)
+    try:
+        shutil.copytree(best_dir, sparse / "0")
+    except Exception as exc:
+        print(f"[{SERVICE}] sparse 모델 설치 실패: {exc}")
+        return 0
+    count = _count_registered_images(sparse / "0")
+    for d in data_dir.glob("sparse_*"):
+        if d.is_dir() and d != sparse:
+            shutil.rmtree(d, ignore_errors=True)
+    return count
+
+
+def _colmap_db_stats(db: Path) -> dict[str, Any]:
+    """COLMAP database.db 를 읽기 전용으로 열어 특징점·매칭·검증 쌍 통계를 센다 (진단용).
+
+    2026-12-29 실패(잡 55b97ee6…) 분석 때 등록 0장의 이유가 '특징이 거의 없음'인지
+    '매칭은 있었는데 기하 검증에서 탈락'인지 구분할 수 없었다 → 에러에 남긴다.
+    """
+    out: dict[str, Any] = {}
+    try:
+        import sqlite3
+
+        con = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=5)
+        try:
+            def one(sql: str, default: Any = 0) -> Any:
+                try:
+                    row = con.execute(sql).fetchone()
+                    return row[0] if row and row[0] is not None else default
+                except Exception:
+                    return default
+
+            out["db_images"] = int(one("SELECT COUNT(*) FROM images"))
+            out["keypoints_images"] = int(one("SELECT COUNT(*) FROM keypoints"))
+            out["keypoints_total"] = int(one("SELECT SUM(rows) FROM keypoints"))
+            out["keypoints_avg"] = round(float(one("SELECT AVG(rows) FROM keypoints")), 1)
+            out["keypoints_max"] = int(one("SELECT MAX(rows) FROM keypoints"))
+            out["match_pairs"] = int(one("SELECT COUNT(*) FROM matches WHERE rows > 0"))
+            out["matches_max"] = int(one("SELECT MAX(rows) FROM matches"))
+            out["matches_avg"] = round(float(one("SELECT AVG(rows) FROM matches WHERE rows > 0")), 1)
+            out["verified_pairs"] = int(one("SELECT COUNT(*) FROM two_view_geometries WHERE rows > 0"))
+            out["inlier_pairs_15"] = int(one("SELECT COUNT(*) FROM two_view_geometries WHERE rows >= 15"))
+            out["inliers_max"] = int(one("SELECT MAX(rows) FROM two_view_geometries"))
+        finally:
+            con.close()
+    except Exception as exc:
+        out["stats_error"] = str(exc)
+    return out
+
+
+def _colmap_failure_message(diag: dict[str, Any], last_err: str | None) -> str:
+    """COLMAP 실패 요약 — 앞머리에 원인이 보이게 하고, 뒤에 로그 꼬리를 붙인다."""
+    attempts = diag.get("attempts") or []
+    tried = ", ".join(f"{a.get('tag')}={a.get('registered', 0)}장" for a in attempts)
+
+    def _stats(s: dict[str, Any] | None) -> str:
+        if not s:
+            return "-"
+        return (
+            f"키포인트 {s.get('keypoints_total', 0)}개(장당 평균 {s.get('keypoints_avg', 0)}·최대 {s.get('keypoints_max', 0)}) · "
+            f"매칭쌍 {s.get('match_pairs', 0)} · 검증쌍 {s.get('verified_pairs', 0)}"
+            f"(인라이어≥15: {s.get('inlier_pairs_15', 0)} · 최대 {s.get('inliers_max', 0)})"
+        )
+
+    lines = [
+        f"COLMAP 카메라 포즈 추정 실패: 등록된 이미지 {diag.get('registered', 0)}/{diag.get('n_img', 0)}장"
+        f" · 시도: {tried or '-'}",
+        f"매칭 통계(1차): {_stats(diag.get('stats'))}",
+    ]
+    if diag.get("stats_hard"):
+        lines.append(f"매칭 통계(3차·휴대폰 초점): {_stats(diag.get('stats_hard'))}")
+    steps = diag.get("steps") or {}
+    if steps:
+        lines.append("단계 시간(초): " + ", ".join(f"{k}={v}" for k, v in steps.items()))
+    if last_err:
+        lines.append(f"마지막 오류: {last_err}")
+    return "\n".join(lines)
+
+
+def _stage_colmap(job_dir: Path, log_file: Path, sequential: bool,
+                  diag: dict[str, Any] | None = None,
+                  budget_sec: int = COLMAP_STAGE_BUDGET_SEC) -> int:
+    """COLMAP feature_extractor → sequential/exhaustive matcher → mapper. 등록 이미지 수 반환.
+
+    실패해도 원인이 잘리지 않도록 단계별 시간·매칭 DB 통계·시도별 등록 장수를 `diag` 에 채우고,
+    RuntimeError 메시지 앞머리에 요약을 둔 뒤 마지막 120줄 로그를 붙인다.
+    실패 시: mapper 완화 → 더 완화 → 휴대폰 초점·약한 텍스처 재추출 + guided matching 순으로 폴백한다.
+    """
     data_dir = job_dir / "data"
     images_dir = data_dir / "images"
     colmap_dir = job_dir / "colmap"
     colmap_dir.mkdir(parents=True, exist_ok=True)
     db = colmap_dir / "database.db"
     sparse = data_dir / "sparse"
-    if sparse.exists():
-        shutil.rmtree(sparse, ignore_errors=True)
-    sparse.mkdir(parents=True, exist_ok=True)
+    if diag is None:
+        diag = {}
+    diag.setdefault("n_img", len(list(images_dir.glob("*.jpg"))))
+    diag.setdefault("attempts", [])
+    diag.setdefault("steps", {})
+    n_img = int(diag["n_img"])
+    deadline = time.time() + max(120, int(budget_sec))
 
-    n_img = len(list(images_dir.glob("*.jpg")))
+    def _remaining(cap: int) -> int:
+        return max(30, min(cap, int(deadline - time.time())))
+
+    def _reset_sparse() -> None:
+        shutil.rmtree(sparse, ignore_errors=True)
+        sparse.mkdir(parents=True, exist_ok=True)
+
+    def _reset_db() -> None:
+        for suffix in ("", "-wal", "-shm", "-journal"):
+            try:
+                Path(str(db) + suffix).unlink(missing_ok=True)
+            except Exception:
+                pass
+
+    _reset_sparse()
     feat_args = [
         "--database_path", db, "--image_path", images_dir,
         "--ImageReader.camera_model", "SIMPLE_RADIAL",
         "--ImageReader.single_camera", "1",
         "--SiftExtraction.max_image_size", "1600",
     ]
-    # GPU SIFT 시도 → 실패하면 CPU 로 재시도
-    try:
-        _run_cmd(["colmap", "feature_extractor", *feat_args, "--SiftExtraction.use_gpu", "1"],
-                 log_file=log_file, timeout=600)
-    except RuntimeError:
-        _run_cmd(["colmap", "feature_extractor", *feat_args, "--SiftExtraction.use_gpu", "0"],
-                 log_file=log_file, timeout=900)
+    matcher_kind = "sequential" if sequential else "exhaustive"
 
-    def _match(kind: str) -> None:
+    def _extract(tag: str, extra: list[str] | None = None) -> None:
+        """특징 추출 — GPU SIFT 시도 후 CUDA 없는 이미지면 CPU 로 재시도."""
+        args = [*feat_args, *(extra or [])]
+        t0 = time.time()
+        try:
+            _run_cmd(["colmap", "feature_extractor", *args, "--SiftExtraction.use_gpu", "1"],
+                     log_file=log_file, timeout=_remaining(600))
+            diag[f"{tag}_device"] = "gpu"
+        except RuntimeError as exc:
+            if "시간 초과" in str(exc):
+                raise
+            _run_cmd(["colmap", "feature_extractor", *args, "--SiftExtraction.use_gpu", "0"],
+                     log_file=log_file, timeout=_remaining(900))
+            diag[f"{tag}_device"] = "cpu"
+        diag["steps"][f"{tag}_sec"] = round(time.time() - t0, 1)
+
+    def _match(tag: str, kind: str, extra: list[str] | None = None) -> None:
         if kind == "sequential":
             args = ["colmap", "sequential_matcher", "--database_path", db,
                     "--SequentialMatching.overlap", "10"]
         else:
             args = ["colmap", "exhaustive_matcher", "--database_path", db]
+        args = [*args, *(extra or [])]
+        t0 = time.time()
         try:
-            _run_cmd([*args, "--SiftMatching.use_gpu", "1"], log_file=log_file, timeout=600)
-        except RuntimeError:
-            _run_cmd([*args, "--SiftMatching.use_gpu", "0"], log_file=log_file, timeout=900)
+            _run_cmd([*args, "--SiftMatching.use_gpu", "1"], log_file=log_file, timeout=_remaining(600))
+            diag[f"{tag}_device"] = "gpu"
+        except RuntimeError as exc:
+            if "시간 초과" in str(exc):
+                raise
+            _run_cmd([*args, "--SiftMatching.use_gpu", "0"], log_file=log_file, timeout=_remaining(900))
+            diag[f"{tag}_device"] = "cpu"
+        diag["steps"][f"{tag}_sec"] = round(time.time() - t0, 1)
 
-    def _map() -> None:
-        _run_cmd([
-            "colmap", "mapper", "--database_path", db, "--image_path", images_dir,
-            "--output_path", sparse,
-            "--Mapper.ba_global_function_tolerance", "0.000001",
-        ], log_file=log_file, timeout=900)
+    def _map(tag: str, extra: list[str]) -> tuple[int, str | None]:
+        """mapper 한 번 실행. (등록 장수, 첫 오류 줄) — 모델이 없어도 예외를 던지지 않는다.
 
-    _match("sequential" if sequential else "exhaustive")
-    _map()
-    model = sparse / "0"
-    registered = _count_registered_images(model) if model.exists() else 0
-    if registered < 5 and n_img >= 8:
-        # 첫 시도가 부족하면 다른 매칭 방식으로 한 번 더
-        print(f"[{SERVICE}] COLMAP 1차 등록 {registered}장 — 다른 매칭으로 재시도")
-        shutil.rmtree(sparse, ignore_errors=True)
-        sparse.mkdir(parents=True, exist_ok=True)
-        _match("exhaustive" if sequential else "sequential")
-        _map()
-        model = sparse / "0"
-        registered = _count_registered_images(model) if model.exists() else 0
+        시도마다 별도 출력 폴더(data/sparse_<tag>)에 쓴다 — 다음 시도가 이전 모델을 지우지 않게.
+        가장 좋은 모델은 마지막에 data/sparse/0 으로 설치한다.
+        """
+        out = data_dir / f"sparse_{tag}"
+        shutil.rmtree(out, ignore_errors=True)
+        out.mkdir(parents=True, exist_ok=True)
+        t0 = time.time()
+        err: str | None = None
+        try:
+            _run_cmd([
+                "colmap", "mapper", "--database_path", db, "--image_path", images_dir,
+                "--output_path", out,
+                "--Mapper.ba_global_function_tolerance", "0.000001",
+                *extra,
+            ], log_file=log_file, timeout=_remaining(900))
+        except RuntimeError as exc:
+            err = str(exc).splitlines()[0] if str(exc) else "colmap mapper 실패"
+        diag["steps"][f"{tag}_sec"] = round(time.time() - t0, 1)
+        models = _sparse_models(out)
+        registered = models[0][1] if models else 0
+        diag["attempts"].append({
+            "tag": tag, "registered": registered,
+            "models": [[d.name, n] for d, n in models],
+            "error": err,
+        })
+        print(f"[{SERVICE}] COLMAP {tag}: 등록 {registered}/{n_img}장"
+              + (f" · {err}" if err else ""))
+        return registered, err
+
+    _extract("feature")
+    _match("match", matcher_kind)
+    diag["stats"] = _colmap_db_stats(db)
+
+    # 1차 — 걷기(전진 이동)·실내 저텍스처를 허용하는 완화값
+    best, last_err = _map("mapper_1", _MAPPER_RELAXED)
+
+    # 2차 — 매칭 DB 는 그대로 두고 mapper 만 더 완화
+    if best < 5 and n_img >= 8 and time.time() < deadline - 90:
+        r2, e2 = _map("mapper_2", _MAPPER_LOOSE)
+        if e2:
+            last_err = e2
+        best = max(best, r2)
+
+    # 3차 — 휴대폰 초점 가정(0.75×긴변) + 약한 텍스처용 특징점 + guided matching 으로 다시 추출·매칭
+    if best < 5 and n_img >= 8 and time.time() < deadline - 240:
+        try:
+            _reset_db()
+            _extract("feature_hard", _PHONE_FEATURE_EXTRA)
+            _match("match_hard", matcher_kind, extra=["--SiftMatching.guided_matching", "1"])
+            diag["stats_hard"] = _colmap_db_stats(db)
+            r3, e3 = _map("mapper_3", _MAPPER_LOOSE)
+            if e3:
+                last_err = e3
+            best = max(best, r3)
+        except RuntimeError as exc:
+            diag["attempts"].append({
+                "tag": "hard_setup", "registered": 0,
+                "error": str(exc).splitlines()[0] if str(exc) else "error",
+            })
+
+    diag["elapsed_sec"] = round(sum(float(v) for v in diag["steps"].values()), 1)
+
+    # 시도별 폴더 전체에서 가장 큰 모델을 골라 data/sparse/0 으로 설치한다
+    candidates: list[tuple[int, Path]] = []
+    for out in sorted(data_dir.glob("sparse_mapper_*")):
+        for d, n in _sparse_models(out):
+            candidates.append((n, d))
+    candidates.sort(key=lambda t: -t[0])
+    if candidates:
+        best = candidates[0][0]
+        registered = _install_sparse_model(data_dir, candidates[0][1])
+    else:
+        registered = 0
+    diag["registered"] = int(registered)
+
     if registered < 3:
-        raise RuntimeError(
-            f"COLMAP 카메라 포즈 추정 실패: 등록된 이미지 {registered}/{n_img}장. "
-            "영상이 너무 흔들리거나 특징이 적은 장면이면 결과가 나오지 않을 수 있습니다."
-        )
-    return registered
+        summary = _colmap_failure_message(diag, last_err)
+        tail = _tail(log_file, TAIL_LINES)
+        raise RuntimeError(f"{summary}\n최근 colmap 로그(마지막 {TAIL_LINES}줄 · stdout+stderr):\n{tail}")
+    return int(registered)
 
 
 def _stage_train(job_dir: Path, preset: dict[str, Any], log_file: Path, on_progress) -> Path:
@@ -511,6 +778,7 @@ def _reconstruct_room(job_id: str, spec: dict[str, Any]) -> dict[str, Any]:
     _write_status(job_id, status)
 
     timings: dict[str, float] = {}
+    colmap_diag: dict[str, Any] = {}
     t_all = time.time()
 
     def set_stage(stage: str, progress: float, **extra: Any) -> None:
@@ -528,9 +796,14 @@ def _reconstruct_room(job_id: str, spec: dict[str, Any]) -> dict[str, Any]:
 
         # 2) COLMAP 카메라 포즈
         t = time.time()
-        registered = _stage_colmap(job_dir, log_dir / "colmap.log", sequential=sequential)
+        registered = _stage_colmap(job_dir, log_dir / "colmap.log", sequential=sequential, diag=colmap_diag)
         timings["colmap_sec"] = round(time.time() - t, 1)
-        set_stage("colmap", 0.32, meta={**status.get("meta", {}), "registered_images": registered})
+        for k, v in (colmap_diag.get("steps") or {}).items():
+            if isinstance(v, (int, float)):
+                timings[k] = v
+        set_stage("colmap", 0.32, meta={
+            **status.get("meta", {}), "registered_images": registered, "colmap_diag": colmap_diag,
+        })
 
         # 3) gsplat 3DGS 학습 (진행률 스트리밍)
         t = time.time()
@@ -599,10 +872,18 @@ def _reconstruct_room(job_id: str, spec: dict[str, Any]) -> dict[str, Any]:
         except Exception:
             pass
         timings["total_sec"] = round(time.time() - t_all, 1)
+        for k, v in (colmap_diag.get("steps") or {}).items():
+            if isinstance(v, (int, float)):
+                timings[k] = v
         stage_log = log_dir / _STAGE_LOGS.get(str(status.get("stage") or ""), "pipeline.log")
+        meta = dict(status.get("meta") or {})
+        if colmap_diag:
+            meta["colmap_diag"] = colmap_diag
+            meta["registered_images"] = int(colmap_diag.get("registered", 0))
         status.update(
             status="failed", error=msg, finished_at=_now_iso(), timings=timings,
-            log_tail=_tail(stage_log if stage_log.exists() else pipe_log, 15),
+            meta=meta,
+            log_tail=_tail(stage_log if stage_log.exists() else pipe_log, TAIL_LINES),
         )
         _write_status(job_id, status)
         return {"job_id": job_id, "status": "failed", "error": msg}
