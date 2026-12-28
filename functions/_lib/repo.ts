@@ -145,15 +145,20 @@ export async function loadJobs(db: D1Database, viewerId: string | null, opts: Lo
   if (rows.length === 0) return [];
 
   const photosByJob = new Map<string, string[]>();
-  const placeholders = rows.map(() => '?').join(',');
-  const photoRes = await db
-    .prepare(`SELECT job_id, data_url FROM job_photos WHERE job_id IN (${placeholders}) ORDER BY position ASC`)
-    .bind(...rows.map((r) => r.id))
-    .all<{ job_id: string; data_url: string }>();
-  for (const p of photoRes.results ?? []) {
-    const list = photosByJob.get(p.job_id) ?? [];
-    list.push(p.data_url);
-    photosByJob.set(p.job_id, list);
+  // D1 쿼리당 바인딩 100개 한도 — 공고가 많아도 한 번에 90개씩 나눠 조회해 합친다
+  const PHOTO_CHUNK = 90;
+  for (let i = 0; i < rows.length; i += PHOTO_CHUNK) {
+    const ids = rows.slice(i, i + PHOTO_CHUNK).map((r) => r.id);
+    const placeholders = ids.map(() => '?').join(',');
+    const photoRes = await db
+      .prepare(`SELECT job_id, data_url FROM job_photos WHERE job_id IN (${placeholders}) ORDER BY position ASC`)
+      .bind(...ids)
+      .all<{ job_id: string; data_url: string }>();
+    for (const p of photoRes.results ?? []) {
+      const list = photosByJob.get(p.job_id) ?? [];
+      list.push(p.data_url);
+      photosByJob.set(p.job_id, list);
+    }
   }
 
   return rows.map((r) => toJobDto(r, viewerId, now, photosByJob.get(r.id) ?? []));
