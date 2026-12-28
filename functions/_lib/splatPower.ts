@@ -15,7 +15,7 @@
 import { ApiError } from './http';
 import { sendPushToUser } from './push';
 import { noticeStmt } from './repo';
-import { splatConfig, type SplatConfig } from './splat';
+import { SPLAT_ERROR_MAX_CHARS, splatConfig, type SplatConfig } from './splat';
 import { archiveJobResult, getStoredResultMeta, splatStoreKind, SPLAT_ARCHIVE_LOCK_MS, type SplatStoreKind } from './splatStore';
 import type { D1Database, Env } from './types';
 
@@ -991,7 +991,7 @@ export async function reapSplatServer(env: Env, now: number = Date.now()): Promi
             status: 'failed',
             finished_at: now,
             updated_at: now,
-            error: typeof st.data.error === 'string' ? st.data.error.slice(0, 300) : 'failed',
+            error: typeof st.data.error === 'string' ? st.data.error.slice(0, SPLAT_ERROR_MAX_CHARS) : 'failed',
           });
         } else {
           // queued · running — 잡 실행 중이면 절대 끄지 않는다

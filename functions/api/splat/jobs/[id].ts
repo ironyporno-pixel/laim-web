@@ -13,7 +13,13 @@
  */
 import { ApiError, json } from '../../../_lib/http';
 import type { PagesContext } from '../../../_lib/types';
-import { isSplatJobId, normalizeSplatJob, splatConfig, splatNotConfigured } from '../../../_lib/splat';
+import {
+  SPLAT_ERROR_MAX_CHARS,
+  isSplatJobId,
+  normalizeSplatJob,
+  splatConfig,
+  splatNotConfigured,
+} from '../../../_lib/splat';
 import {
   ensureJobRow,
   ensureSplatSchema,
@@ -96,7 +102,7 @@ export const onRequestGet = async ({ params, env }: PagesContext): Promise<Respo
       status: 'failed',
       finished_at: now,
       updated_at: now,
-      error: typeof norm.error === 'string' ? norm.error.slice(0, 300) : null,
+      error: typeof norm.error === 'string' ? norm.error.slice(0, SPLAT_ERROR_MAX_CHARS) : null,
     });
     // 실패 — 재시도 여유(5분)만 남기고 임대를 줄인다
     await expireLeaseSoon(env, now + SPLAT_FAILURE_GRACE_MS, now);

@@ -15,6 +15,13 @@ export const SPLAT_QUALITIES = ['fast', 'standard', 'quality'] as const;
 export type SplatQuality = (typeof SPLAT_QUALITIES)[number];
 export const SPLAT_JOB_ID_RE = /^[0-9a-f]{24}$/;
 export const SPLAT_UPSTREAM_TIMEOUT_MS = 120_000;
+/**
+ * 잡 실패 에러(D1 splat_jobs.error)에 남기는 최대 글자 수.
+ * 2026-12-29 잡 55b97ee6… 에서 300자 제한이 COLMAP 진짜 원인 줄
+ * (`No good initial image pair found` · `ERROR: failed to create sparse model`)을 잘라 버렸다
+ * → GPU 서버가 넣는 요약+120줄 로그 꼬리를 충분히 담는다 (D1 TEXT 는 길이 제한 없음).
+ */
+export const SPLAT_ERROR_MAX_CHARS = 2000;
 
 export interface SplatConfig {
   token: string;
@@ -70,7 +77,7 @@ export function normalizeSplatJob(id: string, src: Record<string, unknown>): Rec
     stage,
     progress,
     preset: typeof src.preset === 'string' ? src.preset : null,
-    error: typeof src.error === 'string' ? src.error : null,
+    error: typeof src.error === 'string' ? src.error.slice(0, SPLAT_ERROR_MAX_CHARS) : null,
     created_at: src.created_at ?? null,
     updated_at: src.updated_at ?? null,
     finished_at: src.finished_at ?? null,
