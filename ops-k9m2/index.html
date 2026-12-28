@@ -114,6 +114,9 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
 .stat .v{font-size:32px;font-weight:900;letter-spacing:-1px;margin-top:4px;line-height:1.15;color:var(--lime-ink)}
 .stat .sub{font-size:13px;color:var(--ink3);margin-top:2px}
 .stat.alert .v{color:var(--danger)}
+.stat.tap{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .08s ease,border-color .12s ease,background .12s ease}
+.stat.tap:active{transform:scale(.97);border-color:var(--lime)}
+.stat .go{float:right;font-size:12px;font-weight:700;color:var(--lime-ink);opacity:.9}
 
 /* ---------- 목록 카드 ---------- */
 .list{display:flex;flex-direction:column;gap:10px}
@@ -924,6 +927,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     if (name === 'quotes') loadQuotes();
     if (name === 'logs') loadLogs();
     if (name === 'theme') { fetchConfig(); loadThemeState(); }
+    try { window.scrollTo(0, 0); } catch (err) {}
   }
 
   /* ---------- 운영 현황판 ---------- */
@@ -942,15 +946,17 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     if (!s) return;
     var skinName = skinLabel(s.themeSkin);
     var cards = [
-      { k: '가입자', v: s.users, sub: '누적 회원', cls: '' },
-      { k: '등록 공고', v: s.jobs, sub: '모집중 ' + s.jobsOpen + '건', cls: '' },
-      { k: '구직글', v: s.seekers, sub: '구직자 등록 글', cls: '' },
-      { k: '지원', v: s.applications, sub: '공고에 들어온 지원', cls: '' },
-      { k: '채팅방', v: s.rooms, sub: '지원 연결된 대화', cls: '' },
-      { k: '신고 대기', v: s.reportsPending, sub: '전체 신고 ' + s.reportsTotal + '건', cls: s.reportsPending > 0 ? 'alert' : '' }
+      { k: '가입자', v: s.users, sub: '누적 회원', cls: '', goto: 'users' },
+      { k: '등록 공고', v: s.jobs, sub: '모집중 ' + s.jobsOpen + '건', cls: '', goto: 'jobs' },
+      { k: '구직글', v: s.seekers, sub: '구직자 등록 글', cls: '', goto: 'seekers' },
+      { k: '지원', v: s.applications, sub: '공고에 들어온 지원', cls: '', goto: 'jobs' },
+      { k: '채팅방', v: s.rooms, sub: '지원 연결된 대화', cls: '', goto: '' },
+      { k: '신고 대기', v: s.reportsPending, sub: '전체 신고 ' + s.reportsTotal + '건', cls: s.reportsPending > 0 ? 'alert' : '', goto: 'reports' }
     ];
     var html = '<div class="stats-grid">' + cards.map(function(c){
-      return '<div class="stat ' + c.cls + '"><div class="k">' + esc(c.k) + '</div><div class="v">' + esc(c.v) + '</div><div class="sub">' + esc(c.sub) + '</div></div>';
+      var tap = c.goto ? ' tap" data-goto="' + esc(c.goto) + '" role="button" tabindex="0"' : '"';
+      var go = c.goto ? '<span class="go">보기 ›</span>' : '';
+      return '<div class="stat ' + c.cls + tap + '><div class="k">' + esc(c.k) + go + '</div><div class="v">' + esc(c.v) + '</div><div class="sub">' + esc(c.sub) + '</div></div>';
     }).join('') + '</div>';
     html += '<div class="card" style="margin-top:12px">' +
       '<div class="spread"><div><div class="title" style="font-size:18px;font-weight:800">현재 스킨</div>' +
