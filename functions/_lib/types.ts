@@ -66,6 +66,23 @@ export interface Env {
   SPLAT_RESULTS?: R2BucketLike;
   /** D1 대체 저장을 끄고 싶을 때 '1' (테스트용) */
   SPLAT_DISABLE_ARCHIVE?: string;
+
+  /* ── 소셜 로그인 (네이티브 SDK · functions/_lib/oauth.ts) ── */
+  /** Apple identityToken 의 aud — 기본 kr.co.laim.app (앱 번들 ID) */
+  APPLE_BUNDLE_ID?: string;
+  /** 구글 idToken 의 aud 로 허용할 클라이언트 ID — 비어 있으면 구글 로그인은 503 준비 중 */
+  GOOGLE_IOS_CLIENT_ID?: string;
+  /** (선택) 구글 웹 클라이언트 ID — 서버 클라이언트 ID(serverClientId)를 따로 두는 경우 */
+  GOOGLE_WEB_CLIENT_ID?: string;
+  /** (선택) 구글 클라이언트 ID 별칭 */
+  GOOGLE_CLIENT_ID?: string;
+  /** (선택) 카카오 토큰을 발급한 앱 ID 가 우리 앱인지 확인한다 */
+  KAKAO_APP_ID?: string;
+  /* 테스트용 공급자 주소 덮어쓰기 (비어 있으면 실제 공급자 주소) */
+  APPLE_JWKS_URL?: string;
+  GOOGLE_JWKS_URL?: string;
+  KAKAO_API_BASE?: string;
+  NAVER_API_BASE?: string;
 }
 
 /** Cloudflare R2 바인딩 중 이 코드가 쓰는 메서드만 최소로 선언 (외부 의존성 없이 컴파일) */

@@ -56,9 +56,32 @@ python3 -m http.server 8000
 ### 인증
 
 - 휴대폰 번호(숫자만) + 숫자 PIN(4~6자리). 가입 시 PIN 은 PBKDF2-SHA256(10만 회, 사용자별 salt)으로 해시 저장.
-- 로그인 성공 시 64자리 hex 세션 토큰을 발급(90일)하고, D1 `sessions` 에는 SHA-256 해시만 저장.
+- 로그인 성공 시 64자리 hex 세션 토큰을 발급(90일)하고, D1 `sessions` 에는 SHA-256 해시만 저장한다.
 - 요청 헤더 `Authorization: Bearer <token>`.
 - ※ 실제 문자(SMS) 인증은 아직 없습니다 — 번호 소유 확인 없이 가입됩니다(다음 단계).
+
+### 소셜 로그인 (네이티브 SDK · 2026-12-29)
+
+앱(`laim-app`)이 **네이티브 SDK**(Apple `expo-apple-authentication` · 카카오 `@react-native-seoul/kakao-login` ·
+네이버 `@react-native-seoul/naver-login` · 구글 `@react-native-google-signin/google-signin`)로 받아 온 신원 증명을
+서버가 검증하고, 기존과 같은 90일 세션 토큰을 내려 준다. 웹 브라우저 OAuth 흐름은 없다(웹은 휴대폰 번호 OTP 로그인만).
+
+| 메서드 · 경로 | 설명 |
+| --- | --- |
+| `POST /api/auth/oauth/:provider` | `provider` = `apple` · `kakao` · `naver` · `google`. 본문: apple `{ identityToken, fullName? }` / google `{ idToken }` / kakao·naver `{ accessToken }`. 이미 연결된 계정이면 `{ ok, needsPhone:false, token, profile, isNew:false }`, 처음 보는 소셜이면 `{ ok, needsPhone:true, ticket, provider, email, name, picture }` (30분짜리 가입 티켓) |
+| `GET /api/auth/oauth/status` | 서버가 지금 검증할 수 있는 공급자 `{ providers: { apple, kakao, naver, google } }` — 구글은 `GOOGLE_IOS_CLIENT_ID` 가 있어야 true |
+| `POST /api/auth/otp/verify` + `socialTicket` | 소셜 가입 티켓을 함께 보내면, 인증번호 확인 뒤 그 회원에게 소셜 계정을 연결한다. 기존 번호면 그 계정에 연결해 로그인, 새 번호면 소셜 프로필(이메일·사진)을 채워 새 회원으로 가입 |
+
+- **검증 방식** (`functions/_lib/oauth.ts`): Apple identityToken · Google idToken 은 RS256 JWT 를 공급자 JWKS(Apple `auth/keys`, Google `oauth2/v3/certs`)로 서명·만료·발급자·대상(aud)까지 확인한다(Apple aud = `kr.co.laim.app`, Google aud = 허용 클라이언트 ID). 카카오는 accessToken 으로 `kapi.kakao.com/v2/user/me`, 네이버는 `openapi.naver.com/v1/nid/me` 를 조회한다. `KAKAO_APP_ID` 를 설정하면 `access_token_info` 로 토큰을 발급한 앱이 우리 카카오 앱인지도 확인한다.
+- **계정 연결**: ① 같은 소셜 계정(`oauth_identities` 의 provider+subject) → 그 회원으로 로그인 ② 공급자가 **검증한** 이메일이 `users.email`(email_verified=1) 과 같은 기존 회원이면 자동 연결 ③ 아니면 가입 티켓 → 앱이 휴대폰 번호 + 인증번호(OTP)를 확인하며 가입(이미 있는 번호면 그 계정에 소셜 연결 후 로그인). 검증되지 않은 이메일은 저장·연결에 쓰지 않는다.
+- **D1**: `oauth_identities` · `oauth_tickets` · `users.email` / `users.email_verified` — `migrations/0024_oauth_social.sql` (= `functions/_lib/schema.ts` 의 지연 보강과 같은 내용, 첫 요청에서 자동 생성).
+- **환경변수** (Cloudflare Pages → laim-web → Variables and Secrets, 또는 `npx wrangler pages secret put <NAME> --project-name laim-web`):
+  - `GOOGLE_IOS_CLIENT_ID` — 구글 idToken 의 aud 로 허용할 iOS 클라이언트 ID. 없으면 구글 로그인 503 `provider_not_configured`("준비 중").
+  - `GOOGLE_WEB_CLIENT_ID` · `GOOGLE_CLIENT_ID` — (선택) 추가 허용 클라이언트 ID · `GOOGLE_CLIENT_ID` 별칭.
+  - `APPLE_BUNDLE_ID` — (선택) 기본값 `kr.co.laim.app`.
+  - `KAKAO_APP_ID` — (선택·권장) 카카오 앱의 숫자 ID. 설정하면 다른 앱 토큰을 거절한다.
+  - `APPLE_JWKS_URL` · `GOOGLE_JWKS_URL` · `KAKAO_API_BASE` · `NAVER_API_BASE` — 테스트용 주소 덮어쓰기(비우면 실제 주소).
+- **로컬 검증**: `bash tests/oauth-runlocal.sh` — wrangler pages dev + D1 + 목 공급자(`tests/oauth-mock.py`: Apple/Google JWKS, 카카오·네이버 user/me)로 48개 검사.
 
 ### 엔드포인트 요약
 

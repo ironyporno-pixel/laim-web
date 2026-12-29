@@ -167,6 +167,33 @@ const DDL: string[] = [
   )`,
   'CREATE INDEX IF NOT EXISTS idx_calls_room ON calls(room_id, created_at DESC)',
   'CREATE INDEX IF NOT EXISTS idx_calls_status ON calls(status, created_at)',
+
+  // ── 소셜 로그인 (migrations/0024_oauth_social.sql · functions/_lib/oauth.ts) ──
+  `CREATE TABLE IF NOT EXISTS oauth_identities (
+    provider TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    email TEXT,
+    email_verified INTEGER NOT NULL DEFAULT 0,
+    name TEXT,
+    picture TEXT,
+    created_at INTEGER NOT NULL,
+    last_login_at INTEGER NOT NULL,
+    PRIMARY KEY (provider, subject)
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_oauth_identities_user ON oauth_identities(user_id)',
+  `CREATE TABLE IF NOT EXISTS oauth_tickets (
+    ticket_hash TEXT PRIMARY KEY,
+    provider TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    email TEXT,
+    email_verified INTEGER NOT NULL DEFAULT 0,
+    name TEXT,
+    picture TEXT,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_oauth_tickets_expires ON oauth_tickets(expires_at)',
 ];
 
 /** 확장 스키마 보강 — 격리 프로세스당 한 번만 실제로 확인한다 */
@@ -177,6 +204,9 @@ export async function ensurePlatformSchema(db: D1Database): Promise<void> {
       ['banned_at', 'INTEGER'],
       ['banned_until', 'INTEGER'],
       ['banned_reason', 'TEXT'],
+      // 소셜 로그인 (migrations/0024) — 공급자가 검증한 이메일만 email_verified = 1
+      ['email', 'TEXT'],
+      ['email_verified', 'INTEGER'],
     ]);
     await ensureColumns(db, 'reports', [['evidence_url', 'TEXT']]);
     await ensureColumns(db, 'rooms', [

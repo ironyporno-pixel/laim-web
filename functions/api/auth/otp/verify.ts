@@ -1,5 +1,6 @@
 import { createSession, getUserById, hashPin, isUserBanned, bannedApiError, randomHex, safeEqual, sha256Hex } from '../../../_lib/auth';
 import { ApiError, json, normPhone, readJson, vStr } from '../../../_lib/http';
+import { adoptEmailIfEmpty, consumeSignupTicket, linkIdentity, peekSignupTicket } from '../../../_lib/oauth';
 import {
   adminLoginIpHash,
   clearAdminLoginFailures,
@@ -14,6 +15,10 @@ import type { PagesContext, UserRow } from '../../../_lib/types';
 /**
  * POST /api/auth/otp/verify — 인증번호 확인.
  * 가입된 번호면 그대로 로그인, 새 번호면 이름(활동명)을 물은 뒤(name 없이 부르면 { needsName: true }) 가입시킨다.
+ *
+ * socialTicket(소셜 로그인 뒤 휴대폰 번호 확인 대기 티켓)이 함께 오면, 인증을 마친 뒤 그 회원에게
+ * 소셜 계정을 연결한다 — 기존 번호면 그 계정에 연결해 로그인, 새 번호면 소셜 프로필(이름·이메일·사진)을
+ * 채워 새 회원으로 가입시킨다. 티켓은 성공했을 때만 1회 소비된다.
  */
 export const onRequestPost = async ({ request, env }: PagesContext): Promise<Response> => {
   const body = await readJson(request);
@@ -47,11 +52,41 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
     throw new ApiError(401, 'otp_mismatch', '인증번호가 맞지 않아요.');
   }
 
+  // 소셜 로그인 뒤 휴대폰 번호 확인 대기 티켓 — 있으면 형식·만료만 먼저 보고, 소비는 가입/연결이 끝난 뒤에 한다
+  const socialTicket = typeof body.socialTicket === 'string' ? body.socialTicket.trim() : '';
+  let social = null;
+  if (socialTicket) {
+    social = await peekSignupTicket(env.DB, socialTicket, now);
+    if (!social) {
+      throw new ApiError(400, 'social_expired', '소셜 가입 확인이 만료됐어요. 소셜 로그인을 다시 시도해 주세요.');
+    }
+  }
+
   let user = candidate;
   if (user) {
     if (isUserBanned(user)) throw bannedApiError(user);
     if (isAdminPhone) await clearAdminLoginFailures(env.DB, ipHash);
     await env.DB.prepare('DELETE FROM phone_otps WHERE phone = ?').bind(phone).run();
+    if (social) {
+      // 이미 있는 번호로 소셜 로그인 → 그 회원 계정에 소셜 계정을 연결한다
+      const consumed = await consumeSignupTicket(env.DB, socialTicket);
+      if (consumed) {
+        await linkIdentity(
+          env.DB,
+          {
+            provider: consumed.provider as Parameters<typeof linkIdentity>[1]['provider'],
+            subject: consumed.subject,
+            email: consumed.email,
+            emailVerified: !!consumed.email_verified,
+            name: consumed.name,
+            picture: consumed.picture,
+          },
+          user.id,
+          now,
+        );
+        await adoptEmailIfEmpty(env.DB, user.id, consumed.email, !!consumed.email_verified);
+      }
+    }
     const token = await createSession(env.DB, user.id, now);
     return json({ ok: true, token, profile: toProfile(user, isAdminUser(user, env)), isNew: false });
   }
@@ -80,6 +115,36 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
     .bind(id, phone, hash, salt, name, name.charAt(0), role, accountType, now)
     .run();
   await env.DB.prepare('DELETE FROM phone_otps WHERE phone = ?').bind(phone).run();
+
+  if (social) {
+    // 새 번호로 소셜 가입 → 소셜 계정을 연결하고, 검증된 이메일·프로필 사진을 채워 둔다
+    const consumed = await consumeSignupTicket(env.DB, socialTicket);
+    if (consumed) {
+      await linkIdentity(
+        env.DB,
+        {
+          provider: consumed.provider as Parameters<typeof linkIdentity>[1]['provider'],
+          subject: consumed.subject,
+          email: consumed.email,
+          emailVerified: !!consumed.email_verified,
+          name: consumed.name,
+          picture: consumed.picture,
+        },
+        id,
+        now,
+      );
+      if (consumed.email && consumed.email_verified) {
+        await env.DB.prepare('UPDATE users SET email = ?, email_verified = 1 WHERE id = ?')
+          .bind(consumed.email, id)
+          .run();
+      }
+      if (consumed.picture) {
+        await env.DB.prepare('UPDATE users SET photo_uri = COALESCE(photo_uri, ?) WHERE id = ?')
+          .bind(consumed.picture, id)
+          .run();
+      }
+    }
+  }
 
   const token = await createSession(env.DB, id, now);
   user = (await getUserById(env.DB, id)) as UserRow;
