@@ -148,6 +148,8 @@ export async function pruneD1Results(db: D1Database, keep: number = SPLAT_D1_KEE
  * 복원이 끝난 잡의 결과를 영구 보관소에 올린다.
  *  · .splat 은 반드시 성공해야 한다 (실패하면 ok:false → 호출 쪽이 GPU 를 끄지 않는다).
  *  · .ply 는 R2 일 때만 함께 보관한다 (D1 대체 보관에는 수십 MB 라 넣지 않는다).
+ *  · gpuJobId: 컨테이너가 바뀐 뒤 같은 잡을 다시 맡겼을 때의 GPU 쪽 잡 ID (없으면 jobId 와 같다).
+ *    보관 키(splat/<jobId>/…)와 splat_results 는 앱이 아는 jobId 로 두고, 내려받기만 GPU 쪽 ID 로 한다.
  */
 export async function archiveJobResult(
   env: Env,
@@ -155,12 +157,14 @@ export async function archiveJobResult(
   jobId: string,
   gaussians: number | null,
   now: number,
+  gpuJobId?: string,
 ): Promise<ArchiveResult> {
   const kind = splatStoreKind(env);
   const db = env.DB;
   if (kind === 'none' || !db) return { ok: false, storage: 'none', splatBytes: 0, plyBytes: 0, error: 'store_unavailable' };
+  const upstreamId = gpuJobId && /^[0-9a-f]{24}$/.test(gpuJobId) ? gpuJobId : jobId;
 
-  const splatBuf = await downloadResult(cfg.baseUrl, jobId, 'splat');
+  const splatBuf = await downloadResult(cfg.baseUrl, upstreamId, 'splat');
   if (!splatBuf) return { ok: false, storage: kind, splatBytes: 0, plyBytes: 0, error: 'splat_download_failed' };
   const splatBytes = splatBuf.byteLength;
 
@@ -170,7 +174,7 @@ export async function archiveJobResult(
       httpMetadata: { contentType: 'application/octet-stream' },
     });
     let plyBytes = 0;
-    const plyBuf = await downloadResult(cfg.baseUrl, jobId, 'ply');
+    const plyBuf = await downloadResult(cfg.baseUrl, upstreamId, 'ply');
     if (plyBuf) {
       plyBytes = plyBuf.byteLength;
       await bucket.put(splatResultObjectKey(jobId, 'ply'), plyBuf, {

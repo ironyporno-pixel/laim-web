@@ -15,8 +15,15 @@
 import { ApiError } from './http';
 import { sendPushToUser } from './push';
 import { noticeStmt } from './repo';
-import { SPLAT_ERROR_MAX_CHARS, splatConfig, type SplatConfig } from './splat';
+import { SPLAT_ERROR_MAX_CHARS, normalizeSplatQuality, splatConfig, submitSplatJobToGpu, type SplatConfig } from './splat';
 import { archiveJobResult, getStoredResultMeta, splatStoreKind, SPLAT_ARCHIVE_LOCK_MS, type SplatStoreKind } from './splatStore';
+import {
+  buildStagedUploadForm,
+  extendCommittedUpload,
+  getCommittedUploadForJob,
+  listSplatUploadFrames,
+  releaseStagingForJob,
+} from './splatUpload';
 import type { D1Database, Env } from './types';
 
 /* ───────────────────────── 상수 ───────────────────────── */
@@ -37,6 +44,35 @@ export const SPLAT_FAILURE_GRACE_MS = 5 * 60 * 1000;
 export const SPLAT_ARCHIVE_FAIL_GRACE_MS = 15 * 60 * 1000;
 /** 잡 행이 이 시간 넘게 갱신되지 않으면 '활성 잡'으로 보지 않는다 (서버 JOB_TIMEOUT 35분 + 여유) */
 export const SPLAT_ACTIVE_JOB_STALE_MS = 50 * 60 * 1000;
+/**
+ * 2026-12-29(컨테이너 재시작 생존 — 잡 465bac7d… 유실 사고):
+ *  · 활성 잡이 이만큼(5분) 넘게 진전(updated_at 갱신)이 없으면 진행이 멈춘 것으로 보고 failed 로 넘긴다.
+ *    (reap 이 1분마다 활성 잡의 updated_at 을 갱신하므로, 5분 미갱신 = GPU 확인이 5분 내내 안 됐다는 뜻)
+ *  · GPU 가 새 인스턴스를 띄우는 중(pending/deploying/running 인데 /health 전)이면 자동 재시작 기회를 위해
+ *    이만큼(20분)까지는 기다린다. 새 인스턴스가 ready 가 되는 순간 GPU 에 그 잡이 없으면
+ *    D1 에 남겨 둔 원본 사진으로 같은 잡을 자동으로 다시 맡긴다(recoverLostJob).
+ *  · 잡 생성 뒤 이만큼(45분)이 지났거나 자동 재시작을 SPLAT_JOB_RECOVER_MAX 번 했으면 failed.
+ */
+export const SPLAT_JOB_STALL_MS = 5 * 60 * 1000;
+export const SPLAT_JOB_BOOT_WAIT_MS = 20 * 60 * 1000;
+export const SPLAT_JOB_RECOVER_MAX_AGE_MS = 45 * 60 * 1000;
+export const SPLAT_JOB_RECOVER_MAX = 2;
+/** 자동 재시작 제출 잠금 — GPU 업로드 타임아웃(120s) 보다 넉넉히 */
+export const SPLAT_RECOVER_LOCK_MS = 150 * 1000;
+/** 방금 등록한 잡이 GPU 목록에 아직 안 보일 수 있는 틈 — 이 안에는 not_found 여도 실패로 보지 않는다 */
+export const SPLAT_JOB_NEW_GRACE_MS = 20 * 1000;
+
+/** 잡 실패 error 문구 — D1 splat_jobs.error 에 남기고 앱·관리자 화면이 사람 말로 읽는다 */
+export const SPLAT_ERROR_LOST =
+  '3D 복원 서버가 다시 시작되면서 하던 작업이 사라졌어요. 다시 시도해 주세요.';
+export const SPLAT_ERROR_RECOVER_LIMIT =
+  '3D 복원 서버가 여러 번 다시 시작돼 작업을 이어 가지 못했어요. 다시 시도해 주세요.';
+export const SPLAT_ERROR_LOST_OLD =
+  '3D 복원 서버가 오래 응답하지 않아 작업을 멈췄어요. 다시 시도해 주세요.';
+export const SPLAT_ERROR_STALLED =
+  '3D 복원 서버가 5분 넘게 응답하지 않아 작업을 멈췄어요. 다시 시도해 주세요.';
+export const SPLAT_ERROR_RECOVER_SUBMIT =
+  '3D 복원 서버가 다시 시작된 뒤 작업을 다시 보내지 못했어요. 다시 시도해 주세요.';
 /** start 요청 직후 Salad 상태 반영 지연으로 'stopped' 로 보일 때 'starting' 으로 간주하는 시간 */
 export const SPLAT_START_PROPAGATION_MS = 60 * 1000;
 /** stop 요청 뒤 stopping 으로 보여 주는 시간 */
@@ -351,6 +387,12 @@ export interface SplatJobRow {
   owner_user_id?: string | null;
   /** 완성 푸시를 보낸 시각 — 한 번만 보내기 위한 표시 */
   notified_at?: number | null;
+  /** GPU 서버 쪽 잡 id — 컨테이너가 바뀌어 같은 잡을 다시 맡겼을 때 app job_id 와 달라진다 (NULL 이면 job_id 와 같다) */
+  gpu_job_id?: string | null;
+  /** 자동 재시작(재제출) 횟수 */
+  recover_count?: number | null;
+  /** 자동 재시작 제출 잠금 시각 (동시 제출 방지) */
+  recover_started_at?: number | null;
 }
 
 /** splat_jobs 에 소유자 · 완성 알림 표시 컬럼을 안전하게 보강한다 */
@@ -358,13 +400,16 @@ async function ensureSplatJobColumns(db: D1Database): Promise<void> {
   try {
     const res = await db.prepare('PRAGMA table_info(splat_jobs)').all<{ name: string }>();
     const names = new Set((res.results ?? []).map((c) => c.name));
-    for (const [name, type] of [
+    for (const [name, def] of [
       ['owner_user_id', 'TEXT'],
       ['notified_at', 'INTEGER'],
+      ['gpu_job_id', 'TEXT'],
+      ['recover_count', 'INTEGER NOT NULL DEFAULT 0'],
+      ['recover_started_at', 'INTEGER'],
     ] as [string, string][]) {
       if (names.has(name)) continue;
       try {
-        await db.prepare(`ALTER TABLE splat_jobs ADD COLUMN ${name} ${type}`).run();
+        await db.prepare(`ALTER TABLE splat_jobs ADD COLUMN ${name} ${def}`).run();
       } catch {
         /* 다른 요청이 먼저 추가했을 수 있다 */
       }
@@ -442,6 +487,12 @@ export async function ensureJobRow(db: D1Database, jobId: string, now: number): 
   } catch {
     /* schema 미생성 등 — 무시 */
   }
+}
+
+/** GPU 서버에 물을 때 쓰는 잡 id — 자동 재시작으로 다시 맡긴 잡이면 gpu_job_id, 아니면 앱이 아는 job_id */
+export function gpuJobIdOf(job: SplatJobRow | null | undefined, jobId: string): string {
+  const g = job?.gpu_job_id;
+  return typeof g === 'string' && /^[0-9a-f]{24}$/.test(g) ? g : jobId;
 }
 
 export interface JobPatch {
@@ -849,11 +900,13 @@ export async function finalizeDoneJob(
   jobId: string,
   upstream: Record<string, unknown>,
   now: number = Date.now(),
+  gpuJobId?: string,
 ): Promise<FinalizeResult> {
   const db = env.DB;
   await ensureSplatSchema(db);
   const gaussians = extractGaussians(upstream);
   const kind = splatStoreKind(env);
+  const upstreamId = gpuJobIdOf({ gpu_job_id: gpuJobId ?? null } as SplatJobRow, jobId);
 
   let meta = await getStoredResultMeta(env, jobId);
   let archiveError: string | undefined;
@@ -874,7 +927,7 @@ export async function finalizeDoneJob(
       won = (lock.meta?.changes ?? 0) > 0;
     }
     if (won) {
-      const res = await archiveJobResult(env, cfg, jobId, gaussians, now);
+      const res = await archiveJobResult(env, cfg, jobId, gaussians, now, upstreamId);
       if (res.ok) {
         meta = await getStoredResultMeta(env, jobId);
       } else {
@@ -903,9 +956,13 @@ export async function finalizeDoneJob(
 
   if (!stored) {
     // 보관하지 못했다 — 앱이 결과를 바로 볼 수 있게 잠시만 유지한 뒤 정리하게 둔다
+    // (원본 사진도 아직 지우지 않는다 — 다시 받아 볼 기회가 남았다)
     await extendLease(env, now + SPLAT_ARCHIVE_FAIL_GRACE_MS, now);
     return { stored: false, storage: meta?.storage ?? kind, gaussians, stopped: false, error: archiveError };
   }
+
+  // 보관 성공 — 이제서야 원본 사진(D1 스테이징)을 지운다 (2026-12-29 · 결과 보관 뒤에만 입력을 지운다)
+  await releaseStagingForJob(db, jobId, now);
 
   // 보관 성공 — 이 잡을 만든 로그인 회원에게 완성 푸시·알림을 한 번만 보낸다 (폴링·cron 동시 진입 대비 원자적 선점)
   await notifySplatDoneOnce(env, jobId, now);
@@ -949,6 +1006,112 @@ export async function notifySplatDoneOnce(env: Env, jobId: string, now: number =
   }
 }
 
+/* ───────────────────── 실패 처리 · 잡 유실 자동 재시작 (2026-12-29) ───────────────────── */
+
+/**
+ * 잡을 실패로 끝내고 원본 사진(D1 스테이징)을 지운다.
+ *  · error 는 SPLAT_ERROR_MAX_CHARS 로 잘라 D1 splat_jobs.error 에 남긴다.
+ */
+export async function failSplatJob(db: D1Database, jobId: string, now: number, error: string): Promise<void> {
+  await updateJobRow(db, jobId, {
+    status: 'failed',
+    finished_at: now,
+    updated_at: now,
+    error: String(error || 'failed').slice(0, SPLAT_ERROR_MAX_CHARS),
+  });
+  await releaseStagingForJob(db, jobId, now);
+}
+
+export interface RecoverResult {
+  /** resumed: 같은 잡을 새 GPU 잡으로 다시 맡김 · wait: 다른 요청이 제출 중(또는 일시 오류 — 다음 주기) · failed: 복구 불가 */
+  action: 'resumed' | 'wait' | 'failed';
+  error?: string;
+  gpuJobId?: string;
+}
+
+/**
+ * GPU 컨테이너가 바뀌어 잡이 사라졌을 때(ready 인데 GPU 가 404) D1 에 남겨 둔 원본 사진으로
+ * 같은 잡을 다시 맡긴다 — 앱이 보고 있는 job_id 는 그대로 두고, GPU 쪽 새 잡 id 를 gpu_job_id 에 적는다.
+ *  · 잡마다 최대 SPLAT_JOB_RECOVER_MAX 번 · 생성 뒤 SPLAT_JOB_RECOVER_MAX_AGE_MS 안에서만
+ *  · 원본이 없거나(구버전 commit · 통째 업로드 경로 · 이미 지움) 한도를 넘으면 failed
+ *  · 동시 호출(앱 폴링 + cron)은 splat_jobs.recover_started_at 잠금으로 하나만 제출한다
+ */
+export async function recoverLostJob(
+  env: Env,
+  cfg: SplatConfig,
+  job: SplatJobRow,
+  now: number = Date.now(),
+): Promise<RecoverResult> {
+  const db = env.DB;
+  const jobId = job.job_id;
+  const age = now - Number(job.created_at || 0);
+  const recoverCount = Number(job.recover_count || 0);
+
+  if (recoverCount >= SPLAT_JOB_RECOVER_MAX) return { action: 'failed', error: SPLAT_ERROR_RECOVER_LIMIT };
+  if (age > SPLAT_JOB_RECOVER_MAX_AGE_MS) return { action: 'failed', error: SPLAT_ERROR_LOST_OLD };
+
+  const upload = await getCommittedUploadForJob(db, jobId);
+  if (!upload) return { action: 'failed', error: SPLAT_ERROR_LOST };
+  const frames = await listSplatUploadFrames(db, upload.upload_id).catch(() => []);
+  if (!frames.length) return { action: 'failed', error: SPLAT_ERROR_LOST };
+
+  // 제출 잠금 + 시도 횟수 증가 (한 번 잡은 뒤 실패해도 차감하지 않아 무한 반복을 막는다)
+  let won = false;
+  try {
+    const lock = await db
+      .prepare(
+        `UPDATE splat_jobs SET recover_started_at = ?, recover_count = COALESCE(recover_count, 0) + 1, updated_at = ?
+         WHERE job_id = ? AND COALESCE(recover_count, 0) < ?
+           AND (recover_started_at IS NULL OR recover_started_at < ?)`,
+      )
+      .bind(now, now, jobId, SPLAT_JOB_RECOVER_MAX, now - SPLAT_RECOVER_LOCK_MS)
+      .run();
+    won = Number(lock.meta?.changes ?? 0) > 0;
+  } catch {
+    won = false;
+  }
+  if (!won) {
+    const cur = await getJobRow(db, jobId);
+    const curCount = Number(cur?.recover_count || 0);
+    const locked = !!cur?.recover_started_at && now - Number(cur.recover_started_at) < SPLAT_RECOVER_LOCK_MS;
+    if (curCount >= SPLAT_JOB_RECOVER_MAX && !locked) return { action: 'failed', error: SPLAT_ERROR_RECOVER_LIMIT };
+    return { action: 'wait' };
+  }
+
+  try {
+    const quality = normalizeSplatQuality(upload.quality || job.quality);
+    const out = await buildStagedUploadForm(db, upload.upload_id, frames, quality);
+    const submitted = await submitSplatJobToGpu(cfg, out);
+    const t = Date.now();
+    await db
+      .prepare(
+        `UPDATE splat_jobs SET gpu_job_id = ?, status = 'queued', updated_at = ?, finished_at = NULL, error = NULL, recover_started_at = NULL
+         WHERE job_id = ?`,
+      )
+      .bind(submitted.jobId, t, jobId)
+      .run();
+    try {
+      await extendCommittedUpload(db, upload.upload_id, t);
+    } catch {
+      /* 기한 연장 실패는 복구를 막지 않는다 */
+    }
+    await extendLease(env, t + SPLAT_JOB_LEASE_MS, t);
+    return { action: 'resumed', gpuJobId: submitted.jobId };
+  } catch (err) {
+    // 제출 실패 — 잠금만 풀어 다음 주기에 다시 시도 (시도 횟수는 이미 올라가 한도 안에서만)
+    try {
+      await db.prepare('UPDATE splat_jobs SET recover_started_at = NULL WHERE job_id = ?').bind(jobId).run();
+    } catch {
+      /* 무시 */
+    }
+    const code = err instanceof ApiError ? err.code : '';
+    if (code === 'splat_busy' || code === 'splat_unreachable' || code === 'splat_upstream_error') {
+      return { action: 'wait' };
+    }
+    return { action: 'failed', error: SPLAT_ERROR_RECOVER_SUBMIT };
+  }
+}
+
 /* ───────────────────────── 유휴 자동 끄기 (reap) ───────────────────────── */
 
 export interface ReapResult {
@@ -979,24 +1142,36 @@ export async function reapSplatServer(env: Env, now: number = Date.now()): Promi
   let activeJobId: string | null = null;
   let row = await readServerRow(db);
 
+  // GPU 가 지금 새 인스턴스를 띄우는 중인지 (잡 유실 자동 복구를 기다려 줄지 판단)
+  let booting = false;
+  if (!ready) {
+    const salad = saladConfig(env);
+    if (salad) {
+      const g = await saladGroupStatus(salad);
+      booting = !!(g.ok && isStartishStatus(g.status));
+    }
+  }
+
   const openJobs = await listOpenJobs(db);
   for (const job of openJobs) {
-    const fresh = now - Number(job.updated_at || 0) <= SPLAT_ACTIVE_JOB_STALE_MS;
+    const gpuId = gpuJobIdOf(job, job.job_id);
+    const jobAge = now - Number(job.created_at || 0);
+    const idleMs = now - Number(job.updated_at || 0);
     if (ready) {
-      const st = await fetchUpstreamJobStatus(cfg, job.job_id);
+      const st = await fetchUpstreamJobStatus(cfg, gpuId);
       if (st.kind === 'ok') {
         const status = typeof st.data.status === 'string' ? st.data.status : '';
         if (status === 'done') {
-          const fin = await finalizeDoneJob(env, cfg, job.job_id, st.data, now);
+          const fin = await finalizeDoneJob(env, cfg, job.job_id, st.data, now, gpuId);
           if (fin.stored) archived.push(job.job_id);
           else if (!activeJobId) activeJobId = job.job_id; // 보관 실패 — 아직 끝난 게 아니라 지켜 본다
         } else if (status === 'failed') {
-          await updateJobRow(db, job.job_id, {
-            status: 'failed',
-            finished_at: now,
-            updated_at: now,
-            error: typeof st.data.error === 'string' ? st.data.error.slice(0, SPLAT_ERROR_MAX_CHARS) : 'failed',
-          });
+          await failSplatJob(
+            db,
+            job.job_id,
+            now,
+            typeof st.data.error === 'string' ? st.data.error : 'failed',
+          );
         } else {
           // queued · running — 잡 실행 중이면 절대 끄지 않는다
           activeJobId = activeJobId ?? job.job_id;
@@ -1008,31 +1183,32 @@ export async function reapSplatServer(env: Env, now: number = Date.now()): Promi
           }
         }
       } else if (st.kind === 'not_found') {
-        if (!fresh) {
-          await updateJobRow(db, job.job_id, {
-            status: 'failed',
-            finished_at: now,
-            updated_at: now,
-            error: 'job_not_found',
-          });
+        // GPU 에 이 잡이 없다 — 컨테이너가 바뀌었거나 잡이 사라졌다.
+        if (jobAge < SPLAT_JOB_NEW_GRACE_MS) {
+          activeJobId = activeJobId ?? job.job_id; // 방금 보낸 잡 — 잠시 기다린다
         } else {
-          activeJobId = activeJobId ?? job.job_id;
+          const rec = await recoverLostJob(env, cfg, job, now);
+          if (rec.action === 'failed') {
+            await failSplatJob(db, job.job_id, now, rec.error ?? SPLAT_ERROR_LOST);
+          } else {
+            // resumed(새 GPU 잡으로 다시 맡김) 또는 wait(다른 요청이 제출 중)
+            activeJobId = activeJobId ?? job.job_id;
+          }
         }
-      } else if (fresh) {
-        activeJobId = activeJobId ?? job.job_id;
+      } else if (idleMs > SPLAT_JOB_STALL_MS) {
+        // GPU 가 ready 인데 잡 상태를 5분 넘게 받지 못했다
+        await failSplatJob(db, job.job_id, now, SPLAT_ERROR_STALLED);
       } else {
-        await updateJobRow(db, job.job_id, { status: 'failed', finished_at: now, updated_at: now, error: 'job_stale' });
+        activeJobId = activeJobId ?? job.job_id;
       }
-    } else if (fresh) {
-      // 게이트웨이가 응답하지 않음 — 최근 잡이면 지켜 본다
+    } else if (booting && jobAge <= SPLAT_JOB_BOOT_WAIT_MS) {
+      // 새 인스턴스가 뜨는 중 — ready 가 되는 순간 not_found 를 보고 자동으로 다시 맡긴다
       activeJobId = activeJobId ?? job.job_id;
+    } else if (idleMs > SPLAT_JOB_STALL_MS) {
+      // 게이트웨이가 응답하지 않고(기동 중도 아님) 5분 넘게 진전이 없다
+      await failSplatJob(db, job.job_id, now, SPLAT_ERROR_STALLED);
     } else {
-      await updateJobRow(db, job.job_id, {
-        status: 'failed',
-        finished_at: now,
-        updated_at: now,
-        error: 'server_lost_job',
-      });
+      activeJobId = activeJobId ?? job.job_id;
     }
   }
 

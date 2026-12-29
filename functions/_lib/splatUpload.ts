@@ -16,7 +16,11 @@
  *   · 한 업로드 합계 36MB · 최대 100장
  *   · 한 chunk 요청 합계 10MB · 8장
  *   · 임시 보관 TTL 30분 · 미완료 업로드는 최근 SPLAT_UPLOAD_KEEP_OPEN(2)건만 남긴다 (D1 500MB 보호)
- *   · commit 성공/실패(전송 시도가 끝난 뒤) 모두 프레임·조각을 즉시 지운다 (성공 시 잡 ID 만 남겨 중복 commit 에 idempotent 응답)
+ *   · commit 이 실패하면(전송 시도가 끝난 뒤) 프레임·조각을 즉시 지운다.
+ *   · 2026-12-29(컨테이너 재시작 생존 — 잡 465bac7d… 유실 사고): commit 성공 뒤에도 원본 사진을 바로 지우지 않고
+ *     **결과가 보관되거나 잡이 실패로 끝날 때까지** 남겨 둔다. GPU 인스턴스가 바뀌어 잡이 사라지면
+ *     이 원본으로 같은 잡을 자동으로 다시 맡긴다(splatPower.recoverLostJob).
+ *     → 지우는 곳은 finalizeDoneJob(보관 성공) · failSplatJob(실패) 의 releaseStagingForJob 하나뿐이다.
  */
 import { ApiError } from './http';
 import { base64ToBytes, bytesToBase64 } from './splatStore';
@@ -41,6 +45,8 @@ export const SPLAT_UPLOAD_KEEP_OPEN = 2;
 /** commit 잠금이 살아 있다고 보는 최대 시간 — 이보다 오래된 committing 은 끊긴 요청으로 보고 되찾는다
  *  (앱 commit 타임아웃 180s · GPU 전송 타임아웃 120s 보다 넉넉히) */
 export const SPLAT_UPLOAD_COMMIT_STALE_MS = 180_000;
+/** commit 성공 뒤 원본 사진을 남겨 두는 시간 — 잡 최대 실행(35분) + 자동 재시작 기회(최대 45분)를 덮는다 */
+export const SPLAT_UPLOAD_JOB_TTL_MS = 90 * 60 * 1000;
 export const SPLAT_UPLOAD_ID_RE = /^[0-9a-f]{24}$/;
 
 export interface SplatUploadRow {
@@ -280,20 +286,89 @@ export async function readSplatUploadFrameBytes(
   return base64ToBytes(joined);
 }
 
-/** commit 성공 기록 — 잡 ID 를 남기고 프레임·조각은 지운다 (중복 commit 은 같은 잡을 돌려준다) */
+/**
+ * commit 성공 기록 — 잡 ID 를 남긴다 (중복 commit 은 같은 잡을 돌려준다).
+ *  · 2026-12-29 부터 프레임·조각을 지우지 않는다 — 결과 보관 또는 잡 실패 때 releaseStagingForJob 이 지운다.
+ *     GPU 컨테이너가 바뀌어 잡이 사라져도 이 원본으로 자동 재시작할 수 있게.
+ */
 export async function markSplatUploadCommitted(
   db: D1Database,
   uploadId: string,
   jobId: string,
   now: number,
 ): Promise<void> {
-  await db.batch([
-    db.prepare('DELETE FROM splat_upload_parts WHERE upload_id = ?').bind(uploadId),
-    db.prepare('DELETE FROM splat_upload_frames WHERE upload_id = ?').bind(uploadId),
-    db
-      .prepare("UPDATE splat_uploads SET state = 'committed', job_id = ?, frame_count = 0, total_bytes = 0, updated_at = ?, expires_at = ? WHERE upload_id = ?")
-      .bind(jobId, now, now + SPLAT_UPLOAD_TTL_MS, uploadId),
-  ]);
+  await db
+    .prepare(
+      "UPDATE splat_uploads SET state = 'committed', job_id = ?, updated_at = ?, expires_at = ? WHERE upload_id = ?",
+    )
+    .bind(jobId, now, now + SPLAT_UPLOAD_JOB_TTL_MS, uploadId)
+    .run();
+}
+
+/** 잡에 묶인(committed) 업로드 한 건 — 자동 재시작 때 원본을 찾는 데 쓴다 */
+export async function getCommittedUploadForJob(db: D1Database, jobId: string): Promise<SplatUploadRow | null> {
+  try {
+    const row = await db
+      .prepare("SELECT * FROM splat_uploads WHERE job_id = ? AND state = 'committed' ORDER BY updated_at DESC LIMIT 1")
+      .bind(jobId)
+      .first<SplatUploadRow>();
+    return row ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** 잡이 도는 동안 원본 보관 기한을 연장한다 */
+export async function extendCommittedUpload(db: D1Database, uploadId: string, now: number): Promise<void> {
+  await db
+    .prepare("UPDATE splat_uploads SET expires_at = ?, updated_at = ? WHERE upload_id = ? AND state = 'committed'")
+    .bind(now + SPLAT_UPLOAD_JOB_TTL_MS, now, uploadId)
+    .run();
+}
+
+/**
+ * 잡이 끝났을 때(done 보관 성공 · failed) 그 잡의 원본 사진(프레임·조각)을 지운다.
+ *  · 업로드 행(state='committed' · job_id)은 남겨 중복 commit 에 같은 잡을 돌려준다.
+ *  · 실패해도 잡 마무리를 막지 않는다.
+ */
+export async function releaseStagingForJob(db: D1Database, jobId: string, now: number): Promise<number> {
+  let ids: string[] = [];
+  try {
+    const res = await db
+      .prepare("SELECT upload_id FROM splat_uploads WHERE job_id = ? AND state = 'committed'")
+      .bind(jobId)
+      .all<{ upload_id: string }>();
+    ids = (res.results ?? []).map((r) => r.upload_id);
+  } catch {
+    return 0;
+  }
+  let cleared = 0;
+  for (const uploadId of ids) {
+    try {
+      await clearSplatUploadFrames(db, uploadId, now);
+      cleared += 1;
+    } catch {
+      /* 다음 정리 기회에 */
+    }
+  }
+  return cleared;
+}
+
+/** 스테이징된 사진을 frame_0001.jpg … 순서의 multipart 로 조립한다 (commit · 자동 재시작이 함께 쓴다) */
+export async function buildStagedUploadForm(
+  db: D1Database,
+  uploadId: string,
+  frames: SplatUploadFrameRow[],
+  quality: string,
+): Promise<FormData> {
+  const out = new FormData();
+  out.append('quality', quality);
+  for (let i = 0; i < frames.length; i += 1) {
+    const bytes = await readSplatUploadFrameBytes(db, uploadId, frames[i]);
+    const blob = new Blob([bytes as unknown as BlobPart], { type: frames[i].mime || 'image/jpeg' });
+    out.append('images', blob, `frame_${String(i + 1).padStart(4, '0')}.jpg`);
+  }
+  return out;
 }
 
 /** commit 실패로 업로드를 버린다 (전송 시도가 끝난 뒤 — 성공/실패 모두 청소) */

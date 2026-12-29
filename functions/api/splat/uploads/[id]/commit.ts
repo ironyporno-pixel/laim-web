@@ -6,7 +6,10 @@
  *
  *  · 스테이징(splat_upload_frames · splat_upload_parts)의 사진을 frame_index 순서대로
  *    frame_0001.jpg … 로 다시 붙여 multipart 를 만든다 (사진 한 장씩만 메모리에 올렸다가 버린다).
- *  · 성공하면 잡을 등록(splat_jobs)하고 스테이징 데이터를 즉시 지운다(잡 ID 만 남겨 중복 commit 은 같은 잡을 돌려준다).
+ *  · 성공하면 잡을 등록(splat_jobs)하고 잡 ID 만 남긴다(중복 commit 은 같은 잡을 돌려준다).
+ *    2026-12-29 부터 성공 뒤에도 스테이징 사진(프레임·조각)은 지우지 않는다 — GPU 인스턴스가 바뀌어 잡이
+ *    사라졌을 때 이 원본으로 자동 재시작(splatPower.recoverLostJob)하기 위해서다.
+ *    원본은 결과 보관에 성공하거나 잡이 실패로 끝날 때 releaseStagingForJob 이 지운다.
  *  · GPU 가 다시 잠들어 기동 중이면 503 splat_waking — 스테이징은 그대로 두어 앱이 준비된 뒤 commit 만 다시 부른다.
  *  · commit 이 중간에 끊겨 committing 잠금이 남았을 때: 180초(SPLAT_UPLOAD_COMMIT_STALE_MS) 안이면 409 commit_in_progress,
  *    그보다 오래된 잠금은 끊긴 요청으로 보고 다시 잡아 정상 진행한다 (앱 [다시 시도] 가 스스로 풀린다).
@@ -22,12 +25,12 @@ import {
   SPLAT_UPLOAD_MAX_BYTES,
   SPLAT_UPLOAD_MAX_FRAMES,
   abortSplatUpload,
+  buildStagedUploadForm,
   claimSplatUploadCommit,
   getSplatUpload,
   isSplatUploadCommitActive,
   listSplatUploadFrames,
   markSplatUploadCommitted,
-  readSplatUploadFrameBytes,
   releaseSplatUploadCommit,
 } from '../../../../_lib/splatUpload';
 
@@ -110,13 +113,7 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
 
   try {
     // 스테이징된 사진을 frame_0001.jpg … 순서의 multipart 로 조립 (한 장씩 읽고 버린다)
-    const out = new FormData();
-    out.append('quality', quality);
-    for (let i = 0; i < frames.length; i += 1) {
-      const bytes = await readSplatUploadFrameBytes(db, uploadId, frames[i]);
-      const blob = new Blob([bytes as unknown as BlobPart], { type: frames[i].mime || 'image/jpeg' });
-      out.append('images', blob, `frame_${String(i + 1).padStart(4, '0')}.jpg`);
-    }
+    const out = await buildStagedUploadForm(db, uploadId, frames, quality);
 
     const submitted = await submitSplatJobToGpu(cfg, out);
     // 로그인 토큰이 있으면 잡 주인을 기억한다 — 완성 푸시용 (없으면 익명 잡)

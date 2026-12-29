@@ -174,6 +174,11 @@ class Handler(BaseHTTPRequestHandler):
                 for key in ('gateway_ready', 'group_status', 'salad_fail', 'start_fail', 'jobs_fail'):
                     if key in patch:
                         STATE[key] = patch[key]
+                # 컨테이너 재시작 흉내 — GPU 디스크에서 잡이 사라진다
+                if 'job_delete' in patch:
+                    ids = patch['job_delete']
+                    for jid in ([ids] if isinstance(ids, str) else list(ids or [])):
+                        STATE['jobs'].pop(jid, None)
                 if isinstance(patch.get('job'), dict):
                     j = dict(patch['job'])
                     jid = j.pop('id')

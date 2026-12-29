@@ -267,10 +267,14 @@ def main():
     check('G2 GPU POST /jobs multipart · 품질 standard', calls.get('jobs_post') == 1 and last.get('quality') == 'standard', (calls.get('jobs_post'), last.get('quality')))
     check('G3 GPU 가 받은 사진 6장 · frame_0001..0006 순서 · 바이트 일치', names == want_names and sizes == want_sizes, (names, sizes, want_sizes))
 
-    check('G4 commit 후 스테이징 즉시 청소 (parts/frames 0)', db_one('SELECT COUNT(*) FROM splat_upload_parts WHERE upload_id = ?', (uid,))[0] == 0 and db_one('SELECT COUNT(*) FROM splat_upload_frames WHERE upload_id = ?', (uid,))[0] == 0)
-    urow = db_one('SELECT state, job_id FROM splat_uploads WHERE upload_id = ?', (uid,))
+    check('G4 commit 뒤에도 원본 사진을 남겨 둔다 (컨테이너 재시작 복구용 — frames 6 · parts > 0)',
+          db_one('SELECT COUNT(*) FROM splat_upload_parts WHERE upload_id = ?', (uid,))[0] > 0
+          and db_one('SELECT COUNT(*) FROM splat_upload_frames WHERE upload_id = ?', (uid,))[0] == 6)
+    urow = db_one('SELECT state, job_id, expires_at FROM splat_uploads WHERE upload_id = ?', (uid,))
     jrow = db_one('SELECT status, quality, frames FROM splat_jobs WHERE job_id = ?', (job_id,))
-    check('G5 splat_uploads committed · job_id / splat_jobs queued · standard · 6장', urow == ('committed', job_id) and jrow == ('queued', 'standard', 6), (urow, jrow))
+    check('G5 splat_uploads committed · job_id (장기 보관 기한) / splat_jobs queued · standard · 6장',
+          urow[0] == 'committed' and urow[1] == job_id and urow[2] > int(time.time() * 1000) + 30 * 60 * 1000
+          and jrow == ('queued', 'standard', 6), (urow, jrow))
 
     # ── H. 중복 commit → 같은 잡 idempotent ──
     ctl_reset()
@@ -282,6 +286,21 @@ def main():
     body, ct = multipart_frames([(7, jpeg(7))])
     s, j, _ = api('POST', '/api/splat/uploads/%s/chunk' % uid, raw=body, ctype=ct)
     check('H2 완료된 업로드에 chunk → 409 upload_closed', s == 409 and j.get('code') == 'upload_closed', (s, j))
+
+    # ── M. 결과가 보관된 뒤에야 원본 사진을 지운다 (2026-12-29) ──
+    splat_bytes = b'SPLAT!' + bytes(range(256)) * 4
+    ctl_state(job={'id': job_id, 'status': 'done', 'stage': 'done', 'progress': 1.0, 'gaussians': 1234,
+                   'splat_hex': splat_bytes.hex(), 'ply_hex': ''})
+    s, j, _ = api('GET', '/api/splat/jobs/' + job_id)
+    check('M1 done → stored=true (D1 대체 보관)', s == 200 and j.get('status') == 'done' and j.get('stored') is True and j.get('storage') == 'd1', (s, j))
+    check('M2 보관 성공 뒤에야 스테이징 원본 청소 (frames 0 · parts 0)',
+          db_one('SELECT COUNT(*) FROM splat_upload_frames WHERE upload_id = ?', (uid,))[0] == 0
+          and db_one('SELECT COUNT(*) FROM splat_upload_parts WHERE upload_id = ?', (uid,))[0] == 0)
+    check('M3 업로드 행은 committed · job_id 로 남아 중복 commit 에 같은 잡을 돌려준다',
+          db_one('SELECT state, job_id FROM splat_uploads WHERE upload_id = ?', (uid,)) == ('committed', job_id)
+          and db_one('SELECT status, stored_at FROM splat_jobs WHERE job_id = ?', (job_id,))[0] == 'done')
+    s, j, data = api('GET', '/api/splat/jobs/%s/result?format=splat' % job_id)
+    check('M4 보관된 결과 내려받기 = 원본 바이트', s == 200 and data == splat_bytes, (s, len(data)))
 
     # ── I. GPU 5xx 실패 → 502 · 스테이징 청소 ──
     s, j, _ = api('POST', '/api/splat/uploads', body={'quality': 'fast'})
@@ -329,8 +348,8 @@ def main():
           s == 202 and j.get('ok') is True and len(job_l) == 24 and j.get('frames') == 2 and ctl_calls().get('jobs_post') == 1, (s, j, ctl_calls().get('jobs_post')))
     urow4 = db_one('SELECT state, job_id, commit_started_at FROM splat_uploads WHERE upload_id = ?', (uid4,))
     check('L4 재-claim 뒤 committed · job_id · commit_started_at 새 시각(> stale)', urow4[0] == 'committed' and urow4[1] == job_l and urow4[2] is not None and urow4[2] > stale_ms, urow4)
-    check('L5 오래된 잠금 복구 후 스테이징 청소 · GPU 가 받은 사진 2장',
-          db_one('SELECT COUNT(*) FROM splat_upload_frames WHERE upload_id = ?', (uid4,))[0] == 0
+    check('L5 오래된 잠금 복구 뒤에도 원본 사진 보관 유지(2장) · GPU 가 받은 사진 2장',
+          db_one('SELECT COUNT(*) FROM splat_upload_frames WHERE upload_id = ?', (uid4,))[0] == 2
           and [im.get('name') for im in ((ctl_calls().get('last_job') or {}).get('images') or [])] == ['frame_0001.jpg', 'frame_0002.jpg'], ctl_calls().get('last_job'))
     s, j, _ = api('POST', '/api/splat/uploads/%s/commit' % uid4, body={'quality': 'standard'})
     check('L6 복구한 잡도 중복 commit 은 같은 job_id duplicate', s == 202 and j.get('job_id') == job_l and j.get('duplicate') is True, (s, j))
@@ -347,6 +366,119 @@ def main():
     body = b''.join(parts)
     s, j, _ = api('POST', '/api/splat/jobs', raw=body, ctype='multipart/form-data; boundary=%s' % boundary)
     check('K1 기존 POST /api/splat/jobs 하위 호환 202', s == 202 and j.get('ok') is True and len(j.get('job_id', '')) == 24, (s, j))
+
+    # ════════════ N. 컨테이너 재시작 생존 · 자동 복구 (2026-12-29 · 잡 465bac7d… 유실 사고) ════════════
+    ctl_state(gateway_ready=True, group_status='running', jobs_fail=False)
+
+    def now_ms():
+        return int(time.time() * 1000)
+
+    def start_job(nframes):
+        ctl_state(gateway_ready=True, group_status='running', jobs_fail=False)
+        s_, j_, _ = api('POST', '/api/splat/uploads', body={'quality': 'standard'})
+        u_ = j_['upload_id']
+        body_, ct_ = multipart_frames([(i, jpeg(i)) for i in range(1, nframes + 1)])
+        s_, j_, _ = api('POST', '/api/splat/uploads/%s/chunk' % u_, raw=body_, ctype=ct_)
+        assert s_ == 200, (s_, j_)
+        ctl_reset()
+        s_, j_, _ = api('POST', '/api/splat/uploads/%s/commit' % u_, body={'quality': 'standard'})
+        assert s_ == 202, (s_, j_)
+        return u_, j_['job_id']
+
+    # N1. 정상 commit → 새 인스턴스가 잡을 잃으면(gateway ready · 404) D1 원본으로 자동 재시작
+    uid_n, job_n = start_job(3)
+    check('N1 업로드 3장 commit → 잡 등록 · GPU POST 1회', len(job_n) == 24 and ctl_calls().get('jobs_post') == 1, job_n)
+    ctl_state(job_delete=job_n)  # 컨테이너 재시작 — GPU 디스크의 잡이 사라졌다
+    # 방금 보낸 잡(20초 안)은 아직 실패로 보지 않는다
+    ctl_reset()
+    s, j, _ = api('POST', '/api/splat/server/reap')
+    row_n0 = db_one('SELECT status, gpu_job_id, recover_count FROM splat_jobs WHERE job_id = ?', (job_n,))
+    check('N2 갓 보낸 잡이 GPU 에 안 보여도 20초 안에는 유지 (age grace · 재제출 없음)',
+          s == 200 and row_n0 == ('queued', None, 0) and ctl_calls().get('jobs_post') == 0, (s, j, row_n0))
+    db_exec('UPDATE splat_jobs SET created_at = ?, updated_at = ? WHERE job_id = ?', (now_ms() - 60_000, now_ms() - 30_000, job_n))
+    ctl_reset()
+    s, j, _ = api('POST', '/api/splat/server/reap')
+    row_n = db_one('SELECT status, gpu_job_id, recover_count FROM splat_jobs WHERE job_id = ?', (job_n,))
+    gpu_n = (row_n[1] or '') if row_n else ''
+    check('N3 GPU 에서 사라진 잡 → reap 이 자동으로 다시 맡긴다 (gpu_job_id 새 id · recover_count 1 · status queued)',
+          s == 200 and j.get('action') == 'kept' and ctl_calls().get('jobs_post') == 1
+          and len(gpu_n) == 24 and gpu_n != job_n and row_n[0] == 'queued' and row_n[2] == 1, (s, j, row_n))
+    last = ctl_calls().get('last_job') or {}
+    check('N4 다시 맡길 때도 같은 원본 3장을 frame_0001..0003 순서로 보낸다',
+          [im.get('name') for im in (last.get('images') or [])] == ['frame_0001.jpg', 'frame_0002.jpg', 'frame_0003.jpg']
+          and (last.get('quality') == 'standard'), last)
+    s, j, _ = api('GET', '/api/splat/jobs/' + job_n)
+    check('N5 앱은 같은 job_id 로 폴링 — 새 GPU 잡(gpu_job_id)의 상태를 받는다', s == 200 and j.get('job_id') == job_n and j.get('status') == 'queued', (s, j))
+    ctl_state(job={'id': gpu_n, 'status': 'running', 'stage': 'training', 'progress': 0.7})
+    s, j, _ = api('GET', '/api/splat/jobs/' + job_n)
+    check('N6 다시 맡긴 잡이 진행 중 → running · training', s == 200 and j.get('status') == 'running' and j.get('stage') == 'training', (s, j))
+    ctl_state(job={'id': gpu_n, 'status': 'done', 'stage': 'done', 'progress': 1.0, 'gaussians': 4321,
+                   'splat_hex': splat_bytes.hex(), 'ply_hex': ''})
+    s, j, _ = api('GET', '/api/splat/jobs/' + job_n)
+    check('N7 다시 맡긴 잡 완료 → 보관은 앱 job_id 로 (stored · done)', s == 200 and j.get('status') == 'done' and j.get('stored') is True
+          and db_one('SELECT storage FROM splat_results WHERE job_id = ?', (job_n,)) == ('d1',), (s, j))
+    check('N8 완료 보관 뒤에는 원본 사진을 지운다 (frames 0)', db_one('SELECT COUNT(*) FROM splat_upload_frames WHERE upload_id = ?', (uid_n,))[0] == 0)
+    s, j, data = api('GET', '/api/splat/jobs/%s/result?format=splat' % job_n)
+    check('N9 보관된 결과를 앱 job_id 경로로 내려받기', s == 200 and data == splat_bytes, (s, len(data)))
+
+    # N10. 원본이 없는 잡(구버전으로 이미 지웠거나 통째 업로드)이 사라지면 failed + 사람 읽는 error
+    uid_n2, job_n2 = start_job(2)
+    ctl_state(job_delete=job_n2)
+    db_exec('DELETE FROM splat_upload_frames WHERE upload_id = ?', (uid_n2,))
+    db_exec('DELETE FROM splat_upload_parts WHERE upload_id = ?', (uid_n2,))
+    db_exec('UPDATE splat_jobs SET created_at = ?, updated_at = ? WHERE job_id = ?', (now_ms() - 60_000, now_ms() - 30_000, job_n2))
+    ctl_reset()
+    s, j, _ = api('POST', '/api/splat/server/reap')
+    row_n2 = db_one('SELECT status, error FROM splat_jobs WHERE job_id = ?', (job_n2,))
+    check('N10 원본 없는 유실 잡 → failed · 사람 읽는 한국어 error · GPU 재호출 없음',
+          s == 200 and row_n2[0] == 'failed' and '다시 시도' in (row_n2[1] or '') and ctl_calls().get('jobs_post') == 0, (s, j, row_n2))
+    s, j, _ = api('GET', '/api/splat/jobs/' + job_n2)
+    check('N11 failed 로 끝난 잡의 GET → 404 가 아니라 failed + error (앱이 [다시 시도] 상태로)',
+          s == 200 and j.get('status') == 'failed' and '다시 시도' in (j.get('error') or ''), (s, j))
+
+    # N12. 자동 재시작 한도(2회)를 넘으면 failed
+    uid_n3, job_n3 = start_job(2)
+    ctl_state(job_delete=job_n3)
+    db_exec('UPDATE splat_jobs SET created_at = ?, updated_at = ?, recover_count = 2 WHERE job_id = ?', (now_ms() - 60_000, now_ms() - 30_000, job_n3))
+    ctl_reset()
+    s, j, _ = api('POST', '/api/splat/server/reap')
+    row_n3 = db_one('SELECT status, error FROM splat_jobs WHERE job_id = ?', (job_n3,))
+    check('N12 재시작 한도 초과 → failed · error · 원본 청소 · GPU 재호출 없음',
+          s == 200 and row_n3[0] == 'failed' and '다시 시도' in (row_n3[1] or '') and ctl_calls().get('jobs_post') == 0
+          and db_one('SELECT COUNT(*) FROM splat_upload_frames WHERE upload_id = ?', (uid_n3,))[0] == 0, (s, j, row_n3))
+
+    # N13. GPU 가 꺼져(기동 중도 아님) 있고 5분 넘게 진전 없으면 failed (스톨 감시)
+    uid_n4, job_n4 = start_job(2)
+    ctl_state(gateway_ready=False, group_status='stopped')
+    db_exec('UPDATE splat_jobs SET updated_at = ? WHERE job_id = ?', (now_ms() - 6 * 60 * 1000, job_n4))
+    ctl_reset()
+    s, j, _ = api('POST', '/api/splat/server/reap')
+    row_n4 = db_one('SELECT status, error FROM splat_jobs WHERE job_id = ?', (job_n4,))
+    check('N13 꺼진 GPU · 5분 초과 미진전 → failed (5분 스톨 감시) · 원본 청소',
+          s == 200 and row_n4[0] == 'failed' and '5분' in (row_n4[1] or '')
+          and db_one('SELECT COUNT(*) FROM splat_upload_frames WHERE upload_id = ?', (uid_n4,))[0] == 0, (s, j, row_n4))
+
+    # N14. GPU 가 새 인스턴스를 띄우는 중(pending)이면 5분이 지나도 기다린다 → ready 가 되면 자동 재시작
+    uid_n5, job_n5 = start_job(2)
+    ctl_state(gateway_ready=False, group_status='pending')
+    db_exec('UPDATE splat_jobs SET created_at = ?, updated_at = ? WHERE job_id = ?', (now_ms() - 7 * 60 * 1000, now_ms() - 6 * 60 * 1000, job_n5))
+    s, j, _ = api('POST', '/api/splat/server/reap')
+    row_n5 = db_one('SELECT status FROM splat_jobs WHERE job_id = ?', (job_n5,))
+    check('N14 새 인스턴스가 뜨는 중(pending)이면 6분 미진전이라도 기다린다 (kept · queued 유지)',
+          s == 200 and row_n5[0] == 'queued' and j.get('activeJobId') == job_n5, (s, j, row_n5))
+    ctl_state(gateway_ready=True, group_status='running', job_delete=job_n5)  # 새 인스턴스 ready — 그 잡은 없다
+    ctl_reset()
+    s, j, _ = api('POST', '/api/splat/server/reap')
+    row_n5 = db_one('SELECT status, gpu_job_id, recover_count FROM splat_jobs WHERE job_id = ?', (job_n5,))
+    gpu_n5 = (row_n5[1] or '') if row_n5 else ''
+    check('N15 새 인스턴스 ready → 잡이 없으니 그 순간 자동 재시작 (새 gpu_job_id · recover_count 1)',
+          s == 200 and len(gpu_n5) == 24 and gpu_n5 != job_n5 and row_n5[0] == 'queued' and row_n5[2] == 1
+          and ctl_calls().get('jobs_post') == 1, (s, j, row_n5))
+    # 정리 — 다시 맡긴 잡을 실패로 끝내 원본을 지운다
+    ctl_state(job={'id': gpu_n5, 'status': 'failed', 'error': 'cleanup'})
+    s, j, _ = api('POST', '/api/splat/server/reap')
+    check('N16 정리 — 실패로 끝나면 원본 청소', db_one('SELECT status FROM splat_jobs WHERE job_id = ?', (job_n5,))[0] == 'failed'
+          and db_one('SELECT COUNT(*) FROM splat_upload_frames WHERE upload_id = ?', (uid_n5,))[0] == 0, (s, j))
 
     finish()
 

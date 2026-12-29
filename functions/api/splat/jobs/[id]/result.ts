@@ -9,7 +9,7 @@
 import { ApiError } from '../../../../_lib/http';
 import type { PagesContext } from '../../../../_lib/types';
 import { isSplatJobId, splatConfig, splatNotConfigured } from '../../../../_lib/splat';
-import { ensureSplatSchema } from '../../../../_lib/splatPower';
+import { ensureSplatSchema, getJobRow, gpuJobIdOf } from '../../../../_lib/splatPower';
 import { getStoredResultMeta, readStoredResult } from '../../../../_lib/splatStore';
 
 export const onRequestGet = async ({ params, request, env }: PagesContext): Promise<Response> => {
@@ -42,9 +42,13 @@ export const onRequestGet = async ({ params, request, env }: PagesContext): Prom
   const plyNotStoredError = () =>
     new ApiError(404, 'not_found', '이 결과는 .splat 만 보관돼 있어요(.ply 는 없어요).');
 
+  // 보관본이 없으면 GPU 에서 (기존 동작).
+  // 2026-12-29: 컨테이너가 바뀐 뒤 같은 잡을 다시 맡겼으면 GPU 쪽 잡 id(gpu_job_id) 로 내려받는다.
+  const jobRow = env.DB ? await getJobRow(env.DB, id) : null;
+  const gpuId = gpuJobIdOf(jobRow, id);
   let upstream: Response;
   try {
-    upstream = await fetch(`${cfg.baseUrl}/jobs/${id}/result?format=${format}`);
+    upstream = await fetch(`${cfg.baseUrl}/jobs/${gpuId}/result?format=${format}`);
   } catch {
     if (plyNotStored) throw plyNotStoredError();
     throw new ApiError(502, 'splat_unreachable', '3D 복원 서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.');
