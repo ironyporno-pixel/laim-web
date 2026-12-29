@@ -15,6 +15,7 @@ import json
 import os
 import sqlite3
 import sys
+import time
 import urllib.error
 import urllib.request
 import uuid
@@ -126,6 +127,15 @@ def db_all(sql, params=()):
     con = sqlite3.connect(db_path(), timeout=15)
     try:
         return con.execute(sql, params).fetchall()
+    finally:
+        con.close()
+
+
+def db_exec(sql, params=()):
+    con = sqlite3.connect(db_path(), timeout=15)
+    try:
+        con.execute(sql, params)
+        con.commit()
     finally:
         con.close()
 
@@ -290,6 +300,40 @@ def main():
     uid3 = j['upload_id']
     s, j, _ = api('POST', '/api/splat/uploads/%s/commit' % uid3, body={'quality': 'standard'})
     check('J1 사진 없는 commit → 400 upload_empty', s == 400 and j.get('code') == 'upload_empty', (s, j))
+
+    # ── L. 끊긴 commit 잠금(committing) — 최근이면 409, 오래됐으면(>180s) 다시 잡아 202 ──
+    ctl_state(gateway_ready=True, group_status='running', jobs_fail=False)
+    s, j, _ = api('POST', '/api/splat/uploads', body={'quality': 'standard'})
+    uid4 = j['upload_id']
+    body, ct = multipart_frames([(1, jpeg(1)), (2, jpeg(2))])
+    s, j, _ = api('POST', '/api/splat/uploads/%s/chunk' % uid4, raw=body, ctype=ct)
+    check('L1 잠금 테스트용 업로드 chunk 2장', s == 200 and j.get('received_count') == 2, (s, j))
+
+    # 방금 시작된 committing 잠금 → 409 commit_in_progress (스테이징 유지)
+    now_ms = int(time.time() * 1000)
+    db_exec("UPDATE splat_uploads SET state = 'committing', commit_started_at = ? WHERE upload_id = ?", (now_ms, uid4))
+    ctl_reset()
+    s, j, _ = api('POST', '/api/splat/uploads/%s/commit' % uid4, body={'quality': 'standard'})
+    check('L2 최근 committing(now) 이면 → 409 commit_in_progress · GPU 호출 없음 · 스테이징 유지',
+          s == 409 and j.get('code') == 'commit_in_progress' and ctl_calls().get('jobs_post') == 0
+          and db_one('SELECT COUNT(*) FROM splat_upload_frames WHERE upload_id = ?', (uid4,))[0] == 2
+          and db_one('SELECT state, commit_started_at FROM splat_uploads WHERE upload_id = ?', (uid4,)) == ('committing', now_ms), (s, j, ctl_calls().get('jobs_post')))
+
+    # 180초 넘게 지난 committing 잠금(끊긴 commit) → 409 대신 다시 잡아 정상 commit → 202
+    stale_ms = now_ms - 181_000
+    db_exec("UPDATE splat_uploads SET commit_started_at = ? WHERE upload_id = ? AND state = 'committing'", (stale_ms, uid4))
+    ctl_reset()
+    s, j, _ = api('POST', '/api/splat/uploads/%s/commit' % uid4, body={'quality': 'standard'})
+    job_l = (j or {}).get('job_id', '')
+    check('L3 오래된(>180s) committing 이면 → 409 대신 다시 잡아 202 · job_id · GPU POST /jobs 1회 · frames 2',
+          s == 202 and j.get('ok') is True and len(job_l) == 24 and j.get('frames') == 2 and ctl_calls().get('jobs_post') == 1, (s, j, ctl_calls().get('jobs_post')))
+    urow4 = db_one('SELECT state, job_id, commit_started_at FROM splat_uploads WHERE upload_id = ?', (uid4,))
+    check('L4 재-claim 뒤 committed · job_id · commit_started_at 새 시각(> stale)', urow4[0] == 'committed' and urow4[1] == job_l and urow4[2] is not None and urow4[2] > stale_ms, urow4)
+    check('L5 오래된 잠금 복구 후 스테이징 청소 · GPU 가 받은 사진 2장',
+          db_one('SELECT COUNT(*) FROM splat_upload_frames WHERE upload_id = ?', (uid4,))[0] == 0
+          and [im.get('name') for im in ((ctl_calls().get('last_job') or {}).get('images') or [])] == ['frame_0001.jpg', 'frame_0002.jpg'], ctl_calls().get('last_job'))
+    s, j, _ = api('POST', '/api/splat/uploads/%s/commit' % uid4, body={'quality': 'standard'})
+    check('L6 복구한 잡도 중복 commit 은 같은 job_id duplicate', s == 202 and j.get('job_id') == job_l and j.get('duplicate') is True, (s, j))
 
     # ── K. 구버전 단일 업로드 POST /api/splat/jobs 는 그대로 동작 (하위 호환) ──
     boundary = '----laimsplat' + uuid.uuid4().hex

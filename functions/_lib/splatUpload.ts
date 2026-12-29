@@ -38,6 +38,9 @@ export const SPLAT_UPLOAD_PART_CHARS = 450_000;
 export const SPLAT_UPLOAD_TTL_MS = 30 * 60 * 1000;
 /** D1 에 동시에 남겨 두는 미완료 업로드 최대 건수 */
 export const SPLAT_UPLOAD_KEEP_OPEN = 2;
+/** commit 잠금이 살아 있다고 보는 최대 시간 — 이보다 오래된 committing 은 끊긴 요청으로 보고 되찾는다
+ *  (앱 commit 타임아웃 180s · GPU 전송 타임아웃 120s 보다 넉넉히) */
+export const SPLAT_UPLOAD_COMMIT_STALE_MS = 180_000;
 export const SPLAT_UPLOAD_ID_RE = /^[0-9a-f]{24}$/;
 
 export interface SplatUploadRow {
@@ -302,11 +305,39 @@ export async function abortSplatUpload(db: D1Database, uploadId: string): Promis
   }
 }
 
-/** commit 시작 잠금 — 동시에 두 번 commit 되지 않게. 성공하면 true */
+/**
+ * commit 잠금이 아직 살아 있는지 (판정 기준은 하나 — commit.ts 와 claimSplatUploadCommit 이 함께 쓴다)
+ *  · committing 이고 commit_started_at 이 STALE(180s) 안이면 살아 있음 → 다른 요청은 409
+ *  · 오래됐거나(끊긴 commit) commit_started_at 이 비어 있으면 끊긴 잠금 → 다시 잡을 수 있다
+ *  타임스탬프는 항상 ms(Date.now()) 기준 — 저장된 commit_started_at 도 ms 다.
+ */
+export function isSplatUploadCommitActive(
+  upload: { state: string; commit_started_at: number | null },
+  now: number,
+): boolean {
+  if (upload.state !== 'committing') return false;
+  const startedAt = Number(upload.commit_started_at ?? 0);
+  return startedAt > 0 && now - startedAt < SPLAT_UPLOAD_COMMIT_STALE_MS;
+}
+
+/** 이 시각보다 먼저 시작된 committing 잠금은 되찾을 수 있다 */
+export function splatUploadCommitStaleBefore(now: number): number {
+  return now - SPLAT_UPLOAD_COMMIT_STALE_MS;
+}
+
+/**
+ * commit 시작 잠금 — 동시에 두 번 commit 되지 않게. 성공하면 true
+ *  · open 인 업로드, 또는 오래된(>STALE) committing 잠금(중간에 끊긴 commit)을 되찾는다.
+ */
 export async function claimSplatUploadCommit(db: D1Database, uploadId: string, now: number): Promise<boolean> {
   const res = await db
-    .prepare("UPDATE splat_uploads SET state = 'committing', commit_started_at = ?, updated_at = ? WHERE upload_id = ? AND state = 'open' AND commit_started_at IS NULL")
-    .bind(now, now, uploadId)
+    .prepare(
+      `UPDATE splat_uploads SET state = 'committing', commit_started_at = ?, updated_at = ?
+       WHERE upload_id = ?
+         AND (state = 'open'
+              OR (state = 'committing' AND (commit_started_at IS NULL OR commit_started_at < ?)))`,
+    )
+    .bind(now, now, uploadId, splatUploadCommitStaleBefore(now))
     .run();
   return Number(res.meta?.changes ?? 0) === 1;
 }
