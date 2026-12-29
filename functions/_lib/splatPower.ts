@@ -9,6 +9,8 @@
  *       · 잡이 실행 중(queued/running)이면 절대 끄지 않는다
  *       · 앱이 사라지거나 기동이 오래걸리면 '임대(lease)' 만료로 Worker cron(POST /api/splat/server/reap)이 끈다
  *  3) 안전장치 — 잡이 실패하면 잠깐(5분)만 유지하고, 보관에 실패하면 15분만 유지한 뒤 끈다
+ *  4) 2026-12-29 — GPU 가 ready 면 활성 잡이 없어도 splat_server 에 ready · ready_at 를 적고,
+ *     앱이 백그라운드라 commit 하지 못한 업로드 세션(state='open' · 사진 있음 · 만료 전)은 서버(reap cron)가 대신 commit 한다
  *
  *  상태 저장은 D1 `splat_server`(1행) · `splat_jobs` · `splat_results` · `splat_result_chunks` (ensureSplatSchema 가 첫 요청에 생성).
  */
@@ -18,11 +20,17 @@ import { noticeStmt } from './repo';
 import { SPLAT_ERROR_MAX_CHARS, normalizeSplatQuality, splatConfig, submitSplatJobToGpu, type SplatConfig } from './splat';
 import { archiveJobResult, getStoredResultMeta, splatStoreKind, SPLAT_ARCHIVE_LOCK_MS, type SplatStoreKind } from './splatStore';
 import {
+  abortSplatUpload,
   buildStagedUploadForm,
+  claimSplatUploadCommit,
   extendCommittedUpload,
   getCommittedUploadForJob,
+  listOpenSplatUploadsForCommit,
   listSplatUploadFrames,
+  markSplatUploadCommitted,
+  releaseSplatUploadCommit,
   releaseStagingForJob,
+  renewOpenSplatUploadsForWake,
 } from './splatUpload';
 import type { D1Database, Env } from './types';
 
@@ -54,6 +62,10 @@ export const SPLAT_ACTIVE_JOB_STALE_MS = 50 * 60 * 1000;
  *  · 잡 생성 뒤 이만큼(45분)이 지났거나 자동 재시작을 SPLAT_JOB_RECOVER_MAX 번 했으면 failed.
  */
 export const SPLAT_JOB_STALL_MS = 5 * 60 * 1000;
+/** GPU 가 기동하는 동안 열려 있는 업로드 세션의 만료를 기동 임대 끝 + 이 여유까지 늘려 둔다 (2026-12-29) */
+export const SPLAT_UPLOAD_WAKE_GRACE_MS = 5 * 60 * 1000;
+/** reap 한 번에 서버가 대신 commit 하는 업로드 최대 건수 (GPU 는 한 번에 한 잡) */
+export const SPLAT_AUTO_COMMIT_PER_REAP = 1;
 export const SPLAT_JOB_BOOT_WAIT_MS = 20 * 60 * 1000;
 export const SPLAT_JOB_RECOVER_MAX_AGE_MS = 45 * 60 * 1000;
 export const SPLAT_JOB_RECOVER_MAX = 2;
@@ -322,10 +334,13 @@ export async function ensureSplatSchema(db: D1Database): Promise<void> {
           created_at INTEGER NOT NULL,
           updated_at INTEGER NOT NULL,
           expires_at INTEGER NOT NULL,
-          commit_started_at INTEGER
+          commit_started_at INTEGER,
+          owner_user_id TEXT
         )`,
       )
       .run();
+    // 이미 만들어진 splat_uploads 에도 세션 주인 컬럼을 보강한다 (2026-12-29 · 서버 자동 commit 완성 푸시용 · migrations/0025)
+    await ensureSplatUploadColumns(db);
     await db
       .prepare(
         `CREATE TABLE IF NOT EXISTS splat_upload_frames (
@@ -413,6 +428,22 @@ async function ensureSplatJobColumns(db: D1Database): Promise<void> {
       } catch {
         /* 다른 요청이 먼저 추가했을 수 있다 */
       }
+    }
+  } catch {
+    /* 테이블이 없으면 지금 막 만든 뒤라 무시 */
+  }
+}
+
+/** splat_uploads 에 세션 주인(owner_user_id) 컬럼을 안전하게 보강한다 — 이미 있는 테이블은 그대로 둔다 */
+async function ensureSplatUploadColumns(db: D1Database): Promise<void> {
+  try {
+    const res = await db.prepare('PRAGMA table_info(splat_uploads)').all<{ name: string }>();
+    const names = new Set((res.results ?? []).map((c) => c.name));
+    if (names.has('owner_user_id')) return;
+    try {
+      await db.prepare('ALTER TABLE splat_uploads ADD COLUMN owner_user_id TEXT').run();
+    } catch {
+      /* 다른 요청이 먼저 추가했을 수 있다 */
     }
   } catch {
     /* 테이블이 없으면 지금 막 만든 뒤라 무시 */
@@ -1112,6 +1143,63 @@ export async function recoverLostJob(
   }
 }
 
+/* ───────────────────── 서버 자동 commit (2026-12-29 · GPU ready 뒤 앱이 백그라운드여서 잡이 안 만들어진 사고) ───────────────────── */
+
+export interface AutoCommitResult {
+  /** submitted: 잡을 보냈다 · none: 올려 둔 업로드 없음 · wait: 다른 요청이 잠김(또는 일시 오류 — 다음 주기) · failed: 보내지 못해 스테이징을 버렸다 */
+  action: 'submitted' | 'none' | 'wait' | 'failed';
+  uploadId?: string;
+  jobId?: string;
+  error?: string;
+}
+
+/**
+ * GPU 가 ready 인데 앱 폴링이 멈춰(백그라운드) 아무도 commit 하지 못한 업로드 세션을, 서버(reap cron)가 대신 commit 한다.
+ *  · 앱의 commit(POST /api/splat/uploads/:id/commit)과 같은 경로 — claimSplatUploadCommit 으로 동시 제출을 막고,
+ *    buildStagedUploadForm → submitSplatJobToGpu → recordJob → markSplatUploadCommitted.
+ *  · 잡 주인은 업로드 세션에 기억해 둔 owner_user_id 를 그대로 물려준다 (완성 푸시·알림이 앱이 열려 있든 아니든 가도록).
+ *  · GPU 에 닿지 못했거나( splat_unreachable) 바빠( splat_busy) 거절되면 잠금만 풀고 스테이징을 남긴다 — 다음 주기 재시도.
+ *  · 그 밖의 실패(조각이 비거나 GPU 가 4xx/5xx 로 거절)는 commit.ts 와 같은 규칙으로 스테이징을 버린다 —
+ *    앱이 나중에 commit 하면 404 upload_not_found 를 받고 기기 프레임으로 다시 올린다.
+ */
+export async function autoCommitStagedUploads(env: Env, cfg: SplatConfig, now: number = Date.now()): Promise<AutoCommitResult> {
+  const db = env.DB;
+  const uploads = await listOpenSplatUploadsForCommit(db, now, SPLAT_AUTO_COMMIT_PER_REAP);
+  if (!uploads.length) return { action: 'none' };
+  const upload = uploads[0];
+  const uploadId = upload.upload_id;
+  const frames = await listSplatUploadFrames(db, uploadId).catch(() => []);
+  if (!frames.length) return { action: 'none' };
+
+  if (!(await claimSplatUploadCommit(db, uploadId, now))) return { action: 'wait', uploadId };
+
+  try {
+    const quality = normalizeSplatQuality(upload.quality);
+    const out = await buildStagedUploadForm(db, uploadId, frames, quality);
+    const submitted = await submitSplatJobToGpu(cfg, out);
+    const t = Date.now();
+    await recordJob(env, {
+      jobId: submitted.jobId,
+      quality,
+      frames: frames.length,
+      ownerUserId: upload.owner_user_id ?? null,
+      now: t,
+    });
+    await markSplatUploadCommitted(db, uploadId, submitted.jobId, t, upload.owner_user_id ?? null);
+    return { action: 'submitted', uploadId, jobId: submitted.jobId };
+  } catch (err) {
+    const code = err instanceof ApiError ? err.code : '';
+    if (code === 'splat_unreachable' || code === 'splat_busy') {
+      // 일시 오류 — 잠금만 풀고 스테이징은 남긴다 (다음 reap 에서 다시)
+      await releaseSplatUploadCommit(db, uploadId, Date.now());
+      return { action: 'wait', uploadId, error: code };
+    }
+    // 조각이 비거나 GPU 가 4xx/5xx 로 거절 — commit.ts 와 같은 규칙으로 스테이징을 버린다
+    await abortSplatUpload(db, uploadId);
+    return { action: 'failed', uploadId, error: code || 'auto_commit_failed' };
+  }
+}
+
 /* ───────────────────────── 유휴 자동 끄기 (reap) ───────────────────────── */
 
 export interface ReapResult {
@@ -1121,14 +1209,20 @@ export interface ReapResult {
   state: SplatServerState;
   activeJobId?: string | null;
   archived?: string[];
+  /** 서버가 대신 commit 한 잡 id — 이번 reap 이 올려 둔 업로드 세션을 GPU 로 보냈다 */
+  autoCommitted?: string | null;
   error?: string;
 }
 
 /**
  * Worker(laim-ws) cron 이 1분마다 부르는 유휴 정리.
  *  · 활성 잡이 있고 GPU 가 응답하면 잡 상태를 최신으로 맞추고(완료면 보관) 절대 끄지 않는다
+ *  · GPU 가 ready 면 활성 잡이 없어도 splat_server 에 ready · ready_at 를 남긴다 (2026-12-29 — 전에는 starting 으로 남았다)
+ *  · GPU 가 ready 이고 활성 잡이 없을 때, 열려 있는 업로드 세션(state='open' · frame_count>0 · 만료 전)이 있으면
+ *    앱 폴링을 기다리지 않고 서버가 대신 commit 한다 (autoCommitStagedUploads) — 앱이 백그라운드라 잡이 안 만들어지는 사고 방지
+ *  · GPU 가 기동하는 동안에는 열려 있는 업로드 세션의 만료를 기동 임대 끝 + 여유까지 늘려 둔다
  *  · 활성 잡이 없고 임대가 만료됐으면 stop
- *  · 기동 중인데 임대(12분)가 지났으면 stop (start_timeout)
+ *  · 기동 중인데 임대(15분)가 지났으면 stop (start_timeout)
  */
 export async function reapSplatServer(env: Env, now: number = Date.now()): Promise<ReapResult> {
   const cfg = splatConfig(env);
@@ -1215,7 +1309,7 @@ export async function reapSplatServer(env: Env, now: number = Date.now()): Promi
   row = await readServerRow(db);
 
   if (activeJobId) {
-    if (ready && row && row.state !== 'ready') {
+    if (ready && row && (row.state !== 'ready' || !row.ready_at)) {
       row.state = 'ready';
       row.ready_at = row.ready_at ?? now;
       row.updated_at = now;
@@ -1237,12 +1331,46 @@ export async function reapSplatServer(env: Env, now: number = Date.now()): Promi
   }
 
   if (ready) {
+    // 활성 잡이 없어도 /health 가 OK 면 ready · ready_at 를 D1 에 남긴다 (전에는 starting · ready_at null 로 남았다)
+    if (!row) row = newServerRow(now);
+    if (row.state !== 'ready' || !row.ready_at || row.stop_requested_at !== null) {
+      row.state = 'ready';
+      row.ready_at = row.ready_at ?? now;
+      row.stop_requested_at = null;
+      row.updated_at = now;
+      await saveServerRow(db, row);
+    }
+
+    // 서버 자동 commit — 앱이 백그라운드여도 올려 둔 업로드 세션을 서버가 대신 GPU 로 보낸다
+    const auto = await autoCommitStagedUploads(env, cfg, now);
+    if (auto.action === 'submitted' && auto.jobId) {
+      return {
+        ok: true,
+        action: 'kept',
+        reason: 'auto_commit',
+        state: 'ready',
+        activeJobId: auto.jobId,
+        archived,
+        autoCommitted: auto.jobId,
+      };
+    }
+    if (auto.action === 'wait' && !auto.error) {
+      // 다른 요청(앱 commit 포함)이 그 업로드의 잠금을 잡고 진행 중이다 — 이 순간 stop 하면 제출 도중 서버가 꺼진다
+      return { ok: true, action: 'kept', reason: 'auto_commit_busy', state: 'ready', archived };
+    }
+
     if (row && row.lease_until > now) {
       return { ok: true, action: 'kept', reason: 'lease_active', state: 'ready', archived };
     }
     const res = await stopServer(env, cfg, 'lease_expired', now);
     if (res.ok) return { ok: true, action: 'stopped', reason: 'lease_expired', state: 'stopping', archived };
     return { ok: false, action: 'kept', reason: 'stop_failed', state: 'ready', error: res.error, archived };
+  }
+
+  // GPU 가 기동 중이고 임대가 살아 있으면, 열려 있는 업로드 세션의 만료를 기동 임대 끝 + 여유까지 늘려 둔다
+  //  (기동이 늦어져 세션이 먼저 만료되면 ready 직후 자동 commit 이 404 upload_not_found 로 빗나간다)
+  if (row && row.lease_until > now) {
+    await renewOpenSplatUploadsForWake(db, row.lease_until + SPLAT_UPLOAD_WAKE_GRACE_MS, now);
   }
 
   const salad = saladConfig(env);

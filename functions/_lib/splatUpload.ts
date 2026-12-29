@@ -21,6 +21,10 @@
  *     **결과가 보관되거나 잡이 실패로 끝날 때까지** 남겨 둔다. GPU 인스턴스가 바뀌어 잡이 사라지면
  *     이 원본으로 같은 잡을 자동으로 다시 맡긴다(splatPower.recoverLostJob).
  *     → 지우는 곳은 finalizeDoneJob(보관 성공) · failSplatJob(실패) 의 releaseStagingForJob 하나뿐이다.
+ *   · 2026-12-29(GPU ready 뒤 앱이 백그라운드라 commit 못 한 사고): reapSplatServer 가 GPU ready 를 확인하면
+ *     앱 폴링을 기다리지 않고 **서버가 대신 commit** 한다(splatPower.autoCommitStagedUploads — buildStagedUploadForm →
+ *     submitSplatJobToGpu). 완성 푸시를 보낼 수 있게 업로드 세션에 만든 사람(owner_user_id)을 기억하고,
+ *     GPU 가 기동하는 동안에는 열려 있는 세션의 만료를 기동 임대 끝까지 늘려 둔다(renewOpenSplatUploadsForWake).
  */
 import { ApiError } from './http';
 import { base64ToBytes, bytesToBase64 } from './splatStore';
@@ -60,6 +64,8 @@ export interface SplatUploadRow {
   updated_at: number;
   expires_at: number;
   commit_started_at: number | null;
+  /** 업로드 세션을 만든(또는 commit 한) 로그인 회원 id — 서버 자동 commit 잡의 완성 푸시용. 익명이면 null */
+  owner_user_id?: string | null;
 }
 
 export interface SplatUploadFrameRow {
@@ -141,7 +147,7 @@ export async function pruneSplatUploads(db: D1Database, now: number, keepOpen: n
 
 export async function createSplatUpload(
   db: D1Database,
-  input: { quality: string; now?: number },
+  input: { quality: string; now?: number; ownerUserId?: string | null },
 ): Promise<SplatUploadRow> {
   const now = input.now ?? Date.now();
   await pruneSplatUploads(db, now);
@@ -156,13 +162,14 @@ export async function createSplatUpload(
     updated_at: now,
     expires_at: now + SPLAT_UPLOAD_TTL_MS,
     commit_started_at: null,
+    owner_user_id: input.ownerUserId ?? null,
   };
   await db
     .prepare(
-      `INSERT INTO splat_uploads (upload_id, quality, state, frame_count, total_bytes, job_id, created_at, updated_at, expires_at, commit_started_at)
-       VALUES (?, ?, 'open', 0, 0, NULL, ?, ?, ?, NULL)`,
+      `INSERT INTO splat_uploads (upload_id, quality, state, frame_count, total_bytes, job_id, created_at, updated_at, expires_at, commit_started_at, owner_user_id)
+       VALUES (?, ?, 'open', 0, 0, NULL, ?, ?, ?, NULL, ?)`,
     )
-    .bind(row.upload_id, row.quality, now, now, row.expires_at)
+    .bind(row.upload_id, row.quality, now, now, row.expires_at, row.owner_user_id ?? null)
     .run();
   return row;
 }
@@ -296,13 +303,60 @@ export async function markSplatUploadCommitted(
   uploadId: string,
   jobId: string,
   now: number,
+  ownerUserId?: string | null,
 ): Promise<void> {
   await db
     .prepare(
-      "UPDATE splat_uploads SET state = 'committed', job_id = ?, updated_at = ?, expires_at = ? WHERE upload_id = ?",
+      "UPDATE splat_uploads SET state = 'committed', job_id = ?, updated_at = ?, expires_at = ?, owner_user_id = COALESCE(owner_user_id, ?) WHERE upload_id = ?",
     )
-    .bind(jobId, now, now + SPLAT_UPLOAD_JOB_TTL_MS, uploadId)
+    .bind(jobId, now, now + SPLAT_UPLOAD_JOB_TTL_MS, ownerUserId ?? null, uploadId)
     .run();
+}
+
+/**
+ * 서버 자동 commit 후보 — 열려 있고(state='open') 사진이 있으며(frame_count>0) 아직 만료 전이고
+ * 상한(장수 · 용량) 안인 업로드 (최근 갱신 순).
+ *  · reapSplatServer 가 GPU ready 를 확인했을 때 앱 폴링 없이도 잡을 시작하는 데 쓴다.
+ *  · 이미 만료된 세션(expires_at <= now)은 절대 되살리지 않는다 — 오래된 실패 세션은 정리 대상이다.
+ */
+export async function listOpenSplatUploadsForCommit(
+  db: D1Database,
+  now: number,
+  limit = 1,
+): Promise<SplatUploadRow[]> {
+  try {
+    const res = await db
+      .prepare(
+        `SELECT * FROM splat_uploads
+         WHERE state = 'open' AND frame_count > 0 AND expires_at > ?
+           AND frame_count <= ? AND total_bytes <= ?
+         ORDER BY updated_at DESC LIMIT ?`,
+      )
+      .bind(now, SPLAT_UPLOAD_MAX_FRAMES, SPLAT_UPLOAD_MAX_BYTES, Math.max(1, Math.floor(limit)))
+      .all<SplatUploadRow>();
+    return res.results ?? [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * GPU 기동을 기다리는 동안 열려 있는 업로드 세션의 만료를 연장한다 (아직 만료 전인 것만 — 만료된 세션은 되살리지 않는다).
+ *  · 기동이 늦어져(최대 15분) 업로드 세션이 만료되면 ready 직후 자동 commit 이 404 upload_not_found 로 실패한다.
+ *  · 기동 임대 끝 + 여유(SPLAT_UPLOAD_WAKE_GRACE_MS)까지는 살려 두어, ready 가 되는 순간 서버가 곧바로 잡는다.
+ */
+export async function renewOpenSplatUploadsForWake(db: D1Database, until: number, now: number): Promise<void> {
+  try {
+    await db
+      .prepare(
+        `UPDATE splat_uploads SET expires_at = MAX(expires_at, ?)
+         WHERE state = 'open' AND frame_count > 0 AND expires_at > ? AND expires_at < ?`,
+      )
+      .bind(until, now, until)
+      .run();
+  } catch {
+    /* 기한 연장 실패는 reap 을 막지 않는다 */
+  }
 }
 
 /** 잡에 묶인(committed) 업로드 한 건 — 자동 재시작 때 원본을 찾는 데 쓴다 */

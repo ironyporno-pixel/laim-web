@@ -18,8 +18,11 @@
  *         POST /api/splat/uploads/:id/commit 으로 GPU POST /jobs 를 한 번에 보낸다.
  *         (commit 때 아직 기동 중이면 503 splat_waking — 스테이징은 그대로 두어 앱이 준비된 뒤 commit 만 다시 부른다.)
  *       · 기존 POST /api/splat/jobs(한 번에 통째 업로드)는 구버전 앱 호환을 위해 그대로 둔다.
+ *  2026-12-29: 로그인 토큰(Authorization)이 있으면 업로드 세션에 주인(owner_user_id)을 적어 둔다 —
+ *  서버 자동 commit 으로 잡이 시작돼도 완성 푸시·알림이 회원에게 가게 한다.
  */
 import { ApiError, json } from '../../../_lib/http';
+import { optionalUser } from '../../../_lib/auth';
 import type { PagesContext } from '../../../_lib/types';
 import { normalizeSplatQuality, splatConfig, splatNotConfigured } from '../../../_lib/splat';
 import { ensureAwake, ensureSplatSchema, touchUploadLease } from '../../../_lib/splatPower';
@@ -84,7 +87,9 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
   const now = Date.now();
   await touchUploadLease(env, now);
 
-  const upload = await createSplatUpload(db, { quality, now });
+  // 로그인 토큰이 있으면 세션 주인을 기억한다 — 서버 자동 commit 으로 잡이 시작돼도 완성 푸시를 보내려면 필요하다 (2026-12-29)
+  const owner = await optionalUser(request, env.DB).catch(() => null);
+  const upload = await createSplatUpload(db, { quality, now, ownerUserId: owner?.id ?? null });
   return json({
     ok: true,
     upload_id: upload.upload_id,

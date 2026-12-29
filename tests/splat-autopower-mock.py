@@ -27,6 +27,7 @@ STATE = {
     'salad_fail': False,
     'start_fail': False,
     'jobs_fail': False,
+    'jobs_busy': False,          # 429 — 다른 잡이 돌고 있을 때 (서버 자동 commit 이 잠금만 풀고 다음에 다시 시도하는지)
     'jobs': {},                  # job_id -> dict
 }
 CALLS = {'start': 0, 'stop': 0, 'health': 0, 'jobs_post': 0, 'group_get': 0, 'job_get': 0, 'result_get': 0}
@@ -171,7 +172,7 @@ class Handler(BaseHTTPRequestHandler):
                     patch = json.loads(body.decode('utf-8') or '{}')
                 except Exception:
                     return self._send(400, {'detail': 'bad json'})
-                for key in ('gateway_ready', 'group_status', 'salad_fail', 'start_fail', 'jobs_fail'):
+                for key in ('gateway_ready', 'group_status', 'salad_fail', 'start_fail', 'jobs_fail', 'jobs_busy'):
                     if key in patch:
                         STATE[key] = patch[key]
                 # 컨테이너 재시작 흉내 — GPU 디스크에서 잡이 사라진다
@@ -212,6 +213,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._html403()
                 if STATE.get('jobs_fail'):
                     return self._send(500, {'detail': 'mock jobs failure'})
+                if STATE.get('jobs_busy'):
+                    return self._send(429, {'detail': 'another job is running'})
                 # 멀티파트 내용 기록 (나눠 올리기 commit 검증용 — 품질 · 파일 이름 · 크기)
                 ctype = self.headers.get('Content-Type') or ''
                 parsed = {'quality': None, 'images': [], 'other_fields': []}

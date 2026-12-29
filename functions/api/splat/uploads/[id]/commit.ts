@@ -13,12 +13,15 @@
  *  · GPU 가 다시 잠들어 기동 중이면 503 splat_waking — 스테이징은 그대로 두어 앱이 준비된 뒤 commit 만 다시 부른다.
  *  · commit 이 중간에 끊겨 committing 잠금이 남았을 때: 180초(SPLAT_UPLOAD_COMMIT_STALE_MS) 안이면 409 commit_in_progress,
  *    그보다 오래된 잠금은 끊긴 요청으로 보고 다시 잡아 정상 진행한다 (앱 [다시 시도] 가 스스로 풀린다).
+ *  2026-12-29: reapSplatServer 가 GPU ready 직후 서버가 대신 commit(autoCommitStagedUploads) 할 수 있다.
+ *    그 잠금과 부딪히면 잠시(최대 4초) 기다려 결과를 확인하고 — 이미 committed 면 같은 잡을 duplicate 로 돌려준다.
+ *    아직 진행 중이면 409 commit_in_progress (앱은 잠시 뒤 다시 불러 같은 잡을 받는다).
  *  · 전송 시도가 끝나 실패한 경우(400·413·5xx 등)는 스테이징을 즉시 청소한다.
  *    단, 서버에 닿지 못한 일시적 네트워크 오류(splat_unreachable)는 잠금만 풀어 두어 commit 재시도를 허용한다(30분 뒤 만료).
  */
 import { ApiError, json } from '../../../../_lib/http';
 import { optionalUser } from '../../../../_lib/auth';
-import type { PagesContext } from '../../../../_lib/types';
+import type { D1Database, PagesContext } from '../../../../_lib/types';
 import { normalizeSplatQuality, splatConfig, splatNotConfigured, submitSplatJobToGpu } from '../../../../_lib/splat';
 import { ensureSplatSchema, ensureGpuReadyForUpload, recordJob, splatWakingBody, touchUploadLease } from '../../../../_lib/splatPower';
 import {
@@ -32,7 +35,29 @@ import {
   listSplatUploadFrames,
   markSplatUploadCommitted,
   releaseSplatUploadCommit,
+  type SplatUploadRow,
 } from '../../../../_lib/splatUpload';
+
+/** 다른 요청(서버 자동 commit 포함)이 잠금을 잡고 있을 때 결과를 기다리는 최대 시간 */
+const COMMIT_SETTLE_WAIT_MS = 4000;
+const COMMIT_SETTLE_STEP_MS = 600;
+
+/**
+ * committing 잠금이 풀릴 때까지 잠깐 기다린다 — 서버 자동 commit 이 먼저 잡았을 때
+ * 그 결과(committed · job_id)를 duplicate 로 돌려주기 위해서다.
+ *  · null: 업로드가 사라졌거나 만료됐다 (404) · 아직 committing 이면 그대로 돌려준다 (409)
+ */
+async function waitForUploadCommitSettle(db: D1Database, uploadId: string): Promise<SplatUploadRow | null> {
+  const deadline = Date.now() + COMMIT_SETTLE_WAIT_MS;
+  let row: SplatUploadRow | null = null;
+  while (Date.now() < deadline) {
+    await new Promise<void>((resolve) => setTimeout(resolve, COMMIT_SETTLE_STEP_MS));
+    row = await getSplatUpload(db, uploadId, Date.now());
+    if (!row) return null;
+    if (row.state !== 'committing' || !isSplatUploadCommitActive(row, Date.now())) return row;
+  }
+  return row;
+}
 
 function uploadNotFound(): ApiError {
   return new ApiError(404, 'upload_not_found', '올리던 사진을 찾지 못했어요. 처음부터 다시 올려 주세요.');
@@ -62,16 +87,29 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
   await ensureSplatSchema(db);
 
   const now = Date.now();
-  const upload = await getSplatUpload(db, uploadId, now);
+  let upload = await getSplatUpload(db, uploadId, now);
   if (!upload) throw uploadNotFound();
 
   // 중복 commit — 이미 보낸 잡을 그대로 돌려준다 (앱 재시도에 idempotent)
   if (upload.state === 'committed' && upload.job_id) {
     return jobResponse(upload.job_id, 'queued', 3, { duplicate: true });
   }
-  // 최근에 시작된 commit 잠금이면 409 — 오래된(끊긴 >STALE) committing 잠금은 아래 claim 이 되찾아 정상 진행한다
+  // 최근에 시작된 commit 잠금이면 409 — 단, 서버 자동 commit 이 먼저 잡았을 수 있으니 잠깐 기다려 결과를 확인한다.
+  //  오래된(끊긴 >STALE) committing 잠금은 아래 claim 이 되찾아 정상 진행한다.
   if (isSplatUploadCommitActive(upload, now)) {
-    throw new ApiError(409, 'commit_in_progress', '지금 3D로 보내는 중이에요. 잠시만 기다려 주세요.');
+    const settled = await waitForUploadCommitSettle(db, uploadId);
+    if (!settled) throw uploadNotFound();
+    if (settled.state === 'committed' && settled.job_id) {
+      return jobResponse(settled.job_id, 'queued', 3, { duplicate: true });
+    }
+    if (isSplatUploadCommitActive(settled, Date.now())) {
+      throw new ApiError(409, 'commit_in_progress', '지금 3D로 보내는 중이에요. 잠시만 기다려 주세요.');
+    }
+    // 잠금이 풀렸다(끊기거나 실패로 되돌아감) — 이어서 아래에서 내가 잡는다
+    upload = settled;
+    if (upload.state === 'committed' && upload.job_id) {
+      return jobResponse(upload.job_id, 'queued', 3, { duplicate: true });
+    }
   }
 
   let qualityRaw: unknown = upload.quality;
@@ -116,10 +154,11 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
     const out = await buildStagedUploadForm(db, uploadId, frames, quality);
 
     const submitted = await submitSplatJobToGpu(cfg, out);
-    // 로그인 토큰이 있으면 잡 주인을 기억한다 — 완성 푸시용 (없으면 익명 잡)
+    // 로그인 토큰이 있으면 잡 주인을 기억한다 — 완성 푸시용 (없으면 업로드 세션에 적어 둔 주인, 그것도 없으면 익명 잡)
     const owner = await optionalUser(request, env.DB).catch(() => null);
-    await recordJob(env, { jobId: submitted.jobId, quality, frames: frames.length, ownerUserId: owner?.id ?? null });
-    await markSplatUploadCommitted(db, uploadId, submitted.jobId, Date.now());
+    const ownerId = owner?.id ?? upload.owner_user_id ?? null;
+    await recordJob(env, { jobId: submitted.jobId, quality, frames: frames.length, ownerUserId: ownerId });
+    await markSplatUploadCommitted(db, uploadId, submitted.jobId, Date.now(), ownerId);
     return jobResponse(submitted.jobId, submitted.status, submitted.pollIntervalSec, { frames: frames.length });
   } catch (err) {
     const code = err instanceof ApiError ? err.code : '';
