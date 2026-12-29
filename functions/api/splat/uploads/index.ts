@@ -1,20 +1,28 @@
 /**
  * /api/splat/uploads — 걷기 스캔 3D '나눠 올리기' 시작 (2026-12-28 · IMG_5160 연결 끊김 해결)
  *
+ *  2026-12-29: GPU 서버가 켜지는 동안(약 10분) 사진을 먼저 올려 둘 수 있게, 기동 중(starting)에도
+ *  업로드 세션을 바로 만들어 200 을 돌려준다. 서버가 준비돼야 업로드가 시작되던 때는 10분 기동과
+ *  임대 시간이 맞물려 서버가 준비되자마자 잠드는 일이 반복됐다.
+ *
  *  GET  /api/splat/uploads
  *       → { ok, configured, chunk_size, max_frames, max_bytes, chunk_max_bytes } (상태 확인용 · 저장 안 함)
  *
  *  POST /api/splat/uploads   (JSON { quality } 또는 빈 본문)
- *       → 200 { ok, upload_id, chunk_size, max_frames, max_bytes, chunk_max_bytes, expires_at }
- *       · GPU 가 꺼져 있으면 자동으로 켜고 503 { ok:false, code:'splat_waking', … } — 앱은 기동을 폴링한 뒤 다시 호출
+ *       → 200 { ok, upload_id, chunk_size, max_frames, max_bytes, chunk_max_bytes,
+ *               server_state, eta_min_sec, eta_max_sec, elapsed_sec, expires_at, expires_in_sec }
+ *       · GPU 가 꺼져 있으면 자동으로 켠다(ensureAwake). 기동 중이어도 업로드 세션을 만들고 200
+ *         (server_state:'starting') — 앱은 서버를 기다리지 않고 사진을 먼저 올려 둔다.
+ *       · 자동 전원 장치가 없으면 503 splat_power_unavailable, 기동 실패면 502 splat_wake_failed.
  *       · 이후 앱은 POST /api/splat/uploads/:id/chunk 로 1~4장씩 나눠 올리고,
  *         POST /api/splat/uploads/:id/commit 으로 GPU POST /jobs 를 한 번에 보낸다.
+ *         (commit 때 아직 기동 중이면 503 splat_waking — 스테이징은 그대로 두어 앱이 준비된 뒤 commit 만 다시 부른다.)
  *       · 기존 POST /api/splat/jobs(한 번에 통째 업로드)는 구버전 앱 호환을 위해 그대로 둔다.
  */
 import { ApiError, json } from '../../../_lib/http';
 import type { PagesContext } from '../../../_lib/types';
 import { normalizeSplatQuality, splatConfig, splatNotConfigured } from '../../../_lib/splat';
-import { ensureSplatSchema, ensureGpuReadyForUpload, splatWakingBody, touchUploadLease } from '../../../_lib/splatPower';
+import { ensureAwake, ensureSplatSchema, touchUploadLease } from '../../../_lib/splatPower';
 import {
   SPLAT_UPLOAD_CHUNK_MAX_BYTES,
   SPLAT_UPLOAD_CHUNK_MAX_FRAMES,
@@ -62,9 +70,14 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
   }
   const quality = normalizeSplatQuality(qualityRaw);
 
-  // GPU 확인 · 꺼져 있으면 자동으로 켠다 (기동 중이면 503 splat_waking — 앱이 폴링)
-  const gate = await ensureGpuReadyForUpload(env, cfg);
-  if (!gate.ready) return json(splatWakingBody(gate.view), 503);
+  // GPU 를 켠다 — 꺼져 있으면 자동 start, 이미 기동 중이면 그대로. 기동 중(starting)이어도 업로드 세션을 만든다.
+  const view = await ensureAwake(env, cfg);
+  if (view.state === 'unavailable') {
+    throw new ApiError(503, 'splat_power_unavailable', '3D 서버가 꺼져 있고 자동으로 켤 수 없어요. 잠시 후 다시 시도해 주세요.');
+  }
+  if (view.state === 'failed') {
+    throw new ApiError(502, 'splat_wake_failed', '3D 서버를 켜지 못했어요. 잠시 후 다시 시도해 주세요.');
+  }
 
   const db = env.DB;
   await ensureSplatSchema(db);
@@ -82,5 +95,10 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
     chunk_max_frames: SPLAT_UPLOAD_CHUNK_MAX_FRAMES,
     expires_at: upload.expires_at,
     expires_in_sec: Math.round(SPLAT_UPLOAD_TTL_MS / 1000),
+    // GPU 상태 정보 — 'starting' 이어도 사진은 지금부터 올려 두면 된다 (commit 때 ready 여야 GPU 로 넘어간다)
+    server_state: view.state,
+    eta_min_sec: view.etaMinSec,
+    eta_max_sec: view.etaMaxSec,
+    elapsed_sec: view.elapsedSec,
   });
 };

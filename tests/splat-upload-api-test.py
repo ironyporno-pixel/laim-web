@@ -146,29 +146,57 @@ def main():
     s, j, _ = api('GET', '/api/splat/uploads')
     check('A1 GET /api/splat/uploads configured · 한도', s == 200 and j.get('configured') is True and j.get('chunk_size') == 4 and j.get('max_frames') == 100 and j.get('max_bytes') == 36 * 1024 * 1024, (s, j))
 
-    # ── B. GPU 꺼짐 → POST uploads 가 자동으로 켜고 503 splat_waking ──
+    # ── B. GPU 꺼짐 → POST uploads 가 자동으로 켜고, 기동 중에도 업로드 세션을 바로 만든다 (2026-12-29) ──
     s, j, _ = api('POST', '/api/splat/uploads', body={'quality': 'standard'})
+    uid_b = (j or {}).get('upload_id', '')
     calls = ctl_calls()
-    check('B1 꺼진 GPU 에 POST uploads → 503 splat_waking', s == 503 and j.get('code') == 'splat_waking', (s, j))
+    check('B1 꺼진 GPU 에 POST uploads → 200 · server_state starting · upload_id 24hex',
+          s == 200 and j.get('ok') is True and len(uid_b) == 24 and all(c in '0123456789abcdef' for c in uid_b)
+          and j.get('server_state') == 'starting' and j.get('chunk_size') == 4, (s, j))
     check('B2 Salad start 호출됨', calls.get('start', 0) >= 1, calls)
-    check('B3 waking 이면 업로드 행을 만들지 않음', db_one('SELECT COUNT(*) FROM splat_uploads')[0] == 0)
+    check('B3 기동 중이어도 D1 splat_uploads 행을 만든다 (open · standard)',
+          db_one('SELECT quality, state FROM splat_uploads WHERE upload_id = ?', (uid_b,)) == ('standard', 'open'))
 
-    # 기동 중에는 503 waking 유지
+    # 기동 중(pending) 사진 2장을 먼저 올려 둔다
     ctl_state(group_status='pending')
+    body, ct = multipart_frames([(1, jpeg(1)), (2, jpeg(2))])
+    s, j, _ = api('POST', '/api/splat/uploads/%s/chunk' % uid_b, raw=body, ctype=ct)
+    check('B4 기동 중(pending) chunk 2장 → 200', s == 200 and j.get('received_count') == 2, (s, j))
+
+    # 아직 기동 중이면 commit 은 503 splat_waking — 스테이징은 그대로 둔다
+    s, j, _ = api('POST', '/api/splat/uploads/%s/commit' % uid_b, body={'quality': 'standard'})
+    check('B5 기동 중 commit → 503 splat_waking · state starting · 스테이징 2장 유지',
+          s == 503 and j.get('code') == 'splat_waking' and j.get('state') == 'starting'
+          and db_one('SELECT COUNT(*) FROM splat_upload_frames WHERE upload_id = ?', (uid_b,))[0] == 2
+          and db_one('SELECT state, commit_started_at FROM splat_uploads WHERE upload_id = ?', (uid_b,)) == ('open', None), (s, j))
+
+    # 기동 중에도 새 업로드 세션은 계속 만들어진다
     s, j, _ = api('POST', '/api/splat/uploads', body={'quality': 'standard'})
-    check('B4 기동 중(pending) → 503 splat_waking', s == 503 and j.get('code') == 'splat_waking' and j.get('state') == 'starting', (s, j))
+    check('B6 기동 중(pending) POST uploads → 200 · server_state starting',
+          s == 200 and j.get('server_state') == 'starting' and len((j or {}).get('upload_id', '')) == 24, (s, j))
+    ctl_reset()
+
+    # 서버가 준비되면 사진을 다시 올리지 않고 같은 uploadId 로 commit 만 → 202
+    ctl_state(gateway_ready=True, group_status='running')
+    s, j, _ = api('POST', '/api/splat/uploads/%s/commit' % uid_b, body={'quality': 'standard'})
+    job_b = (j or {}).get('job_id', '')
+    check('B7 서버 ready 뒤 같은 uploadId 로 commit → 202 · job_id 24hex · GPU POST /jobs 1회',
+          s == 202 and len(job_b) == 24 and ctl_calls().get('jobs_post') == 1, (s, j))
+    check('B8 사진이 프레임 순서대로 GPU 로 (2장 · frame_0001·0002)',
+          [im.get('name') for im in ((ctl_calls().get('last_job') or {}).get('images') or [])] == ['frame_0001.jpg', 'frame_0002.jpg'], ctl_calls().get('last_job'))
+    ctl_state(gateway_ready=False, group_status='stopped')
 
     # 없는 업로드에 chunk → 404
     body, ct = multipart_frames([(1, jpeg(1))])
     s, j, _ = api('POST', '/api/splat/uploads/' + 'a' * 24 + '/chunk', raw=body, ctype=ct)
-    check('B5 없는 업로드 chunk → 404 upload_not_found', s == 404 and j.get('code') == 'upload_not_found', (s, j))
+    check('B9 없는 업로드 chunk → 404 upload_not_found', s == 404 and j.get('code') == 'upload_not_found', (s, j))
 
     # ── C. GPU 준비 완료 → 업로드 시작 ──
     ctl_state(gateway_ready=True, group_status='running')
     ctl_reset()
     s, j, _ = api('POST', '/api/splat/uploads', body={'quality': 'standard'})
     uid = (j or {}).get('upload_id', '')
-    check('C1 POST uploads → 200 · upload_id(24hex) · chunk_size 4', s == 200 and j.get('ok') is True and len(uid) == 24 and all(c in '0123456789abcdef' for c in uid) and j.get('chunk_size') == 4 and j.get('max_bytes') == 36 * 1024 * 1024, (s, j))
+    check('C1 POST uploads → 200 · upload_id(24hex) · chunk_size 4 · server_state ready', s == 200 and j.get('ok') is True and len(uid) == 24 and all(c in '0123456789abcdef' for c in uid) and j.get('chunk_size') == 4 and j.get('max_bytes') == 36 * 1024 * 1024 and j.get('server_state') == 'ready', (s, j))
     row = db_one('SELECT quality, state, frame_count, total_bytes FROM splat_uploads WHERE upload_id = ?', (uid,))
     check('C2 D1 splat_uploads 행 (open · standard · 0장)', row == ('standard', 'open', 0, 0), row)
 
