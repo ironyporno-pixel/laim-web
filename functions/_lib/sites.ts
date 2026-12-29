@@ -1,14 +1,18 @@
 /**
- * 라임(LAIM) 현장 노트 1단계 — 현장(site) 공용 도우미 (2026-12-29)
+ * 라임(LAIM) 현장 노트 1~4단계 — 현장(site) 공용 도우미 (2026-12-29)
  *
- *  · sites        : 현장 하나 (이름 · 주소 · 평수 · 상태 · 기간) — 만든 사람(owner_user_id)이 관리자
- *  · site_members : 현장마다 사람마다 역할 「이 현장에서 나는?」 — owner(관리자) | worker(작업자) | client(발주자)
- *  · site_splats  : 현장에 붙인 3D 스캔 링크 (job_id 하나가 한 현장에만 붙는다 · room_label 방 이름)
+ *  · sites          : 현장 하나 (이름 · 주소 · 평수 · 상태 · 기간 · 견적 금액 quote_amount)
+ *  · site_members   : 현장마다 사람마다 역할 「이 현장에서 나는?」 — owner(관리자) | worker(작업자) | client(발주자)
+ *  · site_splats    : 현장에 붙인 3D 스캔 링크 (job_id 하나가 한 현장에만 붙는다 · room_label 방 이름)
+ *  · site_schedules : 일정 (공정 21종 · work_date/end_date · 담당자 · 메모 · 상태 todo|doing|done)
+ *  · site_materials : 자재 발주 (단가·수량·금액·도착일·공정·상태 ordered|received · 거래처)
+ *  · site_ledger    : 돈 원장 (income_quote | labor_pay | material_cost | client_payment | other_expense)
+ *  · site_invites   : 초대 코드 (역할 worker|client · 만료 시각 · 사용 횟수 · 폐기)
  *
  *  ※ 기존 splat_jobs · splat_results · splat_uploads 는 건드리지 않는다 — 새 테이블만 추가한다.
- *  ※ ensureSitesSchema() 가 첫 요청에 같은 DDL 을 지연 실행한다 (migrations/0023_sites.sql 과 같은 내용 · 멱등).
- *  ※ 돈(견적·지출·예상 이익)은 1단계에는 값 자체가 없다. 돈 탭은 관리자(owner)에게만 보이고,
- *    API 도 role 이 owner 일 때만 can_see_money:true 를 내려준다 (작업자·발주자에게는 돈 정보를 내려주지 않는다).
+ *  ※ ensureSitesSchema() 가 첫 요청에 같은 DDL 을 지연 실행한다 (migrations/0023_sites.sql · 0026_*.sql 과 같은 내용 · 멱등).
+ *  ※ 돈 정보(견적 금액 · 지출 · 예상 이익 · 자재 단가)는 역할에 따라 API 응답에서 아예 빼서 내려준다.
+ *    (money.ts 의 materialsForRole · ledger 은 owner 전용, siteSummary 는 owner 일 때만 quote_amount 를 넣는다)
  */
 import { randomHex } from './auth';
 import { ApiError, badRequest, forbidden, notFound } from './http';
@@ -28,6 +32,83 @@ export const SITE_STATUS_LABELS: Record<SiteStatus, string> = {
 export const SITE_ROLES = ['owner', 'worker', 'client'] as const;
 export type SiteRole = (typeof SITE_ROLES)[number];
 
+/** 일정 상태 — 할 일 · 진행 중 · 완료 */
+export const SCHEDULE_STATUSES = ['todo', 'doing', 'done'] as const;
+export type ScheduleStatus = (typeof SCHEDULE_STATUSES)[number];
+export const SCHEDULE_STATUS_LABELS: Record<ScheduleStatus, string> = {
+  todo: '할 일',
+  doing: '진행 중',
+  done: '완료',
+};
+
+/** 자재 발주 상태 — 발주중 · 입고완료 */
+export const MATERIAL_STATUSES = ['ordered', 'received'] as const;
+export type MaterialStatus = (typeof MATERIAL_STATUSES)[number];
+export const MATERIAL_STATUS_LABELS: Record<MaterialStatus, string> = {
+  ordered: '발주중',
+  received: '입고완료',
+};
+
+/** 돈 원장 종류 — 견적(입금 확인) · 인건비/일당 · 자재비 · 발주자 입금 · 기타 지출 */
+export const LEDGER_KINDS = ['income_quote', 'labor_pay', 'material_cost', 'client_payment', 'other_expense'] as const;
+export type LedgerKind = (typeof LEDGER_KINDS)[number];
+export const LEDGER_KIND_LABELS: Record<LedgerKind, string> = {
+  income_quote: '견적 · 입금 확인',
+  labor_pay: '인건비 · 일당',
+  material_cost: '자재비',
+  client_payment: '발주자 입금',
+  other_expense: '기타 지출',
+};
+
+/** 현장 초대 코드로 들어올 때 줄 수 있는 역할 (관리자 승격 초대는 없다) */
+export const INVITE_ROLES = ['worker', 'client'] as const;
+export type InviteRole = (typeof INVITE_ROLES)[number];
+
+/**
+ * 일정 공정 21종 — 라임 시공 공정 21종(설계 · 디자인 · 기타 제외)을 공사 순서대로.
+ * 「공정 21종 기본 일정 채우기」(preset: 'auto21') 도 이 순서 · 기본 일수를 그대로 쓴다.
+ *  · process_code 는 이 21종 중 하나이거나 null(직접 입력 제목만) — 앱 domain/schedules.ts 와 같은 목록.
+ */
+export const SCHEDULE_PROCESS_TEMPLATE: readonly { name: string; days: number }[] = [
+  { name: '보양', days: 1 },
+  { name: '철거', days: 2 },
+  { name: '폐기물', days: 1 },
+  { name: '설비', days: 2 },
+  { name: '전기', days: 2 },
+  { name: '미장', days: 1 },
+  { name: '방수', days: 1 },
+  { name: '창호', days: 1 },
+  { name: '유리', days: 1 },
+  { name: '목공', days: 3 },
+  { name: '타일', days: 2 },
+  { name: '가구', days: 2 },
+  { name: '도배', days: 2 },
+  { name: '필름', days: 1 },
+  { name: '마루', days: 2 },
+  { name: '장판', days: 1 },
+  { name: '페인트', days: 1 },
+  { name: '금속', days: 1 },
+  { name: '에어컨', days: 1 },
+  { name: '양중', days: 1 },
+  { name: '청소', days: 1 },
+];
+export const SCHEDULE_PROCESSES: readonly string[] = SCHEDULE_PROCESS_TEMPLATE.map((p) => p.name);
+
+/** 일정 · 자재 · 원장 · 초대 코드 길이 제한 */
+export const SCHEDULE_TITLE_MAX = 60;
+export const SCHEDULE_ASSIGNEE_MAX = 30;
+export const SCHEDULE_MEMO_MAX = 500;
+export const MATERIAL_NAME_MAX = 80;
+export const MATERIAL_VENDOR_MAX = 60;
+export const MATERIAL_MEMO_MAX = 300;
+export const LEDGER_TITLE_MAX = 60;
+export const LEDGER_MEMO_MAX = 300;
+export const LEDGER_MAX_AMOUNT = 9_999_999_999;
+export const INVITE_CODE_RE = /^[A-Z0-9]{6,8}$/;
+export const INVITE_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const INVITE_DEFAULT_DAYS = 7;
+export const INVITE_MAX_DAYS = 90;
+
 export const SITE_TITLE_MAX = 60;
 export const SITE_ADDRESS_MAX = 120;
 export const SITE_ROOM_LABEL_MAX = 30;
@@ -45,6 +126,8 @@ export interface SiteRow {
   status: string;
   start_date: string;
   end_date: string;
+  /** 견적 금액 (정수 원 · null 허용) — ALTER 로 나중에 붙은 컬럼이라 undefined 일 수 있다 */
+  quote_amount?: number | null;
   created_at: number;
   updated_at: number;
 }
@@ -121,6 +204,10 @@ export interface SiteSummaryView {
   role: SiteRole;
   owner_user_id: string;
   counts: SiteCounts;
+  /** 이 현장의 일정 개수 (개요 타일 · 목록 뱃지용) */
+  schedule_count: number;
+  /** 견적 금액 — 관리자(owner)에게만 내려준다 (작업자·발주자 응답에는 키 자체가 없다) */
+  quote_amount?: number | null;
   created_at: number;
   updated_at: number;
 }
@@ -134,6 +221,67 @@ export interface SiteDetailView extends SiteSummaryView {
 
 export function isSiteId(value: string): boolean {
   return SITE_ID_RE.test(value);
+}
+
+const KST_OFFSET_MS = 9 * 3600 * 1000;
+const DAY_MS = 24 * 3600 * 1000;
+
+/** 오늘의 KST 날짜 'YYYY-MM-DD' */
+export function kstTodayYmd(now: number = Date.now()): string {
+  const d = new Date(now + KST_OFFSET_MS);
+  const p = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}`;
+}
+
+/** 이번 달 KST 'YYYY-MM' */
+export function kstMonthKey(now: number = Date.now()): string {
+  return kstTodayYmd(now).slice(0, 7);
+}
+
+/** 'YYYY-MM-DD' 에 days 를 더한 'YYYY-MM-DD' (음수도 가능) */
+export function addDaysYmd(ymd: string, days: number): string {
+  const [y, m, d] = ymd.split('-').map((p) => Number(p));
+  const t = Date.UTC(y, m - 1, d) + days * DAY_MS;
+  const dt = new Date(t);
+  const p = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+  return `${dt.getUTCFullYear()}-${p(dt.getUTCMonth() + 1)}-${p(dt.getUTCDate())}`;
+}
+
+/** 'YYYY-MM' 인지 — 아니면 400 */
+export function validateMonthKey(value: unknown, label = '월'): string {
+  const s = String(value ?? '').trim();
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(s)) {
+    throw badRequest(`${label}은 2026-12 처럼 YYYY-MM 형식으로 입력해 주세요.`, { [label]: 'format' });
+  }
+  return s;
+}
+
+/** 'YYYY-MM' 의 마지막 날 'YYYY-MM-DD' */
+export function monthLastYmd(month: string): string {
+  const [y, m] = month.split('-').map((p) => Number(p));
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${month}-${last < 10 ? `0${last}` : `${last}`}`;
+}
+
+/** 일정 · 자재 · 원장의 공정 코드 — 21종 중 하나, 빈 값이면 null, 모르는 값이면 400 */
+export function normalizeProcessCode(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  const s = String(value).trim();
+  if (!s) return null;
+  if (!SCHEDULE_PROCESSES.includes(s)) {
+    throw badRequest(`공정은 ${SCHEDULE_PROCESSES.join(' · ')} 중 하나이거나 비워 주세요.`, { 공정: 'enum' });
+  }
+  return s;
+}
+
+/** 견적 금액 — 빈 값/null 은 null, 0 이상 정수 원 */
+export function normalizeQuoteAmount(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const n = typeof value === 'number' ? value : Number(String(value).replace(/[^0-9.-]/g, ''));
+  if (!Number.isFinite(n) || !Number.isInteger(n) || n < 0 || n > LEDGER_MAX_AMOUNT) {
+    throw badRequest('금액은 0 이상의 정수 원으로 입력해 주세요.', { 금액: 'range' });
+  }
+  return n;
 }
 
 export function newSiteId(): string {
@@ -181,6 +329,22 @@ export function checkSitePeriod(startDate: string, endDate: string): void {
   }
 }
 
+async function ensureSitesQuoteColumn(db: D1Database): Promise<void> {
+  try {
+    const res = await db.prepare('PRAGMA table_info(sites)').all<{ name: string }>();
+    const has = (res.results ?? []).some((c) => c.name === 'quote_amount');
+    if (!has) {
+      try {
+        await db.prepare('ALTER TABLE sites ADD COLUMN quote_amount INTEGER').run();
+      } catch {
+        // 다른 요청이 먼저 추가했을 수 있다
+      }
+    }
+  } catch {
+    // sites 테이블이 아직 없으면 아래 CREATE TABLE 이 만든다
+  }
+}
+
 export async function ensureSitesSchema(db: D1Database): Promise<void> {
   await db
     .prepare(
@@ -193,11 +357,13 @@ export async function ensureSitesSchema(db: D1Database): Promise<void> {
         status TEXT NOT NULL DEFAULT 'active',
         start_date TEXT NOT NULL DEFAULT '',
         end_date TEXT NOT NULL DEFAULT '',
+        quote_amount INTEGER,
         created_at INTEGER NOT NULL,
         updated_at INTEGER NOT NULL
       )`,
     )
     .run();
+  await ensureSitesQuoteColumn(db);
   await db.prepare('CREATE INDEX IF NOT EXISTS idx_sites_owner ON sites(owner_user_id, updated_at DESC)').run();
   await db
     .prepare(
@@ -225,6 +391,90 @@ export async function ensureSitesSchema(db: D1Database): Promise<void> {
     )
     .run();
   await db.prepare('CREATE INDEX IF NOT EXISTS idx_site_splats_site ON site_splats(site_id, created_at DESC)').run();
+
+  // ── 2단계: 일정 ──
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS site_schedules (
+        id TEXT PRIMARY KEY,
+        site_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        process_code TEXT,
+        work_date TEXT NOT NULL,
+        end_date TEXT NOT NULL DEFAULT '',
+        assignee_name TEXT NOT NULL DEFAULT '',
+        memo TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'todo',
+        created_by TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )`,
+    )
+    .run();
+  await db.prepare('CREATE INDEX IF NOT EXISTS idx_site_schedules_site ON site_schedules(site_id, work_date, created_at)').run();
+  await db.prepare('CREATE INDEX IF NOT EXISTS idx_site_schedules_date ON site_schedules(work_date)').run();
+
+  // ── 3단계: 자재 발주 · 돈 원장 ──
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS site_materials (
+        id TEXT PRIMARY KEY,
+        site_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        unit_price INTEGER NOT NULL DEFAULT 0,
+        qty REAL NOT NULL DEFAULT 1,
+        amount INTEGER NOT NULL DEFAULT 0,
+        arrival_date TEXT NOT NULL DEFAULT '',
+        process_code TEXT,
+        status TEXT NOT NULL DEFAULT 'ordered',
+        vendor TEXT NOT NULL DEFAULT '',
+        memo TEXT NOT NULL DEFAULT '',
+        created_by TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )`,
+    )
+    .run();
+  await db.prepare('CREATE INDEX IF NOT EXISTS idx_site_materials_site ON site_materials(site_id, created_at)').run();
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS site_ledger (
+        id TEXT PRIMARY KEY,
+        site_id TEXT NOT NULL,
+        user_id TEXT,
+        kind TEXT NOT NULL,
+        title TEXT NOT NULL,
+        amount INTEGER NOT NULL DEFAULT 0,
+        work_date TEXT NOT NULL DEFAULT '',
+        schedule_id TEXT,
+        paid INTEGER NOT NULL DEFAULT 0,
+        memo TEXT NOT NULL DEFAULT '',
+        created_by TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )`,
+    )
+    .run();
+  await db.prepare('CREATE INDEX IF NOT EXISTS idx_site_ledger_site ON site_ledger(site_id, work_date, created_at)').run();
+  await db.prepare('CREATE INDEX IF NOT EXISTS idx_site_ledger_user ON site_ledger(user_id, work_date)').run();
+
+  // ── 4단계: 초대 코드 ──
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS site_invites (
+        code TEXT PRIMARY KEY,
+        site_id TEXT NOT NULL,
+        role TEXT NOT NULL,
+        created_by TEXT NOT NULL,
+        expires_at INTEGER NOT NULL,
+        used_count INTEGER NOT NULL DEFAULT 0,
+        max_uses INTEGER,
+        revoked INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL
+      )`,
+    )
+    .run();
+  await db.prepare('CREATE INDEX IF NOT EXISTS idx_site_invites_site ON site_invites(site_id, created_at DESC)').run();
 }
 
 export async function getSiteRow(db: D1Database, id: string): Promise<SiteRow | null> {
@@ -278,8 +528,28 @@ export async function countSiteSplats(db: D1Database, siteIds: string[]): Promis
   return out;
 }
 
-export function siteSummary(site: SiteRow, role: SiteRole, splatCount: number): SiteSummaryView {
-  return {
+export async function countSiteSchedules(db: D1Database, siteIds: string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (siteIds.length === 0) return out;
+  for (let i = 0; i < siteIds.length; i += 50) {
+    const chunk = siteIds.slice(i, i + 50);
+    const placeholders = chunk.map(() => '?').join(',');
+    const res = await db
+      .prepare(`SELECT site_id, COUNT(*) AS n FROM site_schedules WHERE site_id IN (${placeholders}) GROUP BY site_id`)
+      .bind(...chunk)
+      .all<{ site_id: string; n: number }>();
+    for (const row of res.results ?? []) out.set(row.site_id, Number(row.n) || 0);
+  }
+  return out;
+}
+
+export function siteSummary(
+  site: SiteRow,
+  role: SiteRole,
+  splatCount: number,
+  scheduleCount: number = 0,
+): SiteSummaryView {
+  const summary: SiteSummaryView = {
     id: site.id,
     title: site.title,
     address: site.address ?? '',
@@ -290,9 +560,15 @@ export function siteSummary(site: SiteRow, role: SiteRole, splatCount: number): 
     role,
     owner_user_id: site.owner_user_id,
     counts: { splats: splatCount, drawings: 0, quotes: 0, orders: 0 },
+    schedule_count: scheduleCount,
     created_at: Number(site.created_at) || 0,
     updated_at: Number(site.updated_at) || 0,
   };
+  // 견적 금액은 관리자에게만 — 작업자·발주자 응답에는 키 자체를 넣지 않는다
+  if (role === 'owner') {
+    summary.quote_amount = site.quote_amount === null || site.quote_amount === undefined ? null : Number(site.quote_amount);
+  }
+  return summary;
 }
 
 export async function listSiteDetails(db: D1Database, site: SiteRow, role: SiteRole): Promise<SiteDetailView> {
@@ -319,6 +595,7 @@ export async function listSiteDetails(db: D1Database, site: SiteRow, role: SiteR
     .bind(site.id)
     .all<SiteSplatDetailRaw>();
   const countMap = await countSiteSplats(db, [site.id]);
+  const scheduleCountMap = await countSiteSchedules(db, [site.id]);
 
   const members: SiteMemberView[] = (memberRes.results ?? []).map((m) => ({
     user_id: m.user_id,
@@ -346,7 +623,7 @@ export async function listSiteDetails(db: D1Database, site: SiteRow, role: SiteR
   });
 
   return {
-    ...siteSummary(site, role, countMap.get(site.id) ?? 0),
+    ...siteSummary(site, role, countMap.get(site.id) ?? 0, scheduleCountMap.get(site.id) ?? 0),
     can_see_money: role === 'owner',
     members,
     splats,

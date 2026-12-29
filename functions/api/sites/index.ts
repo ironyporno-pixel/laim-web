@@ -18,6 +18,7 @@ import type { PagesContext } from '../../_lib/types';
 import {
   SITE_STATUSES,
   checkSitePeriod,
+  countSiteSchedules,
   countSiteSplats,
   ensureSitesSchema,
   listSiteDetails,
@@ -51,8 +52,17 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
     db,
     rows.map((r) => r.id),
   );
+  const scheduleCountMap = await countSiteSchedules(
+    db,
+    rows.map((r) => r.id),
+  );
   const sites: SiteSummaryView[] = rows.map((r) =>
-    siteSummary(r, normalizeSiteRole(r.my_role) ?? 'worker', countMap.get(r.id) ?? 0),
+    siteSummary(
+      r,
+      normalizeSiteRole(r.my_role) ?? 'worker',
+      countMap.get(r.id) ?? 0,
+      scheduleCountMap.get(r.id) ?? 0,
+    ),
   );
 
   return json({ ok: true, sites });

@@ -22,6 +22,7 @@ import {
   ensureSitesSchema,
   listSiteDetails,
   normalizeAreaPyeong,
+  normalizeQuoteAmount,
   requireSiteMember,
   requireSiteRole,
   validateSiteDate,
@@ -86,6 +87,13 @@ export const onRequestPatch = async ({ request, env, params }: PagesContext): Pr
     bind.push(endDate);
     next.end_date = endDate;
   }
+  if (body.quote_amount !== undefined) {
+    // 견적 금액 (정수 원 · null/빈 값이면 지움) — 관리자만 바꿀 수 있다 (위에서 owner 확인)
+    const quoteAmount = normalizeQuoteAmount(body.quote_amount);
+    sets.push('quote_amount = ?');
+    bind.push(quoteAmount);
+    next.quote_amount = quoteAmount;
+  }
 
   if (sets.length === 0) throw badRequest('바꿀 내용이 없어요.');
   checkSitePeriod(next.start_date ?? '', next.end_date ?? '');
@@ -111,6 +119,10 @@ export const onRequestDelete = async ({ request, env, params }: PagesContext): P
   requireSiteRole(role, ['owner'], '현장 관리자만 현장을 삭제할 수 있어요.');
 
   await db.batch([
+    db.prepare('DELETE FROM site_schedules WHERE site_id = ?').bind(site.id),
+    db.prepare('DELETE FROM site_materials WHERE site_id = ?').bind(site.id),
+    db.prepare('DELETE FROM site_ledger WHERE site_id = ?').bind(site.id),
+    db.prepare('DELETE FROM site_invites WHERE site_id = ?').bind(site.id),
     db.prepare('DELETE FROM site_splats WHERE site_id = ?').bind(site.id),
     db.prepare('DELETE FROM site_members WHERE site_id = ?').bind(site.id),
     db.prepare('DELETE FROM sites WHERE id = ?').bind(site.id),
