@@ -18,7 +18,7 @@ export function renderTourViewerHtml(opts: { token: string; title: string; manif
   const scenes: Record<string, unknown> = {};
   spots.forEach((s, i) => {
     scenes[`s${i}`] = {
-      type: 'equirect',
+      type: 'equirectangular',
       panorama: `/s/${token}/p/${i}`,
       hfov: 100,
       pitch: 0,
