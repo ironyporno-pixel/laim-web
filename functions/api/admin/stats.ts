@@ -25,8 +25,8 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
 
   const [users, jobs, jobsOpen, seekers, applications, rooms, reportsPending, reportsTotal, themeSkin] = await Promise.all([
     count('SELECT COUNT(*) AS n FROM users'),
-    count('SELECT COUNT(*) AS n FROM jobs'),
-    count("SELECT COUNT(*) AS n FROM jobs WHERE status = '모집중'"),
+    count("SELECT COUNT(*) AS n FROM jobs WHERE kind = 'job'"),
+    count("SELECT COUNT(*) AS n FROM jobs WHERE status = '모집중' AND kind = 'job'"),
     count('SELECT COUNT(*) AS n FROM seeker_posts'),
     count('SELECT COUNT(*) AS n FROM applications'),
     count('SELECT COUNT(*) AS n FROM rooms'),

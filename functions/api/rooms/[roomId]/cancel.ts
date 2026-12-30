@@ -26,6 +26,9 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
   const { user } = await requireUser(request, env.DB);
   await ensurePlatformSchema(env.DB);
   const { room, job, iAmContractor, peerId } = await roomContext(env.DB, params.roomId, user.id);
+  if (room.kind === 'proposal') {
+    throw new ApiError(409, 'proposal_room', '구직 제안 채팅에서는 작업 취소·노쇼 신고를 할 수 없어요.');
+  }
 
   if (room.cancelled_at) {
     throw new ApiError(409, 'invalid_state', '이미 취소된 작업이에요.');

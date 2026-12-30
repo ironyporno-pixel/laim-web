@@ -354,6 +354,48 @@ def main():
     st, js = req('POST', '/api/community/cp_nope/like', token=author['token'])
     check('없는 글 좋아요 404', st == 404, f'{st} {js}')
 
+    # ── 8. 구직 제안 채팅 · 구직글 찜 (2026-12-30) ──────────────────
+    print('\n[8] 구직 제안 채팅 · 구직글 찜')
+    seeker = register('01090000003', '구직자C')
+    sp = create_seeker(seeker, title='목공 5년차 구합니다', body='잠실 근처 목공 일 구해요')
+    st, js = req('POST', f'/api/seekers/{sp["id"]}/contact', {'message': '', 'proposedPay': 200000, 'available': '이번 주'}, token=reporter['token'])
+    check('구직 제안 → 제안 방 생성 201', st == 201 and js.get('ok') and js.get('reused') is False and js.get('roomId'), f'{st} {js}')
+    prop_room = js['room']
+    check('제안 방 DTO — kind proposal · seekerPostId · 제목·급여', prop_room.get('kind') == 'proposal' and prop_room.get('seekerPostId') == sp['id']
+          and prop_room.get('jobTitle') == '목공 5년차 구합니다' and '200,000' in (prop_room.get('payLabel') or ''), str(prop_room)[:400])
+    check('첫 메시지에 제안 요약', any('제안 급여 · 200,000원' in m.get('text', '') and '가능일 · 이번 주' in m.get('text', '') for m in prop_room.get('messages', [])), str(prop_room.get('messages')))
+    room_id = js['roomId']
+
+    st, js = req('GET', '/api/sync', token=seeker['token'])
+    sr = next((r for r in js.get('rooms', []) if r['id'] == room_id), None)
+    check('구직자 sync — 제안 방이 채팅 목록에 뜬다', sr is not None and sr.get('kind') == 'proposal' and sr.get('peerName') == '신고자A', str(sr)[:300])
+    sn = next((n for n in js.get('notices', []) if n.get('title') == '구직 제안이 왔어요'), None)
+    check('구직자 알림 — link 가 그 채팅방', sn is not None and sn.get('link') == f'/room/{room_id}', str(sn))
+    check('구직자 내 지원 목록엔 제안 행이 없다', all(a.get('jobId') != prop_room.get('jobId') for a in js.get('myApplications', [])), str(js.get('myApplications'))[:200])
+
+    st, js = req('POST', f'/api/rooms/{room_id}/messages', {'text': '네, 가능해요!'}, token=seeker['token'])
+    check('제안 방에서 구직자 답장 201', st == 201 and any(m.get('text') == '네, 가능해요!' for m in js.get('room', {}).get('messages', [])), f'{st} {str(js)[:200]}')
+    st, js = req('POST', f'/api/rooms/{room_id}/confirm', {'dateLabel': '내일', 'timeLabel': '09:00', 'address': '잠실', 'payLabel': '일당 200,000원'}, token=reporter['token'])
+    check('제안 방에서는 작업 확정 불가 409', st == 409, f'{st} {js}')
+
+    st, js = req('GET', '/api/sync', token=reporter['token'])
+    check('제안자의 내 공고·내 지원에 숨김 공고 없음', all(j.get('kind') is None and '구직 제안' != j.get('site') for j in js.get('jobs', []))
+          and all(a.get('jobId') != prop_room.get('jobId') for a in js.get('myApplications', [])), str(js.get('jobs'))[:200])
+    check('제안자의 채팅 목록엔 제안 방', any(r['id'] == room_id and r.get('kind') == 'proposal' for r in js.get('rooms', [])), '')
+
+    st, js = req('POST', f'/api/seekers/{sp["id"]}/contact', {'proposedPay': 210000}, token=reporter['token'])
+    check('같은 구직글에 다시 제안 → 같은 방에 이어 보냄 200', st == 200 and js.get('reused') is True and js.get('roomId') == room_id
+          and len(js.get('room', {}).get('messages', [])) >= 3, f'{st} {str(js)[:200]}')
+    st, js = req('POST', f'/api/seekers/{sp["id"]}/contact', {'message': '셀프'}, token=seeker['token'])
+    check('내 구직글에 제안 400', st == 400, f'{st} {js}')
+
+    st, js = req('POST', f'/api/seekers/{sp["id"]}/favorite', token=reporter['token'])
+    check('구직글 찜 true', st == 200 and js.get('favorite') is True, f'{st} {js}')
+    st, js = req('GET', '/api/sync', token=reporter['token'])
+    check('sync seekerFavorites 에 포함', sp['id'] in (js.get('seekerFavorites') or []), str(js.get('seekerFavorites')))
+    st, js = req('POST', f'/api/seekers/{sp["id"]}/favorite', token=reporter['token'])
+    check('구직글 찜 다시 누르면 해제', st == 200 and js.get('favorite') is False, f'{st} {js}')
+
     print(f'\n결과: PASS {PASS} / FAIL {FAIL}')
     if FAIL:
         for f in FAILS:

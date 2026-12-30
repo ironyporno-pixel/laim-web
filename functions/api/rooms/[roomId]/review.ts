@@ -19,6 +19,9 @@ import type { PagesContext, UserRow } from '../../../_lib/types';
 export const onRequestPost = async ({ request, env, params }: PagesContext): Promise<Response> => {
   const { user } = await requireUser(request, env.DB);
   const { room, job, iAmContractor, peerId } = await roomContext(env.DB, params.roomId, user.id);
+  if (room.kind === 'proposal') {
+    throw new ApiError(409, 'proposal_room', '구직 제안 채팅에서는 후기를 남길 수 없어요.');
+  }
   if (room.status !== '작업완료') {
     throw new ApiError(409, 'invalid_state', '작업이 완료된 뒤에만 후기를 남길 수 있어요.');
   }

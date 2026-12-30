@@ -87,7 +87,7 @@ export interface LoadJobsOpts {
 
 export async function loadJobs(db: D1Database, viewerId: string | null, opts: LoadJobsOpts = {}) {
   const now = Date.now();
-  const where: string[] = ['j.deleted_at IS NULL'];
+  const where: string[] = ['j.deleted_at IS NULL', "j.kind = 'job'"];
   const bind: unknown[] = [];
 
   if (viewerId) {
@@ -260,7 +260,7 @@ export async function loadApplications(db: D1Database, userId: string) {
     .prepare(
       `SELECT a.*, r.id AS room_id
        FROM applications a LEFT JOIN rooms r ON r.application_id = a.id
-       WHERE a.applicant_id = ? ORDER BY a.created_at DESC`,
+       WHERE a.applicant_id = ? AND a.source = 'apply' ORDER BY a.created_at DESC`,
     )
     .bind(userId)
     .all<ApplicationRow & { room_id: string | null }>();
@@ -278,7 +278,7 @@ export async function loadApplications(db: D1Database, userId: string) {
        JOIN jobs j ON j.id = a.job_id
        JOIN users u ON u.id = a.applicant_id
        LEFT JOIN rooms r ON r.application_id = a.id
-       WHERE j.owner_id = ? AND j.deleted_at IS NULL
+       WHERE j.owner_id = ? AND j.deleted_at IS NULL AND a.source = 'apply'
        ORDER BY a.created_at DESC`,
     )
     .bind(userId)
@@ -441,6 +441,8 @@ export async function loadRooms(db: D1Database, viewerId: string, roomId?: strin
     return {
       id: room.id,
       jobId: room.job_id,
+      kind: room.kind === 'proposal' ? 'proposal' : 'job',
+      seekerPostId: room.seeker_post_id ?? null,
       peerId,
       peerName: peer?.name ?? '알 수 없음',
       peerInitial: peer?.initial ?? '?',
@@ -595,6 +597,15 @@ export function noticeStmt(
   return db
     .prepare('INSERT INTO notices (id, user_id, kind, title, body, link, read, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)')
     .bind(`notice_${crypto.randomUUID()}`, userId, kind, title, body, link ?? null, now);
+}
+
+/** 구직글 찜 — 내가 찜한 구직글 id (최신 순) */
+export async function loadSeekerFavorites(db: D1Database, userId: string): Promise<string[]> {
+  const { results } = await db
+    .prepare('SELECT seeker_id FROM seeker_favorites WHERE user_id = ? ORDER BY created_at DESC')
+    .bind(userId)
+    .all<{ seeker_id: string }>();
+  return (results ?? []).map((r) => r.seeker_id);
 }
 
 export async function loadFavorites(db: D1Database, userId: string): Promise<string[]> {

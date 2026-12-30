@@ -144,6 +144,15 @@ const DDL: string[] = [
   )`,
   'CREATE INDEX IF NOT EXISTS idx_community_likes_user ON community_likes(user_id, created_at DESC)',
 
+  // ── 구직글 찜 (migrations/0033_seeker_proposals.sql) ──
+  `CREATE TABLE IF NOT EXISTS seeker_favorites (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    seeker_id TEXT NOT NULL REFERENCES seeker_posts(id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, seeker_id)
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_seeker_favorites_user ON seeker_favorites(user_id, created_at DESC)',
+
   // ── 현장 정보 헤드라인 (migrations/0014_info_items.sql) ──
   `CREATE TABLE IF NOT EXISTS info_items (
     id TEXT PRIMARY KEY,
@@ -249,6 +258,13 @@ export async function ensurePlatformSchema(db: D1Database): Promise<void> {
     ]);
     // 알림 — 누르면 열 앱 화면 경로 (migrations/0031)
     await ensureColumns(db, 'notices', [['link', 'TEXT']]);
+    // 구직 제안 채팅 · 구직글 찜 (migrations/0033)
+    await ensureColumns(db, 'rooms', [
+      ['kind', "TEXT NOT NULL DEFAULT 'job'"],
+      ['seeker_post_id', 'TEXT'],
+    ]);
+    await ensureColumns(db, 'applications', [['source', "TEXT NOT NULL DEFAULT 'apply'"]]);
+    await ensureColumns(db, 'jobs', [['kind', "TEXT NOT NULL DEFAULT 'job'"]]);
     // 댓글 — 이미 만들어진 DB 에도 안전하게 (DDL 이 먼저 만들어도 무해)
     await ensureColumns(db, 'community_comments', [
       ['deleted_at', 'INTEGER'],

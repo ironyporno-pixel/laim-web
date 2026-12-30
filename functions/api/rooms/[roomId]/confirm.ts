@@ -12,6 +12,9 @@ import type { PagesContext } from '../../../_lib/types';
 export const onRequestPost = async ({ request, env, params }: PagesContext): Promise<Response> => {
   const { user } = await requireUser(request, env.DB);
   const { room, job, peerId, peer } = await roomContext(env.DB, params.roomId, user.id);
+  if (room.kind === 'proposal') {
+    throw new ApiError(409, 'proposal_room', '구직 제안 채팅에서는 작업 확정을 할 수 없어요.');
+  }
   if (room.cancelled_at || (room.status !== '지원완료' && room.status !== '채팅중')) {
     throw new ApiError(409, 'invalid_state', '이미 작업이 확정됐거나 종료된 채팅방이에요.');
   }

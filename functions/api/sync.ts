@@ -1,7 +1,7 @@
 import { isAdminUser } from '../_lib/admin';
 import { requireUser } from '../_lib/auth';
 import { json } from '../_lib/http';
-import { loadApplications, loadJobs, loadNotices, loadRooms, loadSeekers, loadFavorites, toProfile } from '../_lib/repo';
+import { loadApplications, loadJobs, loadNotices, loadRooms, loadSeekers, loadFavorites, loadSeekerFavorites, toProfile } from '../_lib/repo';
 import { ensurePlatformSchema } from '../_lib/schema';
 import type { PagesContext } from '../_lib/types';
 
@@ -14,13 +14,14 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
   const db = env.DB;
   await ensurePlatformSchema(db);
 
-  const [jobs, apps, rooms, seekerPosts, notices, favorites] = await Promise.all([
+  const [jobs, apps, rooms, seekerPosts, notices, favorites, seekerFavorites] = await Promise.all([
     loadJobs(db, user.id, { limit: 200 }),
     loadApplications(db, user.id),
     loadRooms(db, user.id),
     loadSeekers(db, user.id, 100),
     loadNotices(db, user.id, 100),
     loadFavorites(db, user.id),
+    loadSeekerFavorites(db, user.id),
   ]);
 
   return json({
@@ -34,5 +35,6 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
     seekerPosts,
     notices,
     favorites,
+    seekerFavorites,
   });
 };

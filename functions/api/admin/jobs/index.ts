@@ -40,6 +40,8 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
   }
   bind.push(limit);
 
+  // 구직 제안용 숨김 공고(kind = 'proposal')는 운영 콘솔 공고 목록에서 뺀다
+  where.push("j.kind = 'job'");
   const { results } = await env.DB.prepare(
     `SELECT j.id, j.owner_id, u.name AS owner_name, j.urgent, j.process, j.role, j.title, j.site, j.dong,
             j.pay_type, j.pay_amount, j.status,
@@ -69,6 +71,6 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
     createdAt: j.created_at,
   }));
 
-  const total = await env.DB.prepare('SELECT COUNT(*) AS n FROM jobs').first<{ n: number }>();
+  const total = await env.DB.prepare("SELECT COUNT(*) AS n FROM jobs WHERE kind = 'job'").first<{ n: number }>();
   return json({ ok: true, jobs, total: Number(total?.n ?? jobs.length) });
 };

@@ -225,6 +225,10 @@ export interface RoomRow {
   application_id: string;
   contractor_id: string;
   applicant_id: string;
+  /** 'job' = 공고 지원으로 열린 방(기본) · 'proposal' = 구직글 제안으로 열린 방 (migrations/0033) */
+  kind?: string;
+  /** 구직 제안 방이면 연결된 구직글 id */
+  seeker_post_id?: string | null;
   status: string;
   reviewed_by_contractor: number;
   reviewed_by_applicant: number;
