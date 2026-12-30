@@ -28,6 +28,7 @@ HTTP API (modal_app.py 와 동일)
 import hmac
 import ipaddress
 import json
+import math
 import os
 import re
 import secrets
@@ -65,6 +66,71 @@ MAX_IMAGE_COUNT = 120
 RESULT_KEEP_DAYS = 14
 
 GSPLAT_DIR = os.environ.get("GSPLAT_DIR", "/opt/gsplat")
+
+# ── 가우시안 정규화(regularization) 기본값 ──────────────────────────────────────
+# 2026-12-30 gsplat v1.5.3 `examples/simple_trainer.py` Config 원문 확인:
+#     # Opacity regularization
+#     opacity_reg: float = 0.0
+#     # Scale regularization
+#     scale_reg: float = 0.0
+#   학습 손실에서(같은 파일 train step):
+#     if cfg.opacity_reg > 0.0: loss += cfg.opacity_reg * torch.sigmoid(splats["opacities"]).mean()
+#     if cfg.scale_reg   > 0.0: loss += cfg.scale_reg   * torch.exp(splats["scales"]).mean()
+#   · CLI 인자 이름은 tyro(overridable_config_cli)가 dataclass 필드명에서 만든다 — `--scale_reg` ·
+#     `--opacity_reg` (하이픈형 `--scale-reg` · `--opacity-reg` 도 같은 인자로 받는다. tyro 0.8.14·1.0.x 확인).
+#   · gsplat 기본은 0(꺼짐)이다. 첫 59장 학습(잡 2b009eb7…)에서 종횡비>100·alpha>0.5 바늘 가우시안 7.8%
+#     → 기본값으로 켠다. 환경변수 `SPLAT_SCALE_REG` · `SPLAT_OPACITY_REG` 로 덮어쓰거나 0 으로 끌 수 있다.
+DEFAULT_SCALE_REG = 0.01
+DEFAULT_OPACITY_REG = 0.001
+
+
+def _env_float(name: str, default: float) -> float:
+    """환경변수에서 0 이상의 유한한 실수를 읽는다. 없거나 잘못됐으면 기본값."""
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return float(default)
+    try:
+        value = float(raw)
+    except ValueError:
+        print(f"[{SERVICE}] {name}={raw!r} 는 숫자가 아니어서 기본값 {default} 를 씁니다")
+        return float(default)
+    if not math.isfinite(value) or value < 0:
+        print(f"[{SERVICE}] {name}={raw!r} 는 0 이상의 유한한 수여야 해서 기본값 {default} 를 씁니다")
+        return float(default)
+    return value
+
+
+def _train_reg_overrides() -> tuple[float, float]:
+    """(scale_reg, opacity_reg) — 환경변수 SPLAT_SCALE_REG · SPLAT_OPACITY_REG 로 오버라이드(없으면 기본값)."""
+    return (
+        _env_float("SPLAT_SCALE_REG", DEFAULT_SCALE_REG),
+        _env_float("SPLAT_OPACITY_REG", DEFAULT_OPACITY_REG),
+    )
+
+
+def _build_train_cmd(job_dir: Path, preset: dict[str, Any]) -> tuple[list[str], dict[str, float]]:
+    """gsplat `examples/simple_trainer.py` 학습 명령을 조립한다 (정규화 옵션 포함).
+
+    반환: (명령 인자 목록, {'scale_reg': …, 'opacity_reg': …})
+    """
+    data_dir = job_dir / "data"
+    result_dir = job_dir / "train"
+    trainer = Path(GSPLAT_DIR) / "examples" / "simple_trainer.py"
+    scale_reg, opacity_reg = _train_reg_overrides()
+    cmd = [
+        sys.executable, "-u", str(trainer), "default",
+        "--data_dir", str(data_dir),
+        "--data_factor", str(preset["data_factor"]),
+        "--result_dir", str(result_dir),
+        "--max_steps", str(preset["max_steps"]),
+        "--steps_scaler", str(preset["steps_scaler"]),
+        "--scale_reg", str(scale_reg),
+        "--opacity_reg", str(opacity_reg),
+        "--save_ply",
+        "--disable_viewer",
+        "--disable_video",
+    ]
+    return cmd, {"scale_reg": scale_reg, "opacity_reg": opacity_reg}
 
 JOB_ID_RE = re.compile(r"^[0-9a-f]{24}$")
 VIDEO_EXTS = {".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi"}
@@ -717,21 +783,11 @@ def _stage_colmap(job_dir: Path, log_file: Path, sequential: bool,
 
 def _stage_train(job_dir: Path, preset: dict[str, Any], log_file: Path, on_progress) -> Path:
     """gsplat simple_trainer 로 3DGS 학습 → 최종 .ply 경로 반환."""
-    data_dir = job_dir / "data"
     result_dir = job_dir / "train"
     trainer = Path(GSPLAT_DIR) / "examples" / "simple_trainer.py"
-    cmd = [
-        sys.executable, "-u", str(trainer), "default",
-        "--data_dir", str(data_dir),
-        "--data_factor", str(preset["data_factor"]),
-        "--result_dir", str(result_dir),
-        "--max_steps", str(preset["max_steps"]),
-        "--steps_scaler", str(preset["steps_scaler"]),
-        "--save_ply",
-        "--disable_viewer",
-        "--disable_video",
-    ]
-    print(f"[{SERVICE}] train: {' '.join(cmd)}")
+    cmd, train_reg = _build_train_cmd(job_dir, preset)
+    print(f"[{SERVICE}] train: {' '.join(cmd)}  (reg: scale_reg={train_reg['scale_reg']}, "
+          f"opacity_reg={train_reg['opacity_reg']})")
     _run_cmd_streaming(cmd, log_file, cwd=trainer.parent, on_line=on_progress, timeout=JOB_TIMEOUT - 300)
 
     ply_dir = result_dir / "ply"
@@ -809,6 +865,8 @@ def _reconstruct_room(job_id: str, spec: dict[str, Any]) -> dict[str, Any]:
         t = time.time()
         last = {"t": 0.0, "pct": -1}
         total_steps = int(preset["max_steps"] * preset["steps_scaler"])
+        scale_reg, opacity_reg = _train_reg_overrides()
+        training_meta = {"scale_reg": scale_reg, "opacity_reg": opacity_reg}
 
         def on_line(line: str) -> None:
             m = re.search(r"(\d+)/(\d+)\s*\[", line)
@@ -821,11 +879,12 @@ def _reconstruct_room(job_id: str, spec: dict[str, Any]) -> dict[str, Any]:
                 last["pct"] = pct
                 last["t"] = now
                 set_stage("training", 0.32 + 0.55 * min(1.0, step / max(tot, 1)),
-                          meta={**status.get("meta", {}), "train_step": step, "train_total": tot})
+                          meta={**status.get("meta", {}), "train_step": step, "train_total": tot,
+                                "train_reg": training_meta})
 
         ply_path = _stage_train(job_dir, preset, log_dir / "train.log", on_line)
         timings["training_sec"] = round(time.time() - t, 1)
-        set_stage("exporting", 0.9)
+        set_stage("exporting", 0.9, meta={**status.get("meta", {}), "train_reg": training_meta})
 
         # 4) .ply → .splat 변환 · 결과 저장
         t = time.time()
@@ -842,7 +901,7 @@ def _reconstruct_room(job_id: str, spec: dict[str, Any]) -> dict[str, Any]:
             status="done", stage="done", progress=1.0, error=None,
             finished_at=_now_iso(), timings=timings,
             meta={**status.get("meta", {}), "gaussians": export_stats["gaussians"],
-                  "train_total": total_steps},
+                  "train_total": total_steps, "train_reg": training_meta},
             result={
                 "format": "splat",
                 "gaussians": export_stats["gaussians"],

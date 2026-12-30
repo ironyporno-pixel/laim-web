@@ -163,8 +163,10 @@ RUN cd /app \
     && which colmap \
     && cd /opt/gsplat/examples \
     && /opt/venv/bin/python -c "import simple_trainer; print('TRAINER IMPORT OK')" \
-    && /opt/venv/bin/python simple_trainer.py default --help > /dev/null \
-    && echo 'TRAINER CLI OK'
+    && /opt/venv/bin/python simple_trainer.py default --help > /tmp/trainer_help.txt \
+    && grep -q -- '--scale-reg' /tmp/trainer_help.txt \
+    && grep -q -- '--opacity-reg' /tmp/trainer_help.txt \
+    && echo 'TRAINER CLI OK (scale-reg · opacity-reg flags present)'
 
 WORKDIR /app
 EXPOSE 8000
