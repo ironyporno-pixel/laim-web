@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900" role="img" aria-label="AR로 보기">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#111315"/>
+      <stop offset="1" stop-color="#0A0B0C"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.42" r="0.55">
+      <stop offset="0" stop-color="#C8FF3E" stop-opacity="0.20"/>
+      <stop offset="0.55" stop-color="#C8FF3E" stop-opacity="0.05"/>
+      <stop offset="1" stop-color="#C8FF3E" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="line" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#D8FF6A"/>
+      <stop offset="1" stop-color="#8FCC1E"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="900" fill="url(#bg)"/>
+  <rect width="1200" height="900" fill="url(#glow)"/>
+
+  <!-- 바닥 격자 -->
+  <g stroke="#C8FF3E" stroke-opacity="0.10" stroke-width="2">
+    <path d="M120 740 H1080"/>
+    <path d="M180 790 H1020"/>
+    <path d="M260 680 H940"/>
+  </g>
+
+  <!-- 방(공간) 와이어프레임 큐브 -->
+  <g fill="none" stroke="url(#line)" stroke-width="9" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M330 470 L600 330 L870 470 L600 615 Z" fill="#C8FF3E" fill-opacity="0.07"/>
+    <path d="M330 470 L330 660 L600 805 L600 615"/>
+    <path d="M870 470 L870 660 L600 805"/>
+    <path d="M600 330 L600 380" stroke-opacity="0.55" stroke-dasharray="16 18"/>
+    <path d="M330 470 L330 660" stroke-opacity="0.9"/>
+  </g>
+
+  <!-- AR 십자 표식 -->
+  <g stroke="#C8FF3E" stroke-width="7" stroke-linecap="round">
+    <path d="M915 250 H975 M945 220 V280"/>
+  </g>
+  <circle cx="945" cy="250" r="46" fill="none" stroke="#C8FF3E" stroke-opacity="0.45" stroke-width="4"/>
+
+  <!-- 문(개구부) 표시 -->
+  <g fill="none" stroke="#D8FF6A" stroke-width="7" stroke-linecap="round" stroke-opacity="0.9">
+    <path d="M470 672 L545 712"/>
+    <path d="M470 672 L470 560"/>
+  </g>
+
+  <text x="600" y="118" text-anchor="middle" fill="#8A949C" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" font-size="30" font-weight="700" letter-spacing="8">LAIM 3D SCAN</text>
+
+  <text x="600" y="838" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" font-size="64" font-weight="800">AR로 보기</text>
+  <text x="600" y="884" text-anchor="middle" fill="#B8BEC5" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" font-size="28" font-weight="600">탭하면 실제 공간에 1:1 크기로 열려요</text>
+</svg>

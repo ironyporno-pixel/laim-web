@@ -424,3 +424,22 @@ SaladCloud GPU 컨테이너 그룹 `laim-splat-gpu`(RTX 3090 · $0.127/h)를 앱
   - 둘 다 안 되면 503 `transcribe_unavailable`. 빈 오디오 400, 12MB 초과 413, 같은 IP 5분 30회 제한.
   - ⚠️ Gemini 무료 티어는 짧은 시간에 여러 번 부르면 429(quota)가 난다 — 평소에는 Workers AI 경로가 쓰이고, 그 경로가 실패했을 때만 Gemini 로 가므로 정상 상황에서는 무료 한도를 거의 쓰지 않는다.
 - **검증**: 로컬 `wrangler pages dev`(Gemini 키만 주입 · AI 바인딩 없음)로 `/api/home/command` 입력 검증 7/7 + 자연어 의도 6건 + `/api/home/transcribe` Gemini 폴백(mp3·m4a·원시 바이트) 확인. `functions` tsc 는 기저선 `auth.ts:36` 외 0.
+
+---
+
+## 3D 스캔 USDZ 원격 공유 링크 `/s/:token` (2026-12-30 · 빌드 25)
+
+앱에서 스캔한 RoomPlan USDZ 를 D1 에 조각으로 보관하고 **추측 불가능한 토큰 링크**로만 열람한다. 받는 사람은 로그인 없이 아이폰 사파리에서 AR Quick Look 으로 실제 공간에 띄워 본다. (검색·목록에 공개되지 않는다 — noindex · Referrer-Policy no-referrer · no-store.)
+
+- **테이블**: `migrations/0027_scan_shares.sql` — `scan_shares(token PK, owner_user_id, label, total_bytes, received_bytes, total_chunks, received_chunks, state open|ready, views, created_at, updated_at)` · `scan_share_chunks(token, seq, data base64, bytes, PK(token, seq))`. `functions/_lib/scanShare.ts` 의 `ensureScanShareSchema()` 가 첫 요청에 같은 DDL 을 지연 생성(마이그레이션 파일은 기록용·멱등).
+- **크기**: 조각 786,432바이트(768KB) → base64 1,048,576글자(D1 행 2MB 한도 아래) · 최대 **60MB** · 조각 수 `ceil(bytes / 786432)`.
+- **API (로그인 = Authorization: Bearer, 본인만 · 남의 토큰은 404)**
+  - `POST /api/scans/shares` `{label?, bytes}` → `201 { ok, token, url, label, bytes, chunk_bytes, total_chunks, max_bytes }` · 토큰은 128비트 난수 32자리 hex, `url = https://laim.co.kr/s/<token>`
+  - `POST /api/scans/shares/:token/chunk?seq=N` — 본문은 원본 바이트 그대로(`application/octet-stream`, 정확히 그 조각 크기 — 마지막만 짧다). 같은 seq 재전송은 덮어쓰기(멱등). 오류 404 · 409 `share_closed` · 413 · 400
+  - `POST /api/scans/shares/:token/complete` → `200 { ok, token, url, bytes, chunks, created_at }` (조각이 모자라면 409 `share_incomplete` · 중복 호출 200 `already:true`)
+  - `GET /api/scans/shares` → 내 링크 목록(메타만) · `GET /api/scans/shares/:token` 상세 · `DELETE /api/scans/shares/:token` → 조각까지 삭제
+- **공개 (토큰만 · 로그인 불필요)**
+  - `GET /s/:token` (`functions/s/[token].ts`) — 200 HTML. `rel="ar"` 링크 `<a rel="ar" href="/s/:token/model.usdz"><img src="/img/scan-ar-poster.svg"></a>` → iOS Safari 에서 Apple AR Quick Look. 라벨은 사용자가 붙인 이름만, 사용자 정보·위치 없음. 페이지 조회수 +1.
+  - `GET /s/:token/model.usdz` (`functions/s/[token]/[file].ts`) — `Content-Type: model/vnd.usdz+zip` · `Content-Disposition: inline` · `Accept-Ranges: bytes` · 단일 Range 206 / 416 · HEAD. D1 조각을 4개씩만 읽어 `FixedLengthStream` 으로 스트림(Content-Length 유지).
+  - 없는 토큰·형식 오류·아직 ready 전 → 404 안내(HTML/텍스트).
+- **검증**: `bash tests/scan-share-runlocal.sh` — 로컬 `wrangler pages dev` + D1 로 64항목 통과 (인증 401 · 검증 400/413 · 소유자만 404 · 조각 멱등 · 미완료 409 · 공개 페이지 헤더·rel=ar·라벨·비노출 · USDZ 전체/경계/접미사 Range · HEAD · 목록 · 삭제 → 404).
