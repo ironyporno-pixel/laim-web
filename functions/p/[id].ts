@@ -234,7 +234,7 @@ export const onRequestGet = async ({ env, params }: PagesContext): Promise<Respo
   const imageUrl = `${SITE_ORIGIN}/api/share-image/${encodeURIComponent(id)}`;
 
   /* ── 구인 공고 ── */
-  if (id.startsWith('job_')) {
+  if (id.startsWith('job_') || id.startsWith('seed-job-')) {
     const job = await env.DB.prepare(
       `SELECT j.*, u.name AS owner_name, u.temp AS owner_temp, u.verified_biz AS owner_biz
          FROM jobs j JOIN users u ON u.id = j.owner_id
@@ -309,7 +309,7 @@ export const onRequestGet = async ({ env, params }: PagesContext): Promise<Respo
   }
 
   /* ── 커뮤니티 글 (장터·나눔 포함) ── */
-  if (id.startsWith('cp_')) {
+  if (id.startsWith('cp_') || id.startsWith('seed-post-')) {
     const post = await env.DB.prepare(
       `SELECT p.id, p.cat, p.anon, p.process, p.market_category, p.price, p.title, p.body, p.images_json, p.closed_at, p.created_at,
               u.name AS author_name
@@ -369,7 +369,7 @@ export const onRequestGet = async ({ env, params }: PagesContext): Promise<Respo
   }
 
   /* ── 구직글 ── */
-  if (id.startsWith('seek_')) {
+  if (id.startsWith('seek_') || id.startsWith('seed-seeker-')) {
     const s = await env.DB.prepare(
       `SELECT s.*, u.name AS u_name, u.dong AS u_dong, u.career_years AS u_career_years
          FROM seeker_posts s JOIN users u ON u.id = s.user_id

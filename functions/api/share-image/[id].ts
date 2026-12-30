@@ -33,7 +33,7 @@ export const onRequestGet = async ({ env, params }: PagesContext): Promise<Respo
   const id = String(params.id ?? '');
   let first: string | null = null;
 
-  if (id.startsWith('job_')) {
+  if (id.startsWith('job_') || id.startsWith('seed-job-')) {
     const row = await env.DB.prepare(
       `SELECT p.data_url AS data_url FROM job_photos p JOIN jobs j ON j.id = p.job_id
         WHERE p.job_id = ? AND j.deleted_at IS NULL ORDER BY p.position ASC LIMIT 1`,
@@ -41,7 +41,7 @@ export const onRequestGet = async ({ env, params }: PagesContext): Promise<Respo
       .bind(id)
       .first<{ data_url: string }>();
     first = row?.data_url ?? null;
-  } else if (id.startsWith('cp_')) {
+  } else if (id.startsWith('cp_') || id.startsWith('seed-post-')) {
     const row = await env.DB.prepare(
       'SELECT images_json FROM community_posts WHERE id = ? AND deleted_at IS NULL AND hidden_at IS NULL',
     )
