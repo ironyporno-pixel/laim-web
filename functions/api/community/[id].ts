@@ -2,6 +2,7 @@ import { optionalUser, requireUser } from '../../_lib/auth';
 import {
   COMMUNITY_SELECT,
   MARKET_CATEGORIES,
+  likedPostIds,
   toCommunityDto,
   type CommunityRow,
 } from '../../_lib/community';
@@ -42,7 +43,8 @@ export const onRequestGet = async ({ request, env, params }: PagesContext): Prom
     if (reported) throw notFound('커뮤니티 글을 찾을 수 없어요.');
   }
 
-  return json({ ok: true, post: toCommunityDto(row, viewer?.id ?? null) });
+  const liked = await likedPostIds(env.DB, viewer?.id ?? null, [row.id]);
+  return json({ ok: true, post: toCommunityDto(row, viewer?.id ?? null, liked.has(row.id)) });
 };
 
 /**
@@ -114,7 +116,8 @@ export const onRequestPatch = async ({ request, env, params }: PagesContext): Pr
     .bind(row.id)
     .first<CommunityRow>();
   if (!updated) throw notFound('커뮤니티 글을 찾을 수 없어요.');
-  return json({ ok: true, post: toCommunityDto(updated, user.id) });
+  const liked = await likedPostIds(env.DB, user.id, [updated.id]);
+  return json({ ok: true, post: toCommunityDto(updated, user.id, liked.has(updated.id)) });
 };
 
 /** DELETE /api/community/:id — 내 커뮤니티 글 삭제 (소프트 삭제: deleted_at 기록) */

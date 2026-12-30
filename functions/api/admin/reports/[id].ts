@@ -498,7 +498,7 @@ export const onRequestPatch = async ({ request, env, params }: PagesContext): Pr
     if (tpl) {
       const noticeBody = tpl.body(row.reason);
       try {
-        await noticeStmt(env.DB, row.reporter_id, 'system', tpl.title, noticeBody, now).run();
+        await noticeStmt(env.DB, row.reporter_id, 'system', tpl.title, noticeBody, now, '/safety').run();
       } catch {
         // 신고자가 탈퇴했거나 알림 기록 실패 — 상태 변경은 유지
       }

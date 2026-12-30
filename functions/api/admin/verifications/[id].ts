@@ -61,7 +61,7 @@ export const onRequestPatch = async ({ request, env, params }: PagesContext): Pr
       ? `${kindLabel} 인증이 승인됐어요.${adminNote ? ` · ${adminNote}` : ''}`
       : (adminNote ? `${kindLabel} 서류가 반려됐어요. ${adminNote}` : `${kindLabel} 서류가 반려됐어요. 서류를 다시 확인해 신청해 주세요.`);
   try {
-    statements.push(noticeStmt(env.DB, row.user_id, 'system', title, noticeBody, now));
+    statements.push(noticeStmt(env.DB, row.user_id, 'system', title, noticeBody, now, '/verify'));
   } catch {
     // 알림 기록이 실패해도 심사 결과는 저장
   }

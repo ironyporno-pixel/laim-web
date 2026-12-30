@@ -47,6 +47,7 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
       '작업을 확정했어요',
       `${job.title} · ${card.dateLabel} ${card.timeLabel}`,
       now,
+      `/room/${room.id}`,
     ),
     noticeStmt(
       env.DB,
@@ -55,6 +56,7 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
       '작업이 확정됐어요',
       `${job.title} · ${card.dateLabel} ${card.timeLabel}`,
       now,
+      `/room/${room.id}`,
     ),
   ];
   await env.DB.batch(statements);

@@ -48,8 +48,8 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
       peerAfter,
       peerId,
     ),
-    noticeStmt(env.DB, user.id, 'hired', '작업이 완료됐어요', `${job.title} · 추천 태그를 남겨 보세요`, now),
-    noticeStmt(env.DB, peerId, 'hired', '작업이 완료됐어요', `${job.title} · 추천 태그를 남겨 보세요`, now),
+    noticeStmt(env.DB, user.id, 'hired', '작업이 완료됐어요', `${job.title} · 추천 태그를 남겨 보세요`, now, `/room/${room.id}`),
+    noticeStmt(env.DB, peerId, 'hired', '작업이 완료됐어요', `${job.title} · 추천 태그를 남겨 보세요`, now, `/room/${room.id}`),
   ];
   await env.DB.batch(statements);
 

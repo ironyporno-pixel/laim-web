@@ -60,7 +60,7 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
   const noticeTitle = '1:1 문의에 답변이 도착했어요';
   const noticeBody = `‘${shortTitle}’ 문의에 답변이 등록됐어요. 앱 마이 → 1:1 문의하기에서 확인해 주세요.`;
   try {
-    await noticeStmt(db, row.user_id, 'system', noticeTitle, noticeBody, now).run();
+    await noticeStmt(db, row.user_id, 'system', noticeTitle, noticeBody, now, '/inquiry').run();
   } catch {
     // 회원이 탈퇴했거나 알림 기록 실패 — 답변 저장은 유지
   }

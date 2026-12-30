@@ -59,8 +59,8 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
       `INSERT INTO room_reads (room_id, user_id, last_read_at) VALUES (?, ?, ?)
        ON CONFLICT(room_id, user_id) DO UPDATE SET last_read_at = excluded.last_read_at`,
     ).bind(roomId, user.id, now),
-    noticeStmt(env.DB, job.owner_id, 'apply', '새 지원자가 왔어요', `${job.title} · ${user.name}`, now),
-    noticeStmt(env.DB, user.id, 'apply', '지원을 보냈어요', `${job.title} · ${owner.name}`, now),
+    noticeStmt(env.DB, job.owner_id, 'apply', '새 지원자가 왔어요', `${job.title} · ${user.name}`, now, `/room/${roomId}`),
+    noticeStmt(env.DB, user.id, 'apply', '지원을 보냈어요', `${job.title} · ${owner.name}`, now, `/room/${roomId}`),
   ];
   await env.DB.batch(statements);
 

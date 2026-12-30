@@ -56,7 +56,7 @@ export async function notifyOtherApplicantsJobClosed(
 
   const body = `${job.title} · ${job.dong}`;
   await env.DB.batch(
-    targets.map((uid) => noticeStmt(env.DB, uid, 'hired', JOB_CLOSED_NOTICE_TITLE, body, now)),
+    targets.map((uid) => noticeStmt(env.DB, uid, 'hired', JOB_CLOSED_NOTICE_TITLE, body, now, `/job/${job.id}`)),
   );
 
   await Promise.all(

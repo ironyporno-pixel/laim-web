@@ -282,6 +282,8 @@ export interface NoticeRow {
   kind: string;
   title: string;
   body: string;
+  /** 알림을 눌러 열 앱 화면 경로 (migrations/0031 · 지연 보강) */
+  link?: string | null;
   read: number;
   created_at: number;
 }

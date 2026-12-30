@@ -324,6 +324,36 @@ def main():
     tip = create_community(author, 'tip', '문틀 수평 팁 새 글', '수평계 두 번', process='목공')
     check('tip(시공 노하우) 글 201 · 익명 아님', tip.get('cat') == 'tip' and tip.get('anon') is False, str(tip))
 
+    # ── 7. 댓글 알림(link) · 좋아요 서버 저장 (2026-12-30) ─────────
+    print('\n[7] 댓글 알림 link · 좋아요 서버 저장')
+    st, js = req('GET', '/api/notices', token=author['token'])
+    cm_notice = next((n for n in js.get('notices', []) if n.get('kind') == 'community' and n.get('title') == '새 댓글이 달렸어요'), None)
+    check('댓글 알림 기록 + link 가 그 글로', cm_notice is not None and cm_notice.get('link') == f'/post/{market["id"]}', str(cm_notice))
+    st, js = req('GET', '/api/notices', token=reporter['token'])
+    own = [n for n in js.get('notices', []) if n.get('title') == '새 댓글이 달렸어요']
+    check('댓글 단 사람에게는 댓글 알림이 안 온다', len(own) == 0, str(own))
+    # 내 글에 내가 단 댓글(c2)은 알림을 만들지 않는다 — author 알림은 남이 단 댓글(c1) 몫만
+    st, js = req('GET', '/api/notices', token=author['token'])
+    mine_cm = [n for n in js.get('notices', []) if n.get('title') == '새 댓글이 달렸어요' and n.get('body', '').startswith('레이저 레벨기 팝니다 · 신고자A')]
+    self_cm = [n for n in js.get('notices', []) if n.get('title') == '새 댓글이 달렸어요' and '작성자B:' in n.get('body', '')]
+    check('남의 댓글만 알림 · 내 댓글(c2)은 알림 없음', len(mine_cm) >= 1 and len(self_cm) == 0, str(mine_cm) + ' / ' + str(self_cm))
+
+    st, js = req('POST', f'/api/community/{review["id"]}/like', token=reporter['token'])
+    check('좋아요 누름 → liked true · likes 1', st == 200 and js.get('liked') is True and js.get('likes') == 1, f'{st} {js}')
+    st, js = req('GET', f'/api/community/{review["id"]}', token=reporter['token'])
+    check('상세 DTO — 내가 누른 좋아요 liked true', js['post'].get('liked') is True and js['post'].get('likes') == 1, str(js))
+    st, js = req('GET', f'/api/community/{review["id"]}', token=author['token'])
+    check('다른 사람에겐 liked false · likes 1', js['post'].get('liked') is False and js['post'].get('likes') == 1, str(js))
+    st, js = req('GET', '/api/community', token=reporter['token'])
+    row = next((p for p in js['posts'] if p['id'] == review['id']), None)
+    check('목록 DTO — liked·likes 반영', row is not None and row.get('liked') is True and row.get('likes') == 1, str(row))
+    st, js = req('POST', f'/api/community/{review["id"]}/like', token=reporter['token'])
+    check('다시 누르면 취소 → liked false · likes 0', st == 200 and js.get('liked') is False and js.get('likes') == 0, f'{st} {js}')
+    st, js = req('POST', f'/api/community/{review["id"]}/like', token=author['token'])
+    check('작성자도 좋아요 → likes 1', st == 200 and js.get('liked') is True and js.get('likes') == 1, f'{st} {js}')
+    st, js = req('POST', '/api/community/cp_nope/like', token=author['token'])
+    check('없는 글 좋아요 404', st == 404, f'{st} {js}')
+
     print(f'\n결과: PASS {PASS} / FAIL {FAIL}')
     if FAIL:
         for f in FAILS:

@@ -1,19 +1,25 @@
 import { optionalUser, requireUser } from '../../../../_lib/auth';
 import { COMMENT_SELECT, toCommentDto, type CommunityCommentRow } from '../../../../_lib/community';
 import { json, notFound, readJson, vStr } from '../../../../_lib/http';
+import { sendPushToUser } from '../../../../_lib/push';
+import { pushSync } from '../../../../_lib/realtime';
+import { noticeStmt } from '../../../../_lib/repo';
 import { ensurePlatformSchema } from '../../../../_lib/schema';
 import type { PagesContext } from '../../../../_lib/types';
 
 interface PostLite {
   id: string;
   author_id: string;
+  title: string;
+  cat?: string | null;
+  anon?: number | null;
   deleted_at: number | null;
   hidden_at?: number | null;
 }
 
 async function loadPost(env: PagesContext['env'], id: string): Promise<PostLite> {
   const post = await env.DB.prepare(
-    'SELECT id, author_id, deleted_at, hidden_at FROM community_posts WHERE id = ?',
+    'SELECT id, author_id, title, cat, anon, deleted_at, hidden_at FROM community_posts WHERE id = ?',
   )
     .bind(id)
     .first<PostLite>();
@@ -65,19 +71,38 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
   const { user } = await requireUser(request, env.DB);
   await ensurePlatformSchema(env.DB);
   const postId = params.id;
-  await loadPost(env, postId);
+  const post = await loadPost(env, postId);
 
   const payload = await readJson(request);
   const text = vStr(payload.body, '댓글', { min: 1, max: 500 });
 
   const now = Date.now();
   const id = `cc_${crypto.randomUUID()}`;
-  await env.DB.prepare(
-    `INSERT INTO community_comments (id, post_id, author_id, body, created_at, deleted_at)
-     VALUES (?, ?, ?, ?, ?, NULL)`,
-  )
-    .bind(id, postId, user.id, text, now)
-    .run();
+  const notifyAuthor = post.author_id !== user.id;
+  const noticeTitle = '새 댓글이 달렸어요';
+  const noticeBody = `${post.title} · ${user.name}: ${text.slice(0, 60)}`;
+  const statements = [
+    env.DB.prepare(
+      `INSERT INTO community_comments (id, post_id, author_id, body, created_at, deleted_at)
+       VALUES (?, ?, ?, ?, ?, NULL)`,
+    ).bind(id, postId, user.id, text, now),
+  ];
+  if (notifyAuthor) {
+    // 글쓴이에게 알림함 기록 + 알림을 누르면 그 글로 (link: /post/:id)
+    statements.push(noticeStmt(env.DB, post.author_id, 'community', noticeTitle, noticeBody, now, `/post/${postId}`));
+  }
+  await env.DB.batch(statements);
+
+  if (notifyAuthor) {
+    await Promise.all([
+      pushSync(env, post.author_id).catch(() => {}),
+      sendPushToUser(env, post.author_id, {
+        title: noticeTitle,
+        body: noticeBody,
+        data: { type: 'comment', postId },
+      }).catch(() => {}),
+    ]);
+  }
 
   const comment = toCommentDto(
     {

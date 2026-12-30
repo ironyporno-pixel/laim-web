@@ -1022,7 +1022,7 @@ export async function notifySplatDoneOnce(env: Env, jobId: string, now: number =
     const title = '3D 스캔이 완성됐어요';
     const bodyText = '지금 열어 확인해 보세요';
     try {
-      await noticeStmt(db, ownerId, 'system', title, bodyText, now).run();
+      await noticeStmt(db, ownerId, 'system', title, bodyText, now, `/tools?tool=scan&t=${jobId}`).run();
     } catch {
       /* 알림함 기록 실패 — 푸시는 계속 */
     }

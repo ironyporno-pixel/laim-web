@@ -34,7 +34,7 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
       `INSERT INTO seeker_posts (id, user_id, process, role, title, body, pay_type, pay_amount, available, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(id, user.id, process, role, title, bodyText, payType, payAmount, available, now),
-    noticeStmt(env.DB, user.id, 'community', '구직글을 올렸어요', title, now),
+    noticeStmt(env.DB, user.id, 'community', '구직글을 올렸어요', title, now, `/seeker-detail/${id}`),
   ]);
 
   const owner = user as UserRow;

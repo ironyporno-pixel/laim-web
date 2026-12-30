@@ -117,7 +117,7 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
       `UPDATE applications SET status = CASE WHEN status = '지원완료' THEN '채팅중' ELSE status END
        WHERE id = ?`,
     ).bind(room.application_id),
-    noticeStmt(env.DB, peerId, 'chat', '새 메시지가 왔어요', `${user.name}: ${preview.slice(0, 60)}`, now),
+    noticeStmt(env.DB, peerId, 'chat', '새 메시지가 왔어요', `${user.name}: ${preview.slice(0, 60)}`, now, `/room/${room.id}`),
   ];
   await env.DB.batch(statements);
   await markRoomRead(env.DB, room.id, user.id, now);

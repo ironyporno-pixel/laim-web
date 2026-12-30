@@ -84,6 +84,7 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
       '추천 태그가 도착했어요',
       `${user.name}님이 ${job.title} 작업 후기를 남겼어요 · +${delta.toFixed(1)}°`,
       now,
+      `/room/${room.id}`,
     ),
   ];
   await env.DB.batch(statements);

@@ -71,12 +71,12 @@ export const onRequestPost = async ({ request, env, params }: PagesContext): Pro
   // 상대에게 가는 알림 · 푸시
   const peerTitle = kind === 'noshow' ? '노쇼 신고가 접수됐어요' : '작업 확정이 취소됐어요';
   const peerBody = kind === 'noshow' ? `${job.title} · 운영진 확인 후 처리돼요` : `${job.title} · 사유: ${reason}`;
-  statements.push(noticeStmt(env.DB, peerId, 'system', peerTitle, peerBody, now));
+  statements.push(noticeStmt(env.DB, peerId, 'system', peerTitle, peerBody, now, `/room/${room.id}`));
 
   // 내 쪽 알림 — 노쇼 접수 확인용
   if (kind === 'noshow') {
     statements.push(
-      noticeStmt(env.DB, user.id, 'system', '노쇼 신고를 접수했어요', `${job.title} · 운영진이 확인하면 처리돼요.`, now),
+      noticeStmt(env.DB, user.id, 'system', '노쇼 신고를 접수했어요', `${job.title} · 운영진이 확인하면 처리돼요.`, now, `/room/${room.id}`),
     );
   }
 

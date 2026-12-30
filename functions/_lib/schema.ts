@@ -135,6 +135,15 @@ const DDL: string[] = [
   'CREATE INDEX IF NOT EXISTS idx_community_comments_post ON community_comments(post_id, created_at ASC)',
   'CREATE INDEX IF NOT EXISTS idx_community_comments_author ON community_comments(author_id, created_at DESC)',
 
+  // ── 커뮤니티 좋아요 — 사람마다 글 하나에 한 번 (migrations/0032_community_likes.sql) ──
+  `CREATE TABLE IF NOT EXISTS community_likes (
+    post_id TEXT NOT NULL REFERENCES community_posts(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (post_id, user_id)
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_community_likes_user ON community_likes(user_id, created_at DESC)',
+
   // ── 현장 정보 헤드라인 (migrations/0014_info_items.sql) ──
   `CREATE TABLE IF NOT EXISTS info_items (
     id TEXT PRIMARY KEY,
@@ -238,6 +247,8 @@ export async function ensurePlatformSchema(db: D1Database): Promise<void> {
       ['hidden_at', 'INTEGER'],
       ['hidden_report_id', 'TEXT'],
     ]);
+    // 알림 — 누르면 열 앱 화면 경로 (migrations/0031)
+    await ensureColumns(db, 'notices', [['link', 'TEXT']]);
     // 댓글 — 이미 만들어진 DB 에도 안전하게 (DDL 이 먼저 만들어도 무해)
     await ensureColumns(db, 'community_comments', [
       ['deleted_at', 'INTEGER'],

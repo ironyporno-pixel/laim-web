@@ -1,6 +1,7 @@
 /** 커뮤니티 글 · 댓글 DTO 공통 도우미 */
 
 import { parseJsonArray } from './domain';
+import type { D1Database } from './types';
 
 /**
  * 커뮤니티 분류 — 앱의 CommunityKind 와 같은 값 (2026-12-30 8대 메뉴 개편)
@@ -48,7 +49,9 @@ export interface CommunityCommentRow {
 
 /** 커뮤니티 글 SELECT (댓글 수는 삭제·숨김 댓글을 뺀 실제 개수) */
 export const COMMUNITY_SELECT = `SELECT p.id, p.author_id, p.cat, p.anon, p.process, p.market_category, p.price, p.title, p.body,
-       p.images_json, p.likes, p.created_at, p.closed_at,
+       p.images_json,
+       (SELECT COUNT(*) FROM community_likes l WHERE l.post_id = p.id) AS likes,
+       p.created_at, p.closed_at,
        u.name AS author_name, u.initial AS author_initial, u.dong AS author_dong,
        u.role AS author_role, u.photo_uri AS author_photo,
        (SELECT COUNT(*) FROM community_comments c
@@ -61,7 +64,7 @@ export function anonDisplayName(process?: string | null): string {
   return p ? `익명의 ${p} 작업자` : '익명의 현장 작업자';
 }
 
-export function toCommunityDto(r: CommunityRow, viewerId: string | null) {
+export function toCommunityDto(r: CommunityRow, viewerId: string | null, liked = false) {
   const mine = viewerId ? r.author_id === viewerId : false;
   const anonymous = Number(r.anon ?? 0) === 1 && (COMMUNITY_ANON_CATS as readonly string[]).includes(r.cat);
   // 익명 글은 본인에게만 실제 이름을 보여 주고, 다른 사람에게는 작성자 정보를 내리지 않는다
@@ -83,6 +86,7 @@ export function toCommunityDto(r: CommunityRow, viewerId: string | null) {
     body: r.body,
     images: parseJsonArray(r.images_json),
     likes: r.likes,
+    liked: !!liked,
     comments: Number(r.comments_count ?? 0),
     createdAt: r.created_at,
     closed: !!r.closed_at,
@@ -111,3 +115,20 @@ export const COMMENT_SELECT = `SELECT c.id, c.post_id, c.author_id, c.body, c.cr
 
 /** 신고한 본인에게만 목록에서 숨길 때 쓰는 id 집합 (기각 제외) */
 export { reportedTargetIdSet } from './reports';
+
+/** 내가 좋아요 누른 글 id 집합 — 목록·상세 DTO 의 liked 값에 쓴다 */
+export async function likedPostIds(db: D1Database, viewerId: string | null, postIds: string[]): Promise<Set<string>> {
+  const set = new Set<string>();
+  if (!viewerId || postIds.length === 0) return set;
+  const CHUNK = 80;
+  for (let i = 0; i < postIds.length; i += CHUNK) {
+    const ids = postIds.slice(i, i + CHUNK);
+    const ph = ids.map(() => '?').join(',');
+    const res = await db
+      .prepare(`SELECT post_id FROM community_likes WHERE user_id = ? AND post_id IN (${ph})`)
+      .bind(viewerId, ...ids)
+      .all<{ post_id: string }>();
+    for (const r of res.results ?? []) set.add(r.post_id);
+  }
+  return set;
+}

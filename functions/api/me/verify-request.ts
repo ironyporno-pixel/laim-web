@@ -100,6 +100,7 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
       '인증 서류를 접수했어요',
       `${kindLabel} 서류가 접수됐어요. 운영진 확인 후 결과를 알려드려요.`,
       now,
+      '/verify',
     ),
   ]);
 

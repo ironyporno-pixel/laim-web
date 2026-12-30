@@ -575,6 +575,8 @@ export async function loadNotices(db: D1Database, userId: string, limit = 100) {
     kind: n.kind,
     title: n.title,
     body: n.body,
+    // 알림을 누르면 열 앱 화면 경로 (예: /room/room_xxx · /job/job_xxx · /post/cp_xxx)
+    link: n.link ?? null,
     createdAt: n.created_at,
     read: !!n.read,
   }));
@@ -587,10 +589,12 @@ export function noticeStmt(
   title: string,
   body: string,
   now: number,
+  /** 알림을 눌렀을 때 열 앱 화면 경로 (없으면 알림함에 머문다) */
+  link?: string | null,
 ): D1PreparedStatement {
   return db
-    .prepare('INSERT INTO notices (id, user_id, kind, title, body, read, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)')
-    .bind(`notice_${crypto.randomUUID()}`, userId, kind, title, body, now);
+    .prepare('INSERT INTO notices (id, user_id, kind, title, body, link, read, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)')
+    .bind(`notice_${crypto.randomUUID()}`, userId, kind, title, body, link ?? null, now);
 }
 
 export async function loadFavorites(db: D1Database, userId: string): Promise<string[]> {

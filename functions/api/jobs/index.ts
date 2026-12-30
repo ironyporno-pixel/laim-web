@@ -128,7 +128,7 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
         'INSERT INTO job_photos (id, job_id, position, data_url, created_at) VALUES (?, ?, ?, ?, ?)',
       ).bind(`photo_${crypto.randomUUID()}`, id, index, dataUrl, now),
     ),
-    noticeStmt(env.DB, user.id, 'job', '구인을 등록했어요', `${dongName} · ${title}`, now),
+    noticeStmt(env.DB, user.id, 'job', '구인을 등록했어요', `${dongName} · ${title}`, now, `/job/${id}`),
   ];
   await env.DB.batch(statements);
 

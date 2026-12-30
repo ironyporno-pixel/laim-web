@@ -1,5 +1,5 @@
 import { optionalUser, requireUser } from '../../_lib/auth';
-import { MARKET_CATEGORIES, COMMUNITY_CATS, COMMUNITY_ANON_CATS, COMMUNITY_SELECT, anonDisplayName, toCommunityDto, type CommunityRow } from '../../_lib/community';
+import { MARKET_CATEGORIES, COMMUNITY_CATS, COMMUNITY_ANON_CATS, COMMUNITY_SELECT, anonDisplayName, toCommunityDto, likedPostIds, type CommunityRow } from '../../_lib/community';
 import { PROCESSES } from '../../_lib/domain';
 import { badRequest, json, readJson, vEnum, vInt, vStr } from '../../_lib/http';
 import { ensurePlatformSchema } from '../../_lib/schema';
@@ -54,7 +54,9 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
     .bind(...bind)
     .all<CommunityRow>();
 
-  const posts = (results ?? []).map((r) => toCommunityDto(r, viewer?.id ?? null));
+  const rows = results ?? [];
+  const liked = await likedPostIds(env.DB, viewer?.id ?? null, rows.map((r) => r.id));
+  const posts = rows.map((r) => toCommunityDto(r, viewer?.id ?? null, liked.has(r.id)));
   return json({ ok: true, posts, count: posts.length });
 };
 
@@ -134,6 +136,7 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
         body: text,
         images,
         likes: 0,
+        liked: false,
         comments: 0,
         createdAt: now,
         closed: false,
