@@ -1,5 +1,5 @@
 import { optionalUser } from '../../_lib/auth';
-import { COMMUNITY_SELECT, toCommunityDto, type CommunityRow } from '../../_lib/community';
+import { COMMUNITY_SELECT, toCommunityDto, favoritedPostIds, type CommunityRow } from '../../_lib/community';
 import { clockLabel, parseJsonArray, round1 } from '../../_lib/domain';
 import { json, notFound } from '../../_lib/http';
 import { loadJobs, toProfile } from '../../_lib/repo';
@@ -101,7 +101,9 @@ export const onRequestGet = async ({ request, env, params }: PagesContext): Prom
   )
     .bind(user.id)
     .all<CommunityRow>();
-  const posts = (communityRes.results ?? []).map((r) => toCommunityDto(r, viewer?.id ?? null));
+  const postRows = communityRes.results ?? [];
+  const favorited = await favoritedPostIds(env.DB, viewer?.id ?? null, postRows.map((r) => r.id));
+  const posts = postRows.map((r) => toCommunityDto(r, viewer?.id ?? null, false, favorited.has(r.id)));
 
   return json({
     ok: true,

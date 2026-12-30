@@ -64,7 +64,7 @@ export function anonDisplayName(process?: string | null): string {
   return p ? `익명의 ${p} 작업자` : '익명의 현장 작업자';
 }
 
-export function toCommunityDto(r: CommunityRow, viewerId: string | null, liked = false) {
+export function toCommunityDto(r: CommunityRow, viewerId: string | null, liked = false, favorited = false) {
   const mine = viewerId ? r.author_id === viewerId : false;
   const anonymous = Number(r.anon ?? 0) === 1 && (COMMUNITY_ANON_CATS as readonly string[]).includes(r.cat);
   // 익명 글은 본인에게만 실제 이름을 보여 주고, 다른 사람에게는 작성자 정보를 내리지 않는다
@@ -87,6 +87,8 @@ export function toCommunityDto(r: CommunityRow, viewerId: string | null, liked =
     images: parseJsonArray(r.images_json),
     likes: r.likes,
     liked: !!liked,
+    // 찜(북마크) — 좋아요와 별개, 사람마다 글 하나에 한 번
+    favorited: !!favorited,
     comments: Number(r.comments_count ?? 0),
     createdAt: r.created_at,
     closed: !!r.closed_at,
@@ -126,6 +128,23 @@ export async function likedPostIds(db: D1Database, viewerId: string | null, post
     const ph = ids.map(() => '?').join(',');
     const res = await db
       .prepare(`SELECT post_id FROM community_likes WHERE user_id = ? AND post_id IN (${ph})`)
+      .bind(viewerId, ...ids)
+      .all<{ post_id: string }>();
+    for (const r of res.results ?? []) set.add(r.post_id);
+  }
+  return set;
+}
+
+/** 내가 찜한 커뮤니티 글 id 집합 — 목록·상세 DTO 의 favorited 값에 쓴다 */
+export async function favoritedPostIds(db: D1Database, viewerId: string | null, postIds: string[]): Promise<Set<string>> {
+  const set = new Set<string>();
+  if (!viewerId || postIds.length === 0) return set;
+  const CHUNK = 80;
+  for (let i = 0; i < postIds.length; i += CHUNK) {
+    const ids = postIds.slice(i, i + CHUNK);
+    const ph = ids.map(() => '?').join(',');
+    const res = await db
+      .prepare(`SELECT post_id FROM community_favorites WHERE user_id = ? AND post_id IN (${ph})`)
       .bind(viewerId, ...ids)
       .all<{ post_id: string }>();
     for (const r of res.results ?? []) set.add(r.post_id);

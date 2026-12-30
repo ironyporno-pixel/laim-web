@@ -1,7 +1,7 @@
 import { isAdminUser } from '../_lib/admin';
 import { requireUser } from '../_lib/auth';
 import { json } from '../_lib/http';
-import { loadApplications, loadJobs, loadNotices, loadRooms, loadSeekers, loadFavorites, loadSeekerFavorites, toProfile } from '../_lib/repo';
+import { loadApplications, loadJobs, loadNotices, loadRooms, loadSeekers, loadFavorites, loadSeekerFavorites, loadCommunityFavorites, toProfile } from '../_lib/repo';
 import { ensurePlatformSchema } from '../_lib/schema';
 import type { PagesContext } from '../_lib/types';
 
@@ -14,7 +14,7 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
   const db = env.DB;
   await ensurePlatformSchema(db);
 
-  const [jobs, apps, rooms, seekerPosts, notices, favorites, seekerFavorites] = await Promise.all([
+  const [jobs, apps, rooms, seekerPosts, notices, favorites, seekerFavorites, communityFavorites] = await Promise.all([
     loadJobs(db, user.id, { limit: 200 }),
     loadApplications(db, user.id),
     loadRooms(db, user.id),
@@ -22,6 +22,7 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
     loadNotices(db, user.id, 100),
     loadFavorites(db, user.id),
     loadSeekerFavorites(db, user.id),
+    loadCommunityFavorites(db, user.id),
   ]);
 
   return json({
@@ -36,5 +37,7 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
     notices,
     favorites,
     seekerFavorites,
+    // 찜한 커뮤니티 글 id (최신 찜 먼저) — 앱 내 활동 → 찜 목록
+    communityFavorites,
   });
 };

@@ -144,6 +144,15 @@ const DDL: string[] = [
   )`,
   'CREATE INDEX IF NOT EXISTS idx_community_likes_user ON community_likes(user_id, created_at DESC)',
 
+  // ── 커뮤니티 글 찜 — 좋아요와 별개의 북마크, 사람마다 글 하나에 한 번 (migrations/0035_community_favorites.sql) ──
+  `CREATE TABLE IF NOT EXISTS community_favorites (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    post_id TEXT NOT NULL REFERENCES community_posts(id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, post_id)
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_community_favorites_user ON community_favorites(user_id, created_at DESC)',
+
   // ── 구직글 찜 (migrations/0033_seeker_proposals.sql) ──
   `CREATE TABLE IF NOT EXISTS seeker_favorites (
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

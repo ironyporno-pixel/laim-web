@@ -608,6 +608,15 @@ export async function loadSeekerFavorites(db: D1Database, userId: string): Promi
   return (results ?? []).map((r) => r.seeker_id);
 }
 
+/** 커뮤니티 글 찜 — 내가 찜한 글 id (최신 순) */
+export async function loadCommunityFavorites(db: D1Database, userId: string): Promise<string[]> {
+  const { results } = await db
+    .prepare('SELECT post_id FROM community_favorites WHERE user_id = ? ORDER BY created_at DESC')
+    .bind(userId)
+    .all<{ post_id: string }>();
+  return (results ?? []).map((r) => r.post_id);
+}
+
 export async function loadFavorites(db: D1Database, userId: string): Promise<string[]> {
   const { results } = await db
     .prepare('SELECT job_id FROM favorites WHERE user_id = ? ORDER BY created_at DESC')
