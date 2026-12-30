@@ -10,10 +10,12 @@ import {
 } from '../../_lib/domain';
 import { badRequest, json, readJson, vBool, vEnum, vInt, vStr } from '../../_lib/http';
 import { getJobDto, loadJobs, noticeStmt } from '../../_lib/repo';
+import { ensurePlatformSchema } from '../../_lib/schema';
 import type { D1PreparedStatement, PagesContext } from '../../_lib/types';
 
 /** GET /api/jobs — 모집 중인 공고 목록 (로그인하면 내 공고는 마감·완료까지 포함) */
 export const onRequestGet = async ({ request, env }: PagesContext): Promise<Response> => {
+  await ensurePlatformSchema(env.DB);
   const url = new URL(request.url);
   const user = await optionalUser(request, env.DB);
 
@@ -46,6 +48,7 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
 
 /** POST /api/jobs — 구인 공고 등록 */
 export const onRequestPost = async ({ request, env }: PagesContext): Promise<Response> => {
+  await ensurePlatformSchema(env.DB);
   const { user } = await requireUser(request, env.DB);
   const body = await readJson(request);
 

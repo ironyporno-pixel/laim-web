@@ -26,6 +26,7 @@ export interface CommunityRow {
   images_json: string;
   likes: number;
   created_at: number;
+  closed_at?: number | null;
   comments_count?: number | null;
   author_name: string | null;
   author_initial: string | null;
@@ -47,7 +48,7 @@ export interface CommunityCommentRow {
 
 /** 커뮤니티 글 SELECT (댓글 수는 삭제·숨김 댓글을 뺀 실제 개수) */
 export const COMMUNITY_SELECT = `SELECT p.id, p.author_id, p.cat, p.anon, p.process, p.market_category, p.price, p.title, p.body,
-       p.images_json, p.likes, p.created_at,
+       p.images_json, p.likes, p.created_at, p.closed_at,
        u.name AS author_name, u.initial AS author_initial, u.dong AS author_dong,
        u.role AS author_role, u.photo_uri AS author_photo,
        (SELECT COUNT(*) FROM community_comments c
@@ -84,6 +85,8 @@ export function toCommunityDto(r: CommunityRow, viewerId: string | null) {
     likes: r.likes,
     comments: Number(r.comments_count ?? 0),
     createdAt: r.created_at,
+    closed: !!r.closed_at,
+    closedAt: r.closed_at ?? null,
     mine,
   };
 }

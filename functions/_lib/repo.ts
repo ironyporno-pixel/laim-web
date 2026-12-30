@@ -86,7 +86,7 @@ export interface LoadJobsOpts {
 
 export async function loadJobs(db: D1Database, viewerId: string | null, opts: LoadJobsOpts = {}) {
   const now = Date.now();
-  const where: string[] = [];
+  const where: string[] = ['j.deleted_at IS NULL'];
   const bind: unknown[] = [];
 
   if (viewerId) {
@@ -208,7 +208,7 @@ export async function getJobDto(db: D1Database, jobId: string, viewerId: string 
               u.response_rate AS owner_response,
               (SELECT COUNT(*) FROM applications a WHERE a.job_id = j.id AND a.status != '다음에') AS applicants_count
        FROM jobs j JOIN users u ON u.id = j.owner_id
-       WHERE j.id = ?`,
+       WHERE j.id = ? AND j.deleted_at IS NULL`,
     )
     .bind(jobId)
     .first<JobJoinRow>();
@@ -276,7 +276,7 @@ export async function loadApplications(db: D1Database, userId: string) {
        JOIN jobs j ON j.id = a.job_id
        JOIN users u ON u.id = a.applicant_id
        LEFT JOIN rooms r ON r.application_id = a.id
-       WHERE j.owner_id = ?
+       WHERE j.owner_id = ? AND j.deleted_at IS NULL
        ORDER BY a.created_at DESC`,
     )
     .bind(userId)

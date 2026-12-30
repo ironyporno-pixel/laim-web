@@ -216,7 +216,11 @@ export async function ensurePlatformSchema(db: D1Database): Promise<void> {
       ['cancelled_by', 'TEXT'],
     ]);
     await ensureColumns(db, 'applications', [['cancelled_at', 'INTEGER']]);
-    await ensureColumns(db, 'jobs', [['closed_notified_at', 'INTEGER']]);
+    await ensureColumns(db, 'jobs', [
+      ['closed_notified_at', 'INTEGER'],
+      // 2026-12-30 내 공고 관리 — 올린 사람이 삭제(소프트 삭제)한 시각
+      ['deleted_at', 'INTEGER'],
+    ]);
     // 커뮤니티 글 — 공정·중고장터 분류·가격, 신고 처리완료 숨김 (migrations/0020)
     await ensureColumns(db, 'community_posts', [
       ['process', 'TEXT'],
@@ -226,6 +230,8 @@ export async function ensurePlatformSchema(db: D1Database): Promise<void> {
       ['hidden_report_id', 'TEXT'],
       // 2026-12-30 커뮤니티 8대 메뉴 — 익명 글 (현장톡 · 단가·일당 · 주의·미수금)
       ['anon', 'INTEGER NOT NULL DEFAULT 0'],
+      // 2026-12-30 장터·나눔 거래완료 표시 시각 (NULL = 거래중)
+      ['closed_at', 'INTEGER'],
     ]);
     // 구직글 — 신고 처리완료 숨김
     await ensureColumns(db, 'seeker_posts', [

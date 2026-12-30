@@ -136,6 +136,7 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
         likes: 0,
         comments: 0,
         createdAt: now,
+        closed: false,
         mine: true,
       },
     },
