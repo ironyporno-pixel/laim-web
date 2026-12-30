@@ -17,6 +17,13 @@ import {
   getScanShare,
   isScanShareToken,
 } from '../_lib/scanShare';
+import {
+  bumpTourShareViews,
+  ensureTourShareSchema,
+  getTourShare,
+  type TourShareManifest,
+} from '../_lib/tourShare';
+import { renderTourViewerHtml } from '../_lib/tourViewer';
 
 function esc(s: unknown): string {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
@@ -51,6 +58,22 @@ function pageHeaders(extra: Record<string, string> = {}): Headers {
     "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
   );
   for (const [k, v] of Object.entries(extra)) headers.set(k, v);
+  return headers;
+}
+
+/** 자동 로드뷰(투어) 페이지용 헤더 — Pannellum(self) + 인라인 스크립트·스타일 허용 */
+function tourPageHeaders(): Headers {
+  const headers = new Headers();
+  headers.set('Content-Type', 'text/html; charset=utf-8');
+  headers.set('Cache-Control', 'no-store');
+  headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  headers.set('Referrer-Policy', 'no-referrer');
+  headers.set('X-Frame-Options', 'DENY');
+  headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set(
+    'Content-Security-Policy',
+    "default-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'",
+  );
   return headers;
 }
 
@@ -97,6 +120,23 @@ export const onRequestGet = async ({ env, params }: PagesContext): Promise<Respo
       title: '링크를 찾을 수 없어요',
       message: '주소가 바르지 않거나 공유가 끊긴 링크예요. 링크를 다시 받아 주세요.',
     });
+  }
+
+  // 자동 로드뷰(투어) 토큰이면 360° 뷰어 페이지로 (Pannellum · 위아래·좌우 회전 · 화살표 핫스팟)
+  await ensureTourShareSchema(env.DB);
+  const tourRow = await getTourShare(env.DB, token);
+  if (tourRow && tourRow.state === 'ready' && tourRow.spot_count > 0) {
+    let manifest: TourShareManifest | null = null;
+    try {
+      manifest = JSON.parse(tourRow.manifest) as TourShareManifest;
+    } catch {
+      manifest = null;
+    }
+    if (manifest && Array.isArray(manifest.spots) && manifest.spots.length > 0) {
+      await bumpTourShareViews(env.DB, token);
+      const title = (tourRow.label || manifest.title || '라임 자동 로드뷰').trim();
+      return new Response(renderTourViewerHtml({ token, title, manifest }), { status: 200, headers: tourPageHeaders() });
+    }
   }
 
   await ensureScanShareSchema(env.DB);
