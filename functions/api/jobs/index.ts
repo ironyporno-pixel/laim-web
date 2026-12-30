@@ -9,6 +9,7 @@ import {
   findDong,
 } from '../../_lib/domain';
 import { badRequest, json, readJson, vBool, vEnum, vInt, vStr } from '../../_lib/http';
+import { notifyAlertRulesForJob } from '../../_lib/alertMatch';
 import { getJobDto, loadJobs, noticeStmt } from '../../_lib/repo';
 import { ensurePlatformSchema } from '../../_lib/schema';
 import type { D1PreparedStatement, PagesContext } from '../../_lib/types';
@@ -131,6 +132,23 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
     noticeStmt(env.DB, user.id, 'job', '구인을 등록했어요', `${dongName} · ${title}`, now, `/job/${id}`),
   ];
   await env.DB.batch(statements);
+
+  // 키워드·공정 알림 기준에 맞는 사람들에게 알림함 + 푸시 (서버 매칭 · 실패해도 등록은 유지)
+  await notifyAlertRulesForJob(
+    env,
+    {
+      id,
+      owner_id: user.id,
+      title,
+      memo,
+      process,
+      dong: dongName,
+      lat: dong.lat + jitterLat,
+      lng: dong.lng + jitterLng,
+      start_date: startDate,
+    },
+    now,
+  );
 
   const job = await getJobDto(env.DB, id, user.id);
   return json({ ok: true, job }, 201);

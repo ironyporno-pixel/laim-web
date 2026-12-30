@@ -153,6 +153,21 @@ const DDL: string[] = [
   )`,
   'CREATE INDEX IF NOT EXISTS idx_seeker_favorites_user ON seeker_favorites(user_id, created_at DESC)',
 
+  // ── 키워드·공정 알림 기준 (migrations/0034_alert_rules.sql) ──
+  `CREATE TABLE IF NOT EXISTS alert_rules (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    scope TEXT NOT NULL DEFAULT 'jobs' CHECK (scope IN ('jobs', 'community')),
+    keyword TEXT NOT NULL DEFAULT '',
+    process TEXT NOT NULL DEFAULT '전체',
+    radius_km INTEGER NOT NULL DEFAULT 0,
+    within_days INTEGER NOT NULL DEFAULT 0,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_alert_rules_user ON alert_rules(user_id, created_at DESC)',
+  'CREATE INDEX IF NOT EXISTS idx_alert_rules_scope ON alert_rules(scope, enabled)',
+
   // ── 현장 정보 헤드라인 (migrations/0014_info_items.sql) ──
   `CREATE TABLE IF NOT EXISTS info_items (
     id TEXT PRIMARY KEY,

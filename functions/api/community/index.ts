@@ -2,6 +2,7 @@ import { optionalUser, requireUser } from '../../_lib/auth';
 import { MARKET_CATEGORIES, COMMUNITY_CATS, COMMUNITY_ANON_CATS, COMMUNITY_SELECT, anonDisplayName, toCommunityDto, likedPostIds, type CommunityRow } from '../../_lib/community';
 import { PROCESSES } from '../../_lib/domain';
 import { badRequest, json, readJson, vEnum, vInt, vStr } from '../../_lib/http';
+import { notifyAlertRulesForCommunity } from '../../_lib/alertMatch';
 import { ensurePlatformSchema } from '../../_lib/schema';
 import type { PagesContext } from '../../_lib/types';
 
@@ -115,6 +116,22 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
   )
     .bind(id, user.id, cat, anon, process, marketCategory, price, title, text, JSON.stringify(images), now)
     .run();
+
+  // 키워드·공정 알림 기준에 맞는 사람들에게 알림함 + 푸시 (서버 매칭 · 실패해도 글쓰기는 유지)
+  await notifyAlertRulesForCommunity(
+    env,
+    {
+      id,
+      author_id: user.id,
+      cat,
+      title,
+      body: text,
+      process,
+      market_category: marketCategory,
+      author_name: anon === 1 ? null : user.name,
+    },
+    now,
+  );
 
   return json(
     {

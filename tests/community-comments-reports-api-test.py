@@ -396,6 +396,50 @@ def main():
     st, js = req('POST', f'/api/seekers/{sp["id"]}/favorite', token=reporter['token'])
     check('구직글 찜 다시 누르면 해제', st == 200 and js.get('favorite') is False, f'{st} {js}')
 
+    # ── 9. 키워드·공정 알림 기준 서버 저장·매칭 (2026-12-30) ─────────
+    print('\n[9] 키워드·공정 알림 기준 서버 저장 · 매칭')
+    st, js = req('POST', '/api/alerts', {'scope': 'jobs', 'keyword': '타일', 'process': '전체', 'radiusKm': 0, 'withinDays': 0}, token=reporter['token'])
+    check('알림 기준 저장 201', st == 201 and js.get('alert', {}).get('keyword') == '타일' and js['alert'].get('enabled') is True, f'{st} {js}')
+    rule_job = js['alert']
+    st, js = req('POST', '/api/alerts', {'scope': 'community', 'keyword': '줄눈', 'process': '전체'}, token=reporter['token'])
+    rule_com = js.get('alert', {})
+    st, js = req('GET', '/api/alerts', token=reporter['token'])
+    check('내 알림 기준 목록 2개', st == 200 and len(js.get('alerts', [])) == 2, f'{st} {js}')
+    st, js = req('POST', '/api/alerts', {'scope': 'jobs', 'keyword': '', 'process': '전체'}, token=reporter['token'])
+    check('빈 기준은 400', st == 400, f'{st} {js}')
+    st, js = req('POST', '/api/jobs', {'process': '타일', 'role': '기공', 'title': '타일 시공 구합니다', 'payType': '일당', 'payAmount': 200000,
+                                       'dongName': '잠실동', 'startInDays': 1, 'site': '테스트 현장', 'memo': '타일 줄눈 작업'}, token=author['token'])
+    check('구인 등록 201 (타일)', st == 201 and js.get('job', {}).get('id'), f'{st} {js}')
+    alert_job = js['job']
+    st, js = req('GET', '/api/notices', token=reporter['token'])
+    an = next((n for n in js.get('notices', []) if n.get('title') == '알림 기준에 맞는 구인글이 올라왔어요'), None)
+    check('키워드 맞는 새 구인글 → 알림 + link', an is not None and an.get('link') == f"/job/{alert_job['id']}" and '타일 시공 구합니다' in an.get('body', ''), str(an))
+    st, js = req('GET', '/api/notices', token=author['token'])
+    check('글쓴이 본인은 기준이 맞아도 알림 없음', not any(n.get('title') == '알림 기준에 맞는 구인글이 올라왔어요' for n in js.get('notices', [])), '')
+
+    st, js = req('POST', '/api/jobs', {'process': '목공', 'role': '기공', 'title': '목공 구합니다', 'payType': '일당', 'payAmount': 200000,
+                                       'dongName': '잠실동', 'startInDays': 1, 'memo': '목공 작업'}, token=author['token'])
+    st, js = req('GET', '/api/notices', token=reporter['token'])
+    job_alerts = [n for n in js.get('notices', []) if n.get('title') == '알림 기준에 맞는 구인글이 올라왔어요']
+    check('키워드 안 맞는 공고는 알림 없음', len(job_alerts) == 1, str(job_alerts))
+
+    alert_post = create_community(author, 'tip', '욕실 줄눈 깔끔하게 하는 법', '줄눈 시공 팁입니다')
+    st, js = req('GET', '/api/notices', token=reporter['token'])
+    cn = next((n for n in js.get('notices', []) if n.get('title') == '알림 기준에 맞는 글이 올라왔어요'), None)
+    check('커뮤니티 키워드 알림 + link', cn is not None and cn.get('link') == f"/post/{alert_post['id']}", str(cn))
+
+    st, js = req('PATCH', f'/api/alerts/{rule_job["id"]}', {'enabled': False}, token=reporter['token'])
+    check('알림 기준 끄기 PATCH', st == 200 and js.get('alert', {}).get('enabled') is False, f'{st} {js}')
+    st, js = req('POST', '/api/jobs', {'process': '타일', 'role': '기공', 'title': '타일 추가 공고', 'payType': '일당', 'payAmount': 200000,
+                                       'dongName': '잠실동', 'startInDays': 1, 'memo': '타일'}, token=author['token'])
+    st, js = req('GET', '/api/notices', token=reporter['token'])
+    job_alerts = [n for n in js.get('notices', []) if n.get('title') == '알림 기준에 맞는 구인글이 올라왔어요']
+    check('끈 기준은 알림을 만들지 않는다', len(job_alerts) == 1, str(len(job_alerts)))
+    st, js = req('DELETE', f'/api/alerts/{rule_com["id"]}', token=reporter['token'])
+    check('알림 기준 삭제 200', st == 200, f'{st} {js}')
+    st, js = req('GET', '/api/alerts', token=reporter['token'])
+    check('삭제 뒤 목록 1개', len(js.get('alerts', [])) == 1, str(js))
+
     print(f'\n결과: PASS {PASS} / FAIL {FAIL}')
     if FAIL:
         for f in FAILS:
