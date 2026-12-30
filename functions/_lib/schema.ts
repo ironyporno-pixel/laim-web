@@ -224,6 +224,8 @@ export async function ensurePlatformSchema(db: D1Database): Promise<void> {
       ['price', 'INTEGER'],
       ['hidden_at', 'INTEGER'],
       ['hidden_report_id', 'TEXT'],
+      // 2026-12-30 커뮤니티 8대 메뉴 — 익명 글 (현장톡 · 단가·일당 · 주의·미수금)
+      ['anon', 'INTEGER NOT NULL DEFAULT 0'],
     ]);
     // 구직글 — 신고 처리완료 숨김
     await ensureColumns(db, 'seeker_posts', [

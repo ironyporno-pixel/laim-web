@@ -1,5 +1,5 @@
 import { optionalUser, requireUser } from '../../_lib/auth';
-import { MARKET_CATEGORIES, COMMUNITY_CATS, COMMUNITY_SELECT, toCommunityDto, type CommunityRow } from '../../_lib/community';
+import { MARKET_CATEGORIES, COMMUNITY_CATS, COMMUNITY_ANON_CATS, COMMUNITY_SELECT, anonDisplayName, toCommunityDto, type CommunityRow } from '../../_lib/community';
 import { PROCESSES } from '../../_lib/domain';
 import { badRequest, json, readJson, vEnum, vInt, vStr } from '../../_lib/http';
 import { ensurePlatformSchema } from '../../_lib/schema';
@@ -86,6 +86,9 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
     }
   }
 
+  // 익명으로 올리기 — 현장톡 · 단가·일당 · 주의·미수금에서만 허용 (다른 카테고리는 무시)
+  const anon = body.anon === true && (COMMUNITY_ANON_CATS as readonly string[]).includes(cat) ? 1 : 0;
+
   let images: string[] = [];
   if (body.images !== undefined && body.images !== null) {
     if (!Array.isArray(body.images)) throw badRequest('사진은 배열로 보내 주세요.');
@@ -105,10 +108,10 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
   const now = Date.now();
   const id = `cp_${crypto.randomUUID()}`;
   await env.DB.prepare(
-    `INSERT INTO community_posts (id, author_id, cat, process, market_category, price, title, body, images_json, likes, created_at, deleted_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, NULL)`,
+    `INSERT INTO community_posts (id, author_id, cat, anon, process, market_category, price, title, body, images_json, likes, created_at, deleted_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, NULL)`,
   )
-    .bind(id, user.id, cat, process, marketCategory, price, title, text, JSON.stringify(images), now)
+    .bind(id, user.id, cat, anon, process, marketCategory, price, title, text, JSON.stringify(images), now)
     .run();
 
   return json(
@@ -123,6 +126,7 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
         authorRole: user.role,
         authorPhoto: user.photo_uri ?? null,
         cat,
+        anon: anon === 1,
         process,
         marketCategory,
         price,

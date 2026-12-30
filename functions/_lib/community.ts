@@ -2,8 +2,14 @@
 
 import { parseJsonArray } from './domain';
 
-/** 커뮤니티 분류 — 앱의 CommunityKind 와 같은 값 (작업후기 · 기술공유 · 중고장터 · 셀프홍보) */
-export const COMMUNITY_CATS = ['review', 'tip', 'market', 'promo'] as const;
+/**
+ * 커뮤니티 분류 — 앱의 CommunityKind 와 같은 값 (2026-12-30 8대 메뉴 개편)
+ *  · review 현장톡 · pay 단가·일당 · warn 주의·미수금 · sos 현장 SOS · tip 시공 노하우 · market 장터·나눔 · promo 팀·업체 홍보
+ *  · '전체·인기'는 모아보기 피드라 글쓰기 cat 이 아니다.
+ */
+export const COMMUNITY_CATS = ['review', 'pay', 'warn', 'sos', 'tip', 'market', 'promo'] as const;
+/** 익명으로 올릴 수 있는 카테고리 — 현장톡 · 단가·일당 · 주의·미수금 */
+export const COMMUNITY_ANON_CATS = ['review', 'pay', 'warn'] as const;
 /** 중고장터 분류 — 앱의 MarketCategory 와 같은 값 */
 export const MARKET_CATEGORIES = ['남은 자재', '중고 공구', '기타'] as const;
 
@@ -11,6 +17,7 @@ export interface CommunityRow {
   id: string;
   author_id: string;
   cat: string;
+  anon?: number | null;
   process?: string | null;
   market_category?: string | null;
   price?: number | null;
@@ -39,7 +46,7 @@ export interface CommunityCommentRow {
 }
 
 /** 커뮤니티 글 SELECT (댓글 수는 삭제·숨김 댓글을 뺀 실제 개수) */
-export const COMMUNITY_SELECT = `SELECT p.id, p.author_id, p.cat, p.process, p.market_category, p.price, p.title, p.body,
+export const COMMUNITY_SELECT = `SELECT p.id, p.author_id, p.cat, p.anon, p.process, p.market_category, p.price, p.title, p.body,
        p.images_json, p.likes, p.created_at,
        u.name AS author_name, u.initial AS author_initial, u.dong AS author_dong,
        u.role AS author_role, u.photo_uri AS author_photo,
@@ -47,16 +54,27 @@ export const COMMUNITY_SELECT = `SELECT p.id, p.author_id, p.cat, p.process, p.m
          WHERE c.post_id = p.id AND c.deleted_at IS NULL AND c.hidden_at IS NULL) AS comments_count
   FROM community_posts p LEFT JOIN users u ON u.id = p.author_id`;
 
+/** 익명 글의 표시 이름 — 공정이 있으면 '익명의 ○○ 작업자', 없으면 '익명의 현장 작업자' */
+export function anonDisplayName(process?: string | null): string {
+  const p = (process ?? '').trim();
+  return p ? `익명의 ${p} 작업자` : '익명의 현장 작업자';
+}
+
 export function toCommunityDto(r: CommunityRow, viewerId: string | null) {
+  const mine = viewerId ? r.author_id === viewerId : false;
+  const anonymous = Number(r.anon ?? 0) === 1 && (COMMUNITY_ANON_CATS as readonly string[]).includes(r.cat);
+  // 익명 글은 본인에게만 실제 이름을 보여 주고, 다른 사람에게는 작성자 정보를 내리지 않는다
+  const hide = anonymous && !mine;
   return {
     id: r.id,
-    authorId: r.author_id,
-    authorName: r.author_name ?? '(탈퇴 회원)',
-    authorInitial: r.author_initial ?? '?',
-    authorDong: r.author_dong ?? '',
-    authorRole: r.author_role ?? '',
-    authorPhoto: r.author_photo ?? null,
+    authorId: hide ? null : r.author_id,
+    authorName: hide ? anonDisplayName(r.process) : r.author_name ?? '(탈퇴 회원)',
+    authorInitial: hide ? '익' : r.author_initial ?? '?',
+    authorDong: hide ? '' : r.author_dong ?? '',
+    authorRole: hide ? '' : r.author_role ?? '',
+    authorPhoto: hide ? null : r.author_photo ?? null,
     cat: r.cat,
+    anon: anonymous,
     process: r.process ?? '',
     marketCategory: r.market_category ?? '',
     price: r.price ?? null,
@@ -66,7 +84,7 @@ export function toCommunityDto(r: CommunityRow, viewerId: string | null) {
     likes: r.likes,
     comments: Number(r.comments_count ?? 0),
     createdAt: r.created_at,
-    mine: viewerId ? r.author_id === viewerId : false,
+    mine,
   };
 }
 

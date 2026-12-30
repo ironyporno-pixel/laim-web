@@ -301,6 +301,29 @@ def main():
     st, js = req('GET', f'/api/seekers/{sk1["id"]}', token=author['token'])
     check('기각 → 구직 상세 200', st == 200, f'{st} {js}')
 
+    # ── 6. 커뮤니티 8대 메뉴 — 새 분류(pay·warn·sos) + 익명 글 ─────
+    print('\n[6] 커뮤니티 8대 메뉴 · 익명 글')
+    pay = create_community(author, 'pay', '잠실권 목공 일당 얼마예요?', '요즘 시세 궁금해요', anon=True)
+    check('새 분류 pay(단가·일당) 글 201 + 익명 저장', pay.get('cat') == 'pay' and pay.get('anon') is True, str(pay))
+    st, js = req('GET', f'/api/community/{pay["id"]}', token=reporter['token'])
+    p2 = js.get('post', {})
+    check('익명 글 — 다른 사람에게 이름·계정 가림',
+          p2.get('authorName') == '익명의 현장 작업자' and p2.get('authorInitial') == '익'
+          and p2.get('authorId') is None and p2.get('anon') is True and p2.get('mine') is False, str(p2))
+    st, js = req('GET', f'/api/community/{pay["id"]}', token=author['token'])
+    p3 = js.get('post', {})
+    check('익명 글 — 본인에게는 실제 이름·내 글', p3.get('authorName') == '작성자B' and p3.get('mine') is True, str(p3))
+    st, js = req('GET', '/api/community?cat=pay', token=reporter['token'])
+    check('cat=pay 목록에 새 분류 글', st == 200 and any(p['id'] == pay['id'] for p in js.get('posts', [])), str(js)[:200])
+    st, js = req('GET', '/api/community?cat=warn', token=reporter['token'])
+    check('cat=warn 목록 200 (새 분류 허용)', st == 200 and all(p['cat'] == 'warn' for p in js.get('posts', [])), str(js)[:200])
+    sos = create_community(author, 'sos', '욕실 줄눈이 튀어요', '사진 첨부할게요', anon=True)
+    check('sos 는 익명 대상 아님 — anon 무시', sos.get('cat') == 'sos' and sos.get('anon') is False, str(sos))
+    warn = create_community(author, 'warn', '타일 잔금 3주째 미납', '연락이 안 돼요', anon=True)
+    check('warn(주의·미수금) 익명 글 201', warn.get('cat') == 'warn' and warn.get('anon') is True, str(warn))
+    tip = create_community(author, 'tip', '문틀 수평 팁 새 글', '수평계 두 번', process='목공')
+    check('tip(시공 노하우) 글 201 · 익명 아님', tip.get('cat') == 'tip' and tip.get('anon') is False, str(tip))
+
     print(f'\n결과: PASS {PASS} / FAIL {FAIL}')
     if FAIL:
         for f in FAILS:
