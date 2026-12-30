@@ -167,6 +167,7 @@ export async function loadJobs(db: D1Database, viewerId: string | null, opts: Lo
 function toJobDto(r: JobJoinRow, viewerId: string | null, now: number, photos: string[]) {
   return {
     id: r.id,
+    ownerId: r.owner_id,
     urgent: !!r.urgent,
     process: r.process,
     role: r.role,
@@ -289,6 +290,7 @@ export async function loadApplications(db: D1Database, userId: string) {
     const distanceKm = dong ? round1(haversineKm(dong.lat, dong.lng, r.job_lat, r.job_lng)) : 0;
     return {
       id: r.id,
+      userId: r.applicant_id,
       jobId: r.job_id,
       name: r.u_name,
       initial: r.u_initial,
@@ -433,6 +435,7 @@ export async function loadRooms(db: D1Database, viewerId: string, roomId?: strin
     return {
       id: room.id,
       jobId: room.job_id,
+      peerId,
       peerName: peer?.name ?? '알 수 없음',
       peerInitial: peer?.initial ?? '?',
       peerPhoto: peer?.photo_uri ?? null,
