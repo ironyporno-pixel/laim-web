@@ -36,12 +36,15 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
   ]);
 
   // 운영 현황판 추가 카드 — 정지·차단 회원 · 3D GPU · 도구 사용(오늘)
-  const [bannedUsers, blocks, splatActive, usageToday, usageTotal] = await Promise.all([
+  const [bannedUsers, blocks, splatActive, usageToday, usageTotal, inquiriesPending, inquiriesTotal] = await Promise.all([
     safeCount("SELECT COUNT(*) AS n FROM users WHERE banned_at IS NOT NULL AND (banned_until IS NULL OR banned_until > ?) AND id NOT LIKE 'seed-%'", now),
     safeCount("SELECT COUNT(*) AS n FROM user_blocks WHERE blocker_id NOT LIKE 'seed-%' AND blocked_id NOT LIKE 'seed-%'"),
     safeCount("SELECT COUNT(*) AS n FROM splat_jobs WHERE status IN ('queued', 'running')"),
     safeCount('SELECT COUNT(*) AS n FROM tool_usage WHERE created_at >= ?', kstDayStart(now)),
     safeCount('SELECT COUNT(*) AS n FROM tool_usage'),
+    // 1:1 문의함 — 아직 답변하지 않은 문의(open) · 전체 문의 (테이블은 첫 문의 때 지연 생성)
+    safeCount("SELECT COUNT(*) AS n FROM inquiries WHERE status = 'open'"),
+    safeCount('SELECT COUNT(*) AS n FROM inquiries'),
   ]);
   let splatState = 'unknown';
   let splatConfigured = false;
@@ -72,6 +75,8 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
       splatActive,
       usageToday,
       usageTotal,
+      inquiriesPending,
+      inquiriesTotal,
       adminPhone: maskPhone(admin.phone),
       serverTime: now,
     },

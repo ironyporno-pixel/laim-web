@@ -102,6 +102,8 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
 .tabs::-webkit-scrollbar{display:none}
 .tab{flex:none;min-height:46px;padding:0 16px;border-radius:999px;border:1px solid var(--line2);background:var(--panel);color:var(--ink2);font-size:15px;font-weight:800;white-space:nowrap}
 .tab.on{background:var(--lime);border-color:var(--lime);color:var(--on-lime)}
+.tab .tab-badge{display:inline-block;margin-left:6px;min-width:20px;padding:1px 6px;border-radius:999px;background:var(--danger);color:var(--bg);font-size:12px;font-weight:900;line-height:18px;text-align:center}
+.tab.on .tab-badge{background:var(--on-lime);color:var(--lime)}
 .panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 0 12px}
 .panel-head h2{margin:0;font-size:24px;letter-spacing:-.5px}
 .panel-head p{margin:2px 0 0;color:var(--ink3);font-size:14px}
@@ -307,6 +309,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       <button type="button" class="tab" data-panel="jobs">공고 관리</button>
       <button type="button" class="tab" data-panel="seekers">구직글 관리</button>
       <button type="button" class="tab" data-panel="reports">신고/분쟁함</button>
+      <button type="button" class="tab" data-panel="inquiries">1:1 문의함<span class="tab-badge" id="inqTabBadge" hidden>0</span></button>
       <button type="button" class="tab" data-panel="splat">3D·GPU</button>
       <button type="button" class="tab" data-panel="blocks">차단·정지</button>
       <button type="button" class="tab" data-panel="usage">도구 사용</button>
@@ -387,6 +390,24 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
         <button type="button" class="chip" data-rstatus="기각">기각</button>
       </div>
       <div id="reportsBody" class="list"></div>
+    </section>
+
+    <!-- 4-2. 1:1 문의함 (2026-12-30) -->
+    <section id="panel-inquiries" class="panel" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>1:1 문의함</h2>
+          <p>앱 마이 → 1:1 문의하기로 들어온 문의를 확인하고 답변합니다. 답변을 저장하면 작성자에게 앱 알림과 푸시가 가요.</p>
+        </div>
+        <button type="button" class="btn sm" data-refresh="inquiries">새로고침</button>
+      </div>
+      <div class="row" id="inquiryFilter" style="margin-bottom:12px">
+        <button type="button" class="chip on" data-istatus="">전체</button>
+        <button type="button" class="chip" data-istatus="open">답변 대기 <span id="inqChipOpen"></span></button>
+        <button type="button" class="chip" data-istatus="answered">답변 완료</button>
+        <button type="button" class="chip" data-istatus="closed">종료</button>
+      </div>
+      <div id="inquiriesBody" class="list"></div>
     </section>
 
     <!-- 5. 구직글 관리 -->
@@ -761,6 +782,14 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     </div>
   </div>
 
+  <!-- 1:1 문의 상세 · 답변 모달 -->
+  <div id="inquiryModal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="1:1 문의 상세">
+      <div class="spread"><h3>1:1 문의 상세</h3><button type="button" class="btn sm" id="inqClose">닫기</button></div>
+      <div id="inqBody" class="loading" style="margin-top:10px">불러오는 중…</div>
+    </div>
+  </div>
+
   <!-- 신고 상세 모달 -->
   <div id="reportModal" class="modal" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-label="신고 상세">
@@ -819,6 +848,10 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     reports: [],
     reportStatus: '',
     reportDetail: null,
+    inquiries: [],
+    inquiryStatus: '',
+    inquiryDetailId: null,
+    inquiryCounts: { open: 0, answered: 0, closed: 0, total: 0 },
     verifs: [],
     verifStatus: '대기',
     community: [],
@@ -965,11 +998,12 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
 
   function switchPanel(name){
     state.panel = name;
-    var panels = ['stats', 'users', 'jobs', 'seekers', 'reports', 'splat', 'blocks', 'usage', 'verifications', 'community', 'info', 'homecfg', 'quotes', 'broadcast', 'logs', 'theme'];
+    var panels = ['stats', 'users', 'jobs', 'seekers', 'reports', 'inquiries', 'splat', 'blocks', 'usage', 'verifications', 'community', 'info', 'homecfg', 'quotes', 'broadcast', 'logs', 'theme'];
     panels.forEach(function(p){
       $('panel-' + p).hidden = (p !== name);
     });
     var rm = $('reportModal'); if (rm) rm.hidden = true;
+    var iqm = $('inquiryModal'); if (iqm) iqm.hidden = true;
     var bm = $('banModal'); if (bm) bm.hidden = true;
     var im = $('infoModal'); if (im) im.hidden = true;
     var tabs = document.querySelectorAll('#tabs .tab');
@@ -979,6 +1013,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     if (name === 'jobs') loadJobs();
     if (name === 'seekers') loadSeekers();
     if (name === 'reports') loadReports();
+    if (name === 'inquiries') loadInquiries();
     if (name === 'splat') loadSplat();
     if (name === 'blocks') loadBlocks();
     if (name === 'usage') loadUsage();
@@ -1014,6 +1049,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       { k: '지원', v: s.applications, sub: '공고에 들어온 지원', cls: '', goto: 'jobs' },
       { k: '채팅방', v: s.rooms, sub: '지원 연결된 대화', cls: '', goto: '' },
       { k: '신고 대기', v: s.reportsPending, sub: '전체 신고 ' + s.reportsTotal + '건', cls: s.reportsPending > 0 ? 'alert' : '', goto: 'reports' },
+      { k: '1:1 문의 대기', v: (s.inquiriesPending || 0), sub: '전체 문의 ' + (s.inquiriesTotal || 0) + '건', cls: (s.inquiriesPending || 0) > 0 ? 'alert' : '', goto: 'inquiries' },
       { k: '3D GPU', v: splatStateLabel(s.splatState), sub: '진행 중 ' + (s.splatActive || 0) + '건 · ' + (s.splatConfigured ? '자동 전원' : '설정 없음'), cls: s.splatState === 'failed' ? 'alert' : '', goto: 'splat' },
       { k: '정지 · 차단', v: (s.bannedUsers || 0), sub: '회원 간 차단 ' + (s.blocks || 0) + '건', cls: (s.bannedUsers || 0) > 0 ? 'alert' : '', goto: 'blocks' },
       { k: '도구 사용 오늘', v: (s.usageToday || 0), sub: '누적 ' + (s.usageTotal || 0) + '회', cls: '', goto: 'usage' }
@@ -1029,6 +1065,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       '<button type="button" class="btn sm" data-goto="theme">스킨 바꾸기</button></div></div>';
     $('statsBody').className = '';
     $('statsBody').innerHTML = html;
+    updateInqBadge(s.inquiriesPending || 0);
   }
 
   function splatStateLabel(state){
@@ -1571,6 +1608,104 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       loadSeekers();
       loadStats();
     }).catch(function(err){ toast((err && err.message) || '삭제하지 못했어요'); });
+  }
+
+  /* ---------- 1:1 문의함 (2026-12-30 · 앱 마이 → '1:1 문의하기') ---------- */
+  function updateInqBadge(n){
+    var c = Number(n) || 0;
+    var b = $('inqTabBadge');
+    if (b) { b.textContent = c > 99 ? '99+' : String(c); b.hidden = c <= 0; }
+    var chip = $('inqChipOpen');
+    if (chip) chip.textContent = c > 0 ? ' ' + c : '';
+  }
+  function inquiryStatusCls(st){
+    if (st === 'open') return 'danger';
+    if (st === 'answered') return 'ok';
+    return '';
+  }
+  function loadInquiries(){
+    $('inquiriesBody').innerHTML = '<div class="loading">불러오는 중…</div>';
+    var qs = state.inquiryStatus ? ('?status=' + encodeURIComponent(state.inquiryStatus)) : '';
+    return api('/admin/inquiries' + qs).then(function(res){
+      state.inquiries = res.inquiries || [];
+      state.inquiryCounts = res.counts || { open: 0, answered: 0, closed: 0, total: 0 };
+      updateInqBadge(state.inquiryCounts.open);
+      renderInquiries();
+    }).catch(function(err){ handleApiError(err, 'inquiriesBody'); });
+  }
+  function renderInquiries(){
+    var list = state.inquiries || [];
+    var c = state.inquiryCounts || {};
+    var summary = '<div class="meta small muted" style="margin-bottom:8px">답변 대기 ' + esc(c.open || 0) + '건 · 답변 완료 ' + esc(c.answered || 0) + '건 · 종료 ' + esc(c.closed || 0) + '건 · 전체 ' + esc(c.total || 0) + '건</div>';
+    if (!list.length) {
+      $('inquiriesBody').innerHTML = summary + '<div class="empty">' + (state.inquiryStatus ? '이 상태의 문의가 없어요.' : '아직 들어온 1:1 문의가 없어요.') + '</div>';
+      return;
+    }
+    $('inquiriesBody').innerHTML = summary + list.map(function(q){
+      var preview = q.body || '';
+      if (preview.length > 160) preview = preview.slice(0, 160) + '…';
+      return '<div class="item">' +
+        '<div class="spread"><div class="title">' + esc(q.title) + ' <span class="muted small" style="font-weight:600">· ' + esc(q.category) + '</span></div>' +
+        '<span class="chip ' + inquiryStatusCls(q.status) + '">' + esc(q.statusLabel || q.status) + '</span></div>' +
+        '<div class="detail">' + esc(preview || '내용 없음') + '</div>' +
+        '<div class="meta">' + esc(q.userName) + ' · ' + esc(fmtDate(q.createdAt)) + (q.adminReply ? ' · 답변 ' + esc(fmtDate(q.repliedAt)) : '') + ' · ' + esc(q.id) + '</div>' +
+        '<div class="actions"><button type="button" class="btn sm primary" data-idetail="' + esc(q.id) + '">' + (q.status === 'open' ? '답변하기' : '열어 보기') + '</button></div></div>';
+    }).join('');
+  }
+  function openInquiryDetail(id){
+    var q = null;
+    for (var i = 0; i < state.inquiries.length; i++) if (state.inquiries[i].id === id) q = state.inquiries[i];
+    if (!q) { closeInquiryModal(); return; }
+    state.inquiryDetailId = id;
+    $('inquiryModal').hidden = false;
+    renderInquiryDetail(q);
+  }
+  function closeInquiryModal(){
+    $('inquiryModal').hidden = true;
+    state.inquiryDetailId = null;
+  }
+  function renderInquiryDetail(q){
+    var html = '';
+    html += '<div class="spread"><div class="title" style="font-size:18px;font-weight:800">' + esc(q.title) + '</div>' +
+      '<span class="chip ' + inquiryStatusCls(q.status) + '">' + esc(q.statusLabel || q.status) + '</span></div>';
+    html += '<div class="meta small muted" style="margin-top:4px">' + esc(q.category) + ' · 문의자 ' + esc(q.userName) + (q.userPhone ? ' (' + esc(q.userPhone) + ')' : '') + ' · 접수 ' + esc(fmtDate(q.createdAt)) + ' · ' + esc(q.id) + '</div>';
+    html += '<div class="subhead">문의 내용</div>';
+    html += '<div class="detail" style="font-size:15px;color:var(--ink2);white-space:pre-wrap;word-break:break-word">' + esc(q.body || '내용 없음') + '</div>';
+    if (q.contactNote) html += '<div class="meta small muted" style="margin-top:8px">연락처 메모: ' + esc(q.contactNote) + '</div>';
+    if (q.adminReply) {
+      html += '<div class="subhead">보낸 답변 <span class="muted small" style="font-weight:600">· ' + esc(fmtDate(q.repliedAt)) + '</span></div>';
+      html += '<div class="msg mine">' + esc(q.adminReply) + '</div>';
+    }
+    html += '<div class="subhead">' + (q.adminReply ? '답변 고치기' : '답변 쓰기') + '</div>';
+    html += '<textarea id="inqReplyInput" maxlength="3000" placeholder="고객에게 보낼 답변을 적어 주세요. 저장하면 작성자에게 앱 알림과 푸시가 가요.">' + esc(q.adminReply || '') + '</textarea>';
+    html += '<div class="row" style="margin-top:12px">';
+    html += '<button type="button" class="btn primary" data-iqact="reply" data-iqid="' + esc(q.id) + '">' + (q.adminReply ? '답변 저장' : '답변 보내기') + '</button>';
+    if (q.status !== 'closed') html += '<button type="button" class="btn sm" data-iqact="close" data-iqid="' + esc(q.id) + '">문의 종료</button>';
+    else html += '<button type="button" class="btn sm" data-iqact="reopen" data-iqid="' + esc(q.id) + '">다시 열기</button>';
+    html += '</div><div id="inqErr" class="login-err" hidden></div>';
+    $('inqBody').className = '';
+    $('inqBody').innerHTML = html;
+  }
+  function refreshAfterInquiry(id){
+    return loadInquiries().then(function(){
+      if (state.inquiryDetailId === id) openInquiryDetail(id);
+      loadStats();
+    });
+  }
+  function submitInquiryReply(id){
+    var el = $('inqReplyInput');
+    var reply = el ? String(el.value || '').trim() : '';
+    if (reply.length < 2) { toast('답변 내용을 입력해 주세요'); if (el) el.focus(); return; }
+    api('/admin/inquiries/' + encodeURIComponent(id) + '/reply', { method: 'POST', body: { reply: reply } }).then(function(){
+      toast('답변을 저장하고 작성자에게 알림을 보냈어요');
+      refreshAfterInquiry(id);
+    }).catch(function(err){ toast((err && err.message) || '답변을 저장하지 못했어요'); });
+  }
+  function patchInquiry(id, status){
+    api('/admin/inquiries/' + encodeURIComponent(id), { method: 'PATCH', body: { status: status } }).then(function(){
+      toast(status === 'closed' ? '문의를 종료했어요' : '다시 답변 대기로 열었어요');
+      refreshAfterInquiry(id);
+    }).catch(function(err){ toast((err && err.message) || '상태를 바꾸지 못했어요'); });
   }
 
   /* ---------- 신고/분쟁함 ---------- */
@@ -2824,7 +2959,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
   });
 
   document.addEventListener('click', function(e){
-    var t = e.target && e.target.closest ? e.target.closest('[data-refresh],[data-goto],[data-user],[data-job],[data-report],[data-rstatus],[data-skin],[data-seeker],[data-verif],[data-vstatus],[data-post],[data-rdetail],[data-banopen],[data-rbanunban],[data-info],[data-iact],[data-infocat],[data-infostatus],[data-hcact],[data-hcstyle],[data-splatjob],[data-blockunblock],[data-blockunban],[data-blockview]') : null;
+    var t = e.target && e.target.closest ? e.target.closest('[data-refresh],[data-goto],[data-user],[data-job],[data-report],[data-rstatus],[data-skin],[data-seeker],[data-verif],[data-vstatus],[data-post],[data-rdetail],[data-banopen],[data-rbanunban],[data-info],[data-iact],[data-infocat],[data-infostatus],[data-hcact],[data-hcstyle],[data-splatjob],[data-blockunblock],[data-blockunban],[data-blockview],[data-istatus],[data-idetail],[data-iqact]') : null;
     if (!t) return;
     if (t.hasAttribute('data-refresh')) {
       var r = t.getAttribute('data-refresh');
@@ -2833,6 +2968,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       if (r === 'jobs') loadJobs();
       if (r === 'seekers') loadSeekers();
       if (r === 'reports') loadReports();
+      if (r === 'inquiries') loadInquiries();
       if (r === 'splat') loadSplat();
       if (r === 'blocks') loadBlocks();
       if (r === 'usage') loadUsage();
@@ -2907,6 +3043,22 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       return;
     }
     if (t.hasAttribute('data-rdetail')) { openReportDetail(t.getAttribute('data-rdetail')); return; }
+    if (t.hasAttribute('data-istatus')) {
+      state.inquiryStatus = t.getAttribute('data-istatus') || '';
+      var ichips = document.querySelectorAll('#inquiryFilter .chip');
+      for (var k = 0; k < ichips.length; k++) ichips[k].classList.toggle('on', ichips[k].getAttribute('data-istatus') === state.inquiryStatus);
+      loadInquiries();
+      return;
+    }
+    if (t.hasAttribute('data-idetail')) { openInquiryDetail(t.getAttribute('data-idetail')); return; }
+    if (t.hasAttribute('data-iqact')) {
+      var iqact = t.getAttribute('data-iqact');
+      var iqid = t.getAttribute('data-iqid');
+      if (iqact === 'reply') submitInquiryReply(iqid);
+      else if (iqact === 'close') patchInquiry(iqid, 'closed');
+      else if (iqact === 'reopen') patchInquiry(iqid, 'open');
+      return;
+    }
     if (t.hasAttribute('data-banopen')) {
       openBanModal(t.getAttribute('data-banopen'), t.getAttribute('data-banname') || '', 'report');
       return;
@@ -2943,6 +3095,8 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
   $('banModal').addEventListener('click', function(e){ if (e.target === $('banModal')) closeBanModal(); });
   $('rdClose').addEventListener('click', closeReportModal);
   $('reportModal').addEventListener('click', function(e){ if (e.target === $('reportModal')) closeReportModal(); });
+  $('inqClose').addEventListener('click', closeInquiryModal);
+  $('inquiryModal').addEventListener('click', function(e){ if (e.target === $('inquiryModal')) closeInquiryModal(); });
   $('infoAddBtn').addEventListener('click', function(){ openInfoModal(null); });
   $('infoModalClose').addEventListener('click', closeInfoModal);
   $('infoModal').addEventListener('click', function(e){ if (e.target === $('infoModal')) closeInfoModal(); });
@@ -2976,6 +3130,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     if (e.key !== 'Escape') return;
     if (!$('banModal').hidden) closeBanModal();
     if (!$('reportModal').hidden) closeReportModal();
+    if (!$('inquiryModal').hidden) closeInquiryModal();
   });
 
   $('splatStopBtn').addEventListener('click', stopSplatServer);

@@ -443,3 +443,22 @@ SaladCloud GPU 컨테이너 그룹 `laim-splat-gpu`(RTX 3090 · $0.127/h)를 앱
   - `GET /s/:token/model.usdz` (`functions/s/[token]/[file].ts`) — `Content-Type: model/vnd.usdz+zip` · `Content-Disposition: inline` · `Accept-Ranges: bytes` · 단일 Range 206 / 416 · HEAD. D1 조각을 4개씩만 읽어 `FixedLengthStream` 으로 스트림(Content-Length 유지).
   - 없는 토큰·형식 오류·아직 ready 전 → 404 안내(HTML/텍스트).
 - **검증**: `bash tests/scan-share-runlocal.sh` — 로컬 `wrangler pages dev` + D1 로 64항목 통과 (인증 401 · 검증 400/413 · 소유자만 404 · 조각 멱등 · 미완료 409 · 공개 페이지 헤더·rel=ar·라벨·비노출 · USDZ 전체/경계/접미사 Range · HEAD · 목록 · 삭제 → 404).
+
+---
+
+## 1:1 문의함 — 문의하기 폼 + 답변함 (2026-12-30 · JS/OTA)
+
+앱 마이 → '1:1 문의하기'로 들어온 문의를 운영 콘솔 '1:1 문의함'에서 확인하고 답변한다. 답변을 저장하면 작성자에게 앱 알림(notices)과 푸시(`type: 'inquiry'`)가 간다.
+
+- **테이블**: `migrations/0028_inquiries.sql` — `inquiries(id PK, user_id, category, title, body, contact_note, status open|answered|closed, admin_reply, replied_at, created_at, updated_at)` · 인덱스 `(user_id, created_at DESC)` · `(status, created_at DESC)` · `(created_at DESC)`. ※ 0027 은 빌드 25 `scan_shares` 가 사용. `functions/_lib/inquiries.ts` 의 `ensureInquiriesSchema()` 가 첫 요청에 같은 DDL 을 지연 생성(이 파일은 기록용·멱등).
+- **유형 4종**: `계정/로그인` · `공고/지원` · `오류/버그` · `제안/기타` · 제목 2~100자 · 내용 2~2000자 · 연락처 메모 200자(선택) · 답변 2~3000자.
+- **사용자 API (로그인 = Authorization: Bearer, 본인만)**
+  - `POST /api/inquiries` `{ category, title, body, contactNote? }` → `201 { ok, inquiry }` (상태 `open`)
+  - `GET /api/inquiries/mine` → `{ ok, inquiries, count, openCount }` — 내 문의 최신 순 50건 · `adminReply` · `repliedAt` · `statusLabel`(답변 대기/답변 완료/종료). 회원 id · 연락처 메모는 내려주지 않는다.
+- **관리자 API (`requireAdmin` 가드 그대로)**
+  - `GET /api/admin/inquiries?status=open|answered|closed` → `{ ok, inquiries, count, counts: { open, answered, closed, total } }` — 답변 대기 먼저, 그다음 최신순 · 회원 이름/전화 · 연락처 메모 포함
+  - `POST /api/admin/inquiries/:id/reply` `{ reply }` → 상태 `answered` · `replied_at` · 작성자에게 `notices` 알림과 푸시(`data.type: 'inquiry'`) · `admin_logs` `inquiry.reply`
+  - `PATCH /api/admin/inquiries/:id` `{ status }` — `closed`(종료) · `open`(다시 열기) · `answered`(답변이 이미 있을 때만)
+  - `GET /api/admin/stats` 에 `inquiriesPending` · `inquiriesTotal` 추가
+- **운영 콘솔** `/ops-k9m2/` — **`1:1 문의함`** 탭(미답변 배지) · 필터 칩(전체/답변 대기/답변 완료/종료) · 문의 목록 · 상세 모달(문의 내용 · 연락처 메모 · 보낸 답변 · 답변 입력/저장 · 문의 종료/다시 열기) · 현황판 '1:1 문의 대기' 카드.
+- **검증**: `bash tests/inquiries-runlocal.sh` — 로컬 `wrangler pages dev` + D1 로 **61/61** 통과(인증 401 · 관리자 403 · 검증 400 · 등록 201 · 내 문의 분리 · 관리자 필터/건수 · 답변 저장/알림/admin_logs · 종료/다시 열기 · 현황판). `node --test tests/inquiries-unit.test.mjs` 7/7 · functions tsc 기저선 `auth.ts:36` 외 0.
