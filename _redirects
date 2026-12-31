@@ -38,6 +38,8 @@
 # 동적 라우트
 /app/job/:id              /app/  200
 /app/job/:id/             /app/  200
+/app/user/:id             /app/  200
+/app/user/:id/            /app/  200
 /app/applicants/:jobId    /app/  200
 /app/applicants/:jobId/   /app/  200
 /app/room/:roomId         /app/  200
