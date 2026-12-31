@@ -117,8 +117,9 @@ def main():
     check('seed-u-21 200', st == 200, f'{st}')
     check('seed-u-21 김서윤 · 도배 · 기공', p.get('name') == '김서윤' and '도배' in p.get('processes', []) and p.get('role') == '기공', str(p)[:200])
     check('seed-u-21 mine=false', body.get('mine') is False, str(body.get('mine')))
-    check('seed-u-21 받은 후기 1건', len(body.get('reviews', [])) == 1 and body['reviews'][0].get('jobTitle') == '잠실 아파트 24평 도배', str(body.get('reviews'))[:200])
-    check('counts.reviews = 1', body.get('counts', {}).get('reviews') == 1, str(body.get('counts')))
+    check('seed-u-21 받은 후기 2건', len(body.get('reviews', [])) == 2 and body['reviews'][0].get('jobTitle') == '가락 상가 20평 도배·필름', str(body.get('reviews'))[:200])
+    check('counts.reviews = 2', body.get('counts', {}).get('reviews') == 2, str(body.get('counts')))
+    check('counts.seekerPosts = 1 · counts.posts = 1', body.get('counts', {}).get('seekerPosts') == 1 and body.get('counts', {}).get('posts') == 1, str(body.get('counts')))
     check('seed-u-21 은 공고 0 (남에게는 모집중만)', isinstance(body.get('counts', {}).get('jobs'), int), str(body.get('counts')))
 
     # 3) 신규 업체 대표(여성) 프로필 — 구직글 + userId
@@ -129,6 +130,8 @@ def main():
     check('seed-co-12 소개글에 대표 이름', '장은희' in (p.get('bio') or ''), str(p.get('bio')))
     check('seed-co-12 구직글에 userId', len(sp) >= 1 and sp[0].get('userId') == 'seed-co-12', str(sp)[:200])
     check('seed-co-12 counts.seekerPosts = 1', body.get('counts', {}).get('seekerPosts') == 1, str(body.get('counts')))
+    st2, b2 = req('GET', '/api/users/seed-co-11')
+    check('seed-co-11 공고 2건 · 후기 1건 · 구직글 1건 · 글 1건', st2 == 200 and b2.get('counts') == {'reviews': 1, 'jobs': 2, 'seekerPosts': 1, 'posts': 1}, str(b2.get('counts')) if st2 == 200 else str(st2))
 
     # 4) 일반 커뮤니티 글은 보이고, 익명 글은 남의 프로필에 안 나온다
     st, body = req('GET', '/api/users/seed-u-24')
