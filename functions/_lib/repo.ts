@@ -509,6 +509,8 @@ type SeekerJoinRow = SeekerPostRow & {
 function toSeekerDto(r: SeekerJoinRow, viewerId: string | null) {
   return {
     id: r.id,
+    // 작성자 계정 id — 구직자 카드·상세에서 공개 프로필(/user/:id)로 들어갈 때 쓴다
+    userId: r.user_id,
     name: r.u_name,
     initial: r.u_initial,
     dong: r.u_dong,
