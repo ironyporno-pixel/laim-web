@@ -3,6 +3,16 @@ import { COMMUNITY_SELECT, toCommunityDto, favoritedPostIds, type CommunityRow }
 import { clockLabel, parseJsonArray, round1 } from '../../_lib/domain';
 import { json, notFound } from '../../_lib/http';
 import { loadJobs, toProfile } from '../../_lib/repo';
+import {
+  PORTFOLIO_PAGE_SIZE,
+  countReviewTags,
+  getProfileMeta,
+  parseSelfProjectJson,
+  parseSpecialties,
+  ratingFromProfile,
+  toPortfolioDto,
+  type PortfolioRow,
+} from '../../_lib/profilePage';
 import { ensurePlatformSchema } from '../../_lib/schema';
 import type { PagesContext, ReviewRow, SeekerPostRow, UserRow } from '../../_lib/types';
 
@@ -19,6 +29,11 @@ interface SeekerJoinRow extends SeekerPostRow {
  * GET /api/users/:id — 공개 프로필 (2026-12-30 상대 공개 프로필)
  *  · :id = 'me' 면 로그인한 본인 (마이 카드 → 내 프로필 미리 보기)
  *  · 프로필(신뢰도·등급 지표·인증 배지) + 받은 후기 + 올린 공고·구직글·커뮤니티 글
+ *
+ *  2026-12-31 개인 프로필 페이지 v2 — 아래를 더 내려준다(기존 필드는 그대로)
+ *  · coverUrl · headline · specialties · selfProject — user_profile_meta
+ *  · portfolioItems(정렬순 · 기본 12개씩, ?portfolioOffset= 로 이어 보기) · counts.portfolio
+ *  · reviewTagCounts(받은 평판 태그별 집계) · rating(후기 없으면 null) · reactions(받은 공감·스크랩 합계)
  */
 export const onRequestGet = async ({ request, env, params }: PagesContext): Promise<Response> => {
   await ensurePlatformSchema(env.DB);
@@ -134,14 +149,69 @@ export const onRequestGet = async ({ request, env, params }: PagesContext): Prom
     ),
   ]);
 
+  // ── 프로필 페이지 v2: 커버·소개·시공 분야·셀프 공사 기록·포트폴리오·평판 집계 ──
+  const meta = await getProfileMeta(env.DB, user.id);
+  const url = new URL(request.url);
+  const pfOffset = Math.max(0, Math.floor(Number(url.searchParams.get('portfolioOffset') ?? '0') || 0));
+  const pfLimitRaw = Number(url.searchParams.get('portfolioLimit') ?? String(PORTFOLIO_PAGE_SIZE));
+  const pfLimit = Math.min(Math.max(Number.isFinite(pfLimitRaw) ? Math.floor(pfLimitRaw) : PORTFOLIO_PAGE_SIZE, 1), 24);
+  const portfolioCountRow = await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM user_portfolio_items WHERE user_id = ? AND deleted_at IS NULL',
+  )
+    .bind(user.id)
+    .first<{ n: number }>();
+  const portfolioCount = Number(portfolioCountRow?.n ?? 0);
+  const portfolioRes = await env.DB.prepare(
+    `SELECT * FROM user_portfolio_items
+      WHERE user_id = ? AND deleted_at IS NULL
+      ORDER BY sort_order ASC, created_at DESC
+      LIMIT ? OFFSET ?`,
+  )
+    .bind(user.id, pfLimit, pfOffset)
+    .all<PortfolioRow>();
+  const portfolioItems = (portfolioRes.results ?? []).map(toPortfolioDto);
+
+  // 받은 평판 태그 집계 — 후기 전체(목록은 최신 20건만 내리지만 집계는 전부)
+  const tagRes = await env.DB.prepare('SELECT tags FROM reviews WHERE reviewee_id = ?')
+    .bind(user.id)
+    .all<{ tags: string }>();
+  const reviewTagCounts = countReviewTags((tagRes.results ?? []).map((r) => parseJsonArray(r.tags)));
+  const rating = ratingFromProfile(user.temp, reviewCount, user.no_shows);
+
+  // 받은 반응 — 이 사람이 올린 커뮤니티 글(공개 범위 그대로: 삭제·숨김·익명 글 제외)의 좋아요 합계 · 찜 합계
+  const [helpfulRow, scrapRow] = await Promise.all([
+    env.DB.prepare(
+      'SELECT COALESCE(SUM(likes), 0) AS n FROM community_posts WHERE author_id = ? AND deleted_at IS NULL AND hidden_at IS NULL AND COALESCE(anon, 0) = 0',
+    )
+      .bind(user.id)
+      .first<{ n: number }>(),
+    env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM community_favorites f JOIN community_posts p ON p.id = f.post_id
+        WHERE p.author_id = ? AND p.deleted_at IS NULL AND p.hidden_at IS NULL AND COALESCE(p.anon, 0) = 0`,
+    )
+      .bind(user.id)
+      .first<{ n: number }>(),
+  ]);
+
   return json({
     ok: true,
     mine,
     profile: { ...toProfile(user, false), userId: user.id, createdAt: user.created_at },
-    counts: { reviews: reviewCount, jobs: jobCount, seekerPosts: seekerCount, posts: postCount },
+    counts: { reviews: reviewCount, jobs: jobCount, seekerPosts: seekerCount, posts: postCount, portfolio: portfolioCount },
     reviews,
     jobs,
     seekerPosts,
     posts,
+    // 프로필 페이지 v2
+    coverUrl: meta?.cover_url ?? null,
+    headline: meta?.headline ?? '',
+    specialties: parseSpecialties(meta?.specialties_json),
+    selfProject: parseSelfProjectJson(meta?.self_project_json),
+    portfolioItems,
+    portfolioOffset: pfOffset,
+    portfolioHasMore: pfOffset + portfolioItems.length < portfolioCount,
+    reviewTagCounts,
+    rating,
+    reactions: { helpful: Number(helpfulRow?.n ?? 0), scrap: Number(scrapRow?.n ?? 0) },
   });
 };

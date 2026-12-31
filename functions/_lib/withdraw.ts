@@ -147,6 +147,9 @@ export async function purgeWithdrawal(
     db.prepare('DELETE FROM oauth_identities WHERE user_id = ?').bind(wd.user_id),
     db.prepare('DELETE FROM withdraw_tickets WHERE withdrawal_id = ?').bind(wd.id),
     db.prepare('DELETE FROM phone_otps WHERE phone = ?').bind(phone || `wd:${wd.user_id}`),
+    // 개인 프로필 페이지 v2 (0038) — 프로필 꾸미기·포트폴리오도 함께 파기
+    db.prepare('DELETE FROM user_portfolio_items WHERE user_id = ?').bind(wd.user_id),
+    db.prepare('DELETE FROM user_profile_meta WHERE user_id = ?').bind(wd.user_id),
     db.prepare('DELETE FROM users WHERE id = ?').bind(wd.user_id),
     db
       .prepare(`UPDATE member_withdrawals SET status = 'purged', name = NULL, phone = NULL, resolved_at = ?, note = ? WHERE id = ?`)

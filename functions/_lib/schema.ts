@@ -266,6 +266,30 @@ const DDL: string[] = [
     expires_at INTEGER NOT NULL
   )`,
   'CREATE INDEX IF NOT EXISTS idx_oauth_tickets_expires ON oauth_tickets(expires_at)',
+
+  // ── 개인 프로필 페이지 v2 (migrations/0038_profile_page_v2.sql) ──
+  `CREATE TABLE IF NOT EXISTS user_profile_meta (
+    user_id TEXT PRIMARY KEY,
+    cover_url TEXT,
+    headline TEXT NOT NULL DEFAULT '',
+    specialties_json TEXT NOT NULL DEFAULT '[]',
+    self_project_json TEXT NOT NULL DEFAULT '{}',
+    updated_at INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  )`,
+  `CREATE TABLE IF NOT EXISTS user_portfolio_items (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    caption TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT '',
+    image_url TEXT NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    deleted_at INTEGER,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_user_portfolio_items_user ON user_portfolio_items(user_id, deleted_at, sort_order, created_at DESC)',
 ];
 
 /** 확장 스키마 보강 — 격리 프로세스당 한 번만 실제로 확인한다 */
