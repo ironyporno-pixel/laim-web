@@ -96,6 +96,11 @@ export async function loadJobs(db: D1Database, viewerId: string | null, opts: Lo
       `(j.status = ? OR j.owner_id = ? OR EXISTS (SELECT 1 FROM applications a2 WHERE a2.job_id = j.id AND a2.applicant_id = ?))`,
     );
     bind.push('모집중', viewerId, viewerId);
+    // 차단(양방향)된 사람이 올린 공고는 목록에서 숨긴다 — 내 공고는 그대로 보인다
+    where.push(
+      `(j.owner_id = ? OR NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = j.owner_id) OR (b.blocked_id = ? AND b.blocker_id = j.owner_id)))`,
+    );
+    bind.push(viewerId, viewerId, viewerId);
   } else {
     where.push('j.status = ?');
     bind.push('모집중');
@@ -334,11 +339,33 @@ export async function getApplicationDtoForApplicant(db: D1Database, applicationI
 
 /* ───────────── 채팅방 · 메시지 ───────────── */
 
+/**
+ * 두 회원 사이에 차단(user_blocks)이 어느 방향으로든 있는지 — 채팅·공고 필터에 쓴다
+ */
+export async function isBlockedBetween(db: D1Database, a: string, b: string): Promise<boolean> {
+  if (!a || !b || a === b) return false;
+  const row = await db
+    .prepare(
+      'SELECT 1 AS x FROM user_blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?) LIMIT 1',
+    )
+    .bind(a, b, b, a)
+    .first<{ x: number }>();
+  return !!row;
+}
+
 export async function loadRooms(db: D1Database, viewerId: string, roomId?: string) {
+  // 차단(양방향)된 상대와의 채팅방은 목록·단건 모두 숨긴다 — 상대 계정은 내가 발주자면 applicant_id, 아니면 contractor_id
+  const notBlocked = `NOT EXISTS (
+    SELECT 1 FROM user_blocks b
+     WHERE (b.blocker_id = ? AND b.blocked_id = CASE WHEN rooms.contractor_id = ? THEN rooms.applicant_id ELSE rooms.contractor_id END)
+        OR (b.blocked_id = ? AND b.blocker_id = CASE WHEN rooms.contractor_id = ? THEN rooms.applicant_id ELSE rooms.contractor_id END)
+  )`;
   const sql = roomId
-    ? `SELECT * FROM rooms WHERE id = ? AND (contractor_id = ? OR applicant_id = ?)`
-    : `SELECT * FROM rooms WHERE contractor_id = ? OR applicant_id = ? ORDER BY updated_at DESC`;
-  const bind = roomId ? [roomId, viewerId, viewerId] : [viewerId, viewerId];
+    ? `SELECT * FROM rooms WHERE id = ? AND (contractor_id = ? OR applicant_id = ?) AND ${notBlocked}`
+    : `SELECT * FROM rooms WHERE (contractor_id = ? OR applicant_id = ?) AND ${notBlocked} ORDER BY updated_at DESC`;
+  const bind = roomId
+    ? [roomId, viewerId, viewerId, viewerId, viewerId, viewerId, viewerId]
+    : [viewerId, viewerId, viewerId, viewerId, viewerId, viewerId];
   const { results } = await db.prepare(sql).bind(...bind).all<RoomRow>();
   const rooms = results ?? [];
   if (rooms.length === 0) return [];

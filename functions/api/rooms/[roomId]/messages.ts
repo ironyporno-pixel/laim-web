@@ -10,8 +10,9 @@ import { ApiError, badRequest, json, readJson, vStr } from '../../../_lib/http';
 import { sendPushToUser } from '../../../_lib/push';
 import { pushPeerRoomEvent } from '../../../_lib/realtime';
 import type { RoomDtoShape } from '../../../_lib/realtime';
-import { getRoomDto, noticeStmt } from '../../../_lib/repo';
+import { getRoomDto, isBlockedBetween, noticeStmt } from '../../../_lib/repo';
 import { markRoomRead, roomContext } from '../../../_lib/room';
+import { ensurePlatformSchema } from '../../../_lib/schema';
 import type { PagesContext } from '../../../_lib/types';
 
 /** GET /api/rooms/:roomId/messages — 메시지 목록 */
@@ -33,7 +34,12 @@ export const onRequestGet = async ({ request, env, params }: PagesContext): Prom
  */
 export const onRequestPost = async ({ request, env, params }: PagesContext): Promise<Response> => {
   const { user } = await requireUser(request, env.DB);
+  await ensurePlatformSchema(env.DB);
   const { room, job, peerId } = await roomContext(env.DB, params.roomId, user.id);
+  // 어느 방향이든 차단된 상대와는 메시지를 주고받지 못한다 (서버 차단이 실제로 막도록)
+  if (await isBlockedBetween(env.DB, user.id, peerId)) {
+    throw new ApiError(403, 'blocked', '차단된 상대와는 메시지를 주고받을 수 없어요.');
+  }
   if (room.status === '작업완료') {
     throw new ApiError(409, 'room_closed', '작업이 완료된 채팅방에는 메시지를 보낼 수 없어요.');
   }

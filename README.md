@@ -30,6 +30,12 @@ python3 -m http.server 8000
 - Build output directory: **`/`** (저장소 루트를 출력 디렉터리로 사용)
 - Root directory: 저장소 루트(`laim-web` 리포지토리의 최상위)
 
+### `/app/` 딥링크 (`_redirects`) — 새 앱 라우트를 추가하면 여기도 같이
+
+`app/` 은 Expo Router 웹 빌드의 단일 셸(`app/index.html`)이라, `/app/...` 주소로 바로 들어오거나 새로고침하면 `_redirects` 가 그 경로를 `/app/` 로 200 폴백해 줘야 404 가 안 난다.
+스크립트로 자동 생성하지 않고 **손으로 관리**하므로, `laim-app` 의 `src/app/` (또는 `(tabs)/`)에 라우트 파일을 새로 만들면 `_redirects` 에도 같은 경로와 끝 슬래시 짝을 반드시 추가한다(정적 경로를 `:id` 동적 경로보다 먼저, `:id` 는 한 칸만 덮는다).
+공유 페이지(`functions/p/[id].ts`)의 「앱에서 보기」 버튼 주소도 이 규칙 안에 있어야 한다(공고 `/app/job/:id` · 커뮤니티 글 `/app/post/:id` · 구직글 `/app/seeker-detail/:id`).
+
 ## 정적 웹 대비 변경점
 
 - 라임 페이지: 변경 없음. 글꼴 3종을 `fonts/`에 번들하고 `@font-face`로 로드하며, 상태 저장은 `localStorage`/`sessionStorage`를 사용합니다(`/api/`·`window.pickle` 호출 없음).
