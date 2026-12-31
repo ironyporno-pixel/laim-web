@@ -306,6 +306,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     <nav class="tabs" id="tabs" aria-label="운영 메뉴">
       <button type="button" class="tab on" data-panel="stats">운영 현황판</button>
       <button type="button" class="tab" data-panel="users">회원/인증 관리</button>
+      <button type="button" class="tab" data-panel="withdrawals">탈퇴 회원 관리</button>
       <button type="button" class="tab" data-panel="jobs">공고 관리</button>
       <button type="button" class="tab" data-panel="seekers">구직글 관리</button>
       <button type="button" class="tab" data-panel="reports">신고/분쟁함</button>
@@ -340,7 +341,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       <div class="panel-head">
         <div>
           <h2>회원/인증 관리</h2>
-          <p>회원 목록 · 관리자 권한 · 사업자/휴대폰 인증 배지 · 정지(기간 설정) · 강제 탈퇴를 관리합니다.</p>
+          <p>회원 목록 · 관리자 권한 · 사업자/휴대폰 인증 배지 · 정지(기간 설정) · 강제 탈퇴를 관리합니다. 탈퇴 유예 중인 회원은 탈퇴 상태로 보이고 복구·즉시 삭제할 수 있어요.</p>
         </div>
         <div class="row">
           <button type="button" class="btn sm" id="usersCsvBtn">CSV 내보내기</button>
@@ -352,6 +353,31 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
         <button type="button" class="btn" id="userSearchBtn">검색</button>
       </div>
       <div id="usersBody" class="list"></div>
+    </section>
+
+    <!-- 2-2. 탈퇴 회원 관리 -->
+    <section id="panel-withdrawals" class="panel" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>탈퇴 회원 관리</h2>
+          <p>탈퇴한 회원을 봅니다. 탈퇴 후 30일 동안은 복구할 수 있고, 유예가 끝나면 자동으로 완전 파기돼요.</p>
+        </div>
+        <div class="row">
+          <button type="button" class="btn sm" id="wdCsvBtn">CSV 내보내기</button>
+          <button type="button" class="btn sm" data-refresh="withdrawals">새로고침</button>
+        </div>
+      </div>
+      <div class="searchbar">
+        <input id="wdSearch" type="search" placeholder="이름 · 전화번호 · 사유 검색" aria-label="탈퇴 회원 검색">
+        <button type="button" class="btn" id="wdSearchBtn">검색</button>
+      </div>
+      <div id="wdFilter" class="row" style="margin-bottom:12px">
+        <button type="button" class="chip on" data-wdstatus="">전체</button>
+        <button type="button" class="chip" data-wdstatus="pending">유예중</button>
+        <button type="button" class="chip" data-wdstatus="purged">탈퇴완료</button>
+        <button type="button" class="chip" data-wdstatus="restored">복구</button>
+      </div>
+      <div id="withdrawalsBody" class="loading">불러오는 중…</div>
     </section>
 
     <!-- 3. 공고 관리 -->
@@ -867,6 +893,8 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     seedPreview: null,
     splat: null,
     blocks: null,
+    withdrawals: null,
+    withdrawStatus: '',
     usage: null,
     themeSkin: 'black-lime',
     panel: 'stats'
@@ -998,7 +1026,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
 
   function switchPanel(name){
     state.panel = name;
-    var panels = ['stats', 'users', 'jobs', 'seekers', 'reports', 'inquiries', 'splat', 'blocks', 'usage', 'verifications', 'community', 'info', 'homecfg', 'quotes', 'broadcast', 'logs', 'theme'];
+    var panels = ['stats', 'users', 'withdrawals', 'jobs', 'seekers', 'reports', 'inquiries', 'splat', 'blocks', 'usage', 'verifications', 'community', 'info', 'homecfg', 'quotes', 'broadcast', 'logs', 'theme'];
     panels.forEach(function(p){
       $('panel-' + p).hidden = (p !== name);
     });
@@ -1010,6 +1038,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle('on', tabs[i].getAttribute('data-panel') === name);
     if (name === 'stats') loadStats();
     if (name === 'users') loadUsers();
+    if (name === 'withdrawals') loadWithdrawals();
     if (name === 'jobs') loadJobs();
     if (name === 'seekers') loadSeekers();
     if (name === 'reports') loadReports();
@@ -1052,6 +1081,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       { k: '1:1 문의 대기', v: (s.inquiriesPending || 0), sub: '전체 문의 ' + (s.inquiriesTotal || 0) + '건', cls: (s.inquiriesPending || 0) > 0 ? 'alert' : '', goto: 'inquiries' },
       { k: '3D GPU', v: splatStateLabel(s.splatState), sub: '진행 중 ' + (s.splatActive || 0) + '건 · ' + (s.splatConfigured ? '자동 전원' : '설정 없음'), cls: s.splatState === 'failed' ? 'alert' : '', goto: 'splat' },
       { k: '정지 · 차단', v: (s.bannedUsers || 0), sub: '회원 간 차단 ' + (s.blocks || 0) + '건', cls: (s.bannedUsers || 0) > 0 ? 'alert' : '', goto: 'blocks' },
+      { k: '탈퇴 유예', v: (s.withdrawPending || 0), sub: '30일 안에 복구할 수 있어요', cls: '', goto: 'withdrawals' },
       { k: '도구 사용 오늘', v: (s.usageToday || 0), sub: '누적 ' + (s.usageTotal || 0) + '회', cls: '', goto: 'usage' }
     ];
     var html = '<div class="stats-grid">' + cards.map(function(c){
@@ -1392,6 +1422,20 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       badges += '<span class="chip ' + (u.verifiedBiz ? 'ok' : '') + '">' + (u.verifiedBiz ? '사업자 인증' : '사업자 미인증') + '</span>';
       if (u.isAdmin) badges += '<span class="chip lime">관리자' + (u.isAdminFlag ? '' : ' · 대표 번호') + '</span>';
       if (u.banned) badges += banChipHtml(u);
+      // 탈퇴 유예 중인 회원 — 마스킹된 이름·전화로 보이고 복구·즉시 삭제만 제공한다
+      if (u.withdraw) {
+        badges += '<span class="chip warn">탈퇴 유예 (~' + fmtMd(u.withdraw.purgeAt) + ')</span>';
+        return '<div class="item">' +
+          '<div class="spread"><div class="title">' + esc(u.name) + ' <span class="muted small" style="font-weight:600">' + esc(u.role) + ' · ' + esc(u.dong) + '</span></div>' +
+          '<div class="row">' + badges + '</div></div>' +
+          '<div class="meta">' + esc(u.phoneMasked) + ' · 탈퇴 신청 ' + esc(fmtDate(u.withdraw.requestedAt)) + ' · 유예 만료 ' + esc(fmtDate(u.withdraw.purgeAt)) + ' (D-' + esc(u.withdraw.daysLeft) + ')' + '</div>' +
+          (u.withdraw.reason ? '<div class="meta">탈퇴 사유: ' + esc(u.withdraw.reason) + '</div>' : '') +
+          '<div class="actions">' +
+            '<button type="button" class="btn sm" data-wd="' + esc(u.withdraw.id) + '" data-wdact="restore" data-wdname="' + esc(u.name) + '">복구</button>' +
+            '<button type="button" class="btn sm danger" data-wd="' + esc(u.withdraw.id) + '" data-wdact="purge" data-wdname="' + esc(u.name) + '">즉시 삭제</button>' +
+            '<button type="button" class="btn sm" data-goto="withdrawals">탈퇴 회원 관리</button>' +
+          '</div></div>';
+      }
       var adminBtn = '';
       if (u.isAdminFlag) {
         adminBtn = '<button type="button" class="btn sm" data-user="' + esc(u.id) + '" data-act="isAdmin" data-val="false">관리자 해제</button>';
@@ -1431,6 +1475,117 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     }).catch(function(err){
       toast(err.message || '수정하지 못했어요');
     });
+  }
+
+  /* ---------- 탈퇴 회원 관리 ---------- */
+  var WD_STATUS_LABEL = { pending: '유예중', restored: '복구', purged: '탈퇴완료' };
+  var WD_SOURCE_LABEL = { app: '앱 탈퇴', admin: '관리자 강제 탈퇴', mail: '이메일 요청' };
+  function loadWithdrawals(){
+    var q = ($('wdSearch').value || '').trim();
+    var qs = [];
+    if (q) qs.push('q=' + encodeURIComponent(q));
+    if (state.withdrawStatus) qs.push('status=' + encodeURIComponent(state.withdrawStatus));
+    $('withdrawalsBody').className = 'loading';
+    $('withdrawalsBody').textContent = '불러오는 중…';
+    api('/admin/withdrawals' + (qs.length ? ('?' + qs.join('&')) : '')).then(function(res){
+      state.withdrawals = res;
+      renderWithdrawals();
+    }).catch(function(err){ handleApiError(err, 'withdrawalsBody'); });
+  }
+  function setWdStatus(st){
+    state.withdrawStatus = st || '';
+    var chips = document.querySelectorAll('#wdFilter [data-wdstatus]');
+    for (var i = 0; i < chips.length; i++) chips[i].classList.toggle('on', chips[i].getAttribute('data-wdstatus') === state.withdrawStatus);
+    loadWithdrawals();
+  }
+  function wdStatusChip(wd){
+    if (wd.status === 'pending') return '<span class="chip warn">유예중 · D-' + esc(wd.daysLeft) + '</span>';
+    if (wd.status === 'restored') return '<span class="chip ok">복구됨</span>';
+    return '<span class="chip">탈퇴완료</span>';
+  }
+  function renderWithdrawals(){
+    var d = state.withdrawals;
+    if (!d) return;
+    var s = d.stats || {};
+    var items = d.items || [];
+    var html = '<div class="stats-grid">' +
+      '<div class="stat"><div class="k">유예중</div><div class="v">' + esc(s.pending || 0) + '</div><div class="sub">30일 안에 복구 가능</div></div>' +
+      '<div class="stat"><div class="k">탈퇴완료</div><div class="v">' + esc(s.purged || 0) + '</div><div class="sub">완전 파기</div></div>' +
+      '<div class="stat"><div class="k">복구</div><div class="v">' + esc(s.restored || 0) + '</div><div class="sub">되살린 계정</div></div>' +
+      '</div>';
+
+    var reasons = s.byReason || [];
+    if (reasons.length) {
+      var totalAll = s.total || 0;
+      html += '<div class="card" style="margin-top:12px"><div style="font-size:18px;font-weight:900">탈퇴 사유별 통계</div><div class="meta">전체 탈퇴 기록 기준 · 사유는 선택 입력이에요.</div>' +
+        '<div class="usage-bars" style="margin-top:12px">' + reasons.map(function(r){
+          var pct = totalAll > 0 ? Math.round(r.count / totalAll * 100) : 0;
+          var label = r.reason || '사유 없음';
+          return '<div class="usage-row"><div class="usage-name">' + esc(label) + '</div>' +
+            '<div class="usage-track"><div class="usage-fill" style="width:' + Math.max(2, pct) + '%"></div></div>' +
+            '<div class="usage-num">' + esc(Number(r.count).toLocaleString('ko-KR')) + '건 · ' + pct + '%</div></div>';
+        }).join('') + '</div></div>';
+    }
+
+    html += '<div class="subhead" style="margin-top:18px">탈퇴 기록 <span class="muted small" style="font-weight:600">' + items.length + '건</span></div>';
+    if (!items.length) html += '<div class="empty">탈퇴 기록이 없어요.</div>';
+    else html += '<div class="list">' + items.map(function(wd){
+      var pending = wd.status === 'pending';
+      var meta = esc(wd.phoneMasked) + ' · ' + esc(WD_SOURCE_LABEL[wd.source] || wd.source) +
+        ' · 신청 ' + esc(fmtDate(wd.requestedAt)) +
+        (pending ? (' · 유예 만료 ' + esc(fmtDate(wd.purgeAt)) + ' (D-' + esc(wd.daysLeft) + ')') : '') +
+        (!pending && wd.resolvedAt ? (' · 처리 ' + esc(fmtDate(wd.resolvedAt))) : '');
+      var actions = pending
+        ? '<button type="button" class="btn sm" data-wd="' + esc(wd.id) + '" data-wdact="restore" data-wdname="' + esc(wd.nameMasked) + '">복구</button>' +
+          '<button type="button" class="btn sm danger" data-wd="' + esc(wd.id) + '" data-wdact="purge" data-wdname="' + esc(wd.nameMasked) + '">즉시 삭제</button>'
+        : '';
+      return '<div class="item">' +
+        '<div class="spread"><div class="title">' + esc(wd.nameMasked || '탈퇴회원') + ' <span class="muted small" style="font-weight:600">' + esc(wd.userId) + '</span></div>' +
+        '<div class="row">' + wdStatusChip(wd) + '</div></div>' +
+        '<div class="meta">' + meta + '</div>' +
+        (wd.reason ? '<div class="detail">탈퇴 사유: ' + esc(wd.reason) + '</div>' : '') +
+        (wd.note ? '<div class="meta">메모: ' + esc(wd.note) + '</div>' : '') +
+        (actions ? '<div class="actions">' + actions + '</div>' : '') +
+        '</div>';
+    }).join('') + '</div>';
+
+    $('withdrawalsBody').className = '';
+    $('withdrawalsBody').innerHTML = html;
+  }
+  function wdAction(id, act, name){
+    if (!id) return;
+    var label = name || '이 회원';
+    if (act === 'restore') {
+      if (!confirm(label + ' 회원의 탈퇴를 되돌릴까요?\n전화번호·이름·활동 기록이 그대로 돌아오고, 바로 로그인할 수 있어요.')) return;
+      api('/admin/withdrawals/' + encodeURIComponent(id), { method: 'PATCH', body: { action: 'restore' } }).then(function(){
+        toast(label + ' 회원을 복구했어요');
+        if (state.panel === 'withdrawals') loadWithdrawals();
+        if (state.panel === 'users') loadUsers();
+        loadStats();
+      }).catch(function(err){ toast((err && err.message) || '복구하지 못했어요'); });
+      return;
+    }
+    if (act === 'purge') {
+      if (!confirm(label + ' 회원을 유예 없이 지금 바로 파기할까요?\n공고·지원·채팅·후기·글·사진이 모두 사라지고 되돌릴 수 없어요.')) return;
+      api('/admin/withdrawals/' + encodeURIComponent(id), { method: 'DELETE' }).then(function(){
+        toast(label + ' 회원을 즉시 파기했어요');
+        if (state.panel === 'withdrawals') loadWithdrawals();
+        if (state.panel === 'users') loadUsers();
+        loadStats();
+      }).catch(function(err){ toast((err && err.message) || '파기하지 못했어요'); });
+    }
+  }
+  function exportWithdrawalsCsv(){
+    var list = (state.withdrawals && state.withdrawals.items) || [];
+    if (!list.length) { toast('내보낼 탈퇴 기록이 없어요'); return; }
+    var header = ['id','회원id','이름(마스킹)','전화번호(마스킹)','상태','탈퇴사유','경로','신청일','유예만료일','남은일수','처리일','메모'];
+    var rows = list.map(function(wd){
+      return [wd.id, wd.userId, wd.nameMasked, wd.phoneMasked, WD_STATUS_LABEL[wd.status] || wd.status, wd.reason || '',
+        WD_SOURCE_LABEL[wd.source] || wd.source, fmtDate(wd.requestedAt), fmtDate(wd.purgeAt),
+        wd.status === 'pending' ? wd.daysLeft : '', wd.resolvedAt ? fmtDate(wd.resolvedAt) : '', wd.note || ''];
+    });
+    downloadCsv('laim-withdrawals-' + csvStamp() + '.csv', header, rows);
+    toast('탈퇴 기록 CSV를 내려받았어요');
   }
 
   /* ---------- 회원 정지 (기간 선택 모달) · 정지 해제 · 강제 탈퇴 ---------- */
@@ -1517,7 +1672,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
   }
 
   function deleteUser(id, name){
-    if (!confirm((name || '이 회원') + '을(를) 강제 탈퇴시킬까요?\n회원의 공고 · 구직글 · 채팅 · 지원 내역도 함께 사라지며 되돌릴 수 없어요.')) return;
+    if (!confirm((name || '이 회원') + '을(를) 강제 탈퇴시킬까요?\n공고 · 구직글 · 채팅 · 지원 내역이 바로 사라지고 되돌릴 수 없어요. (탈퇴 기록은 남아요)')) return;
     api('/admin/users/' + encodeURIComponent(id), { method: 'DELETE' }).then(function(){
       toast('회원을 강제 탈퇴시켰어요');
       loadUsers();
@@ -2551,7 +2706,9 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     'user.ban': '회원 정지',
     'user.unban': '정지 해제',
     'user.update': '회원 정보 수정',
-    'user.delete': '회원 강제 탈퇴',
+    'user.delete': '회원 강제 탈퇴 (즉시 파기)',
+    'user.withdraw.restore': '탈퇴 회원 복구',
+    'user.withdraw.purge': '탈퇴 회원 파기',
     'job.status': '공고 상태 변경',
     'job.delete': '공고 삭제',
     'seeker.delete': '구직글 삭제',
@@ -2959,12 +3116,13 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
   });
 
   document.addEventListener('click', function(e){
-    var t = e.target && e.target.closest ? e.target.closest('[data-refresh],[data-goto],[data-user],[data-job],[data-report],[data-rstatus],[data-skin],[data-seeker],[data-verif],[data-vstatus],[data-post],[data-rdetail],[data-banopen],[data-rbanunban],[data-info],[data-iact],[data-infocat],[data-infostatus],[data-hcact],[data-hcstyle],[data-splatjob],[data-blockunblock],[data-blockunban],[data-blockview],[data-istatus],[data-idetail],[data-iqact]') : null;
+    var t = e.target && e.target.closest ? e.target.closest('[data-refresh],[data-goto],[data-user],[data-job],[data-report],[data-rstatus],[data-skin],[data-seeker],[data-verif],[data-vstatus],[data-post],[data-rdetail],[data-banopen],[data-rbanunban],[data-info],[data-iact],[data-infocat],[data-infostatus],[data-hcact],[data-hcstyle],[data-splatjob],[data-blockunblock],[data-blockunban],[data-blockview],[data-istatus],[data-idetail],[data-iqact],[data-wd],[data-wdstatus]') : null;
     if (!t) return;
     if (t.hasAttribute('data-refresh')) {
       var r = t.getAttribute('data-refresh');
       if (r === 'stats') loadStats();
       if (r === 'users') loadUsers();
+      if (r === 'withdrawals') loadWithdrawals();
       if (r === 'jobs') loadJobs();
       if (r === 'seekers') loadSeekers();
       if (r === 'reports') loadReports();
@@ -2982,6 +3140,8 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       return;
     }
     if (t.hasAttribute('data-goto')) { switchPanel(t.getAttribute('data-goto')); return; }
+    if (t.hasAttribute('data-wd')) { wdAction(t.getAttribute('data-wd'), t.getAttribute('data-wdact'), t.getAttribute('data-wdname')); return; }
+    if (t.hasAttribute('data-wdstatus')) { setWdStatus(t.getAttribute('data-wdstatus')); return; }
     if (t.hasAttribute('data-splatjob')) {
       splatJobAction(t.getAttribute('data-splatjob'), t.getAttribute('data-splatact'));
       return;
@@ -3135,6 +3295,9 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
 
   $('splatStopBtn').addEventListener('click', stopSplatServer);
   $('usersCsvBtn').addEventListener('click', exportUsersCsv);
+  $('wdCsvBtn').addEventListener('click', exportWithdrawalsCsv);
+  $('wdSearchBtn').addEventListener('click', loadWithdrawals);
+  $('wdSearch').addEventListener('keydown', function(e){ if (e.key === 'Enter') loadWithdrawals(); });
   $('reportsCsvBtn').addEventListener('click', exportReportsCsv);
   $('bcSendBtn').addEventListener('click', sendBroadcast);
   $('seedConfirm').addEventListener('input', seedConfirmChanged);

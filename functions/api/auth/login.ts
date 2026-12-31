@@ -39,6 +39,7 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
   if (adminUser) await clearAdminLoginFailures(env.DB, ipHash);
 
   const now = Date.now();
+  await env.DB.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').bind(now, user.id).run();
   const token = await createSession(env.DB, user.id, now);
   return json({ ok: true, token, profile: toProfile(user, isAdminUser(user, env)) });
 };

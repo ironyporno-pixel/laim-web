@@ -24,7 +24,7 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
   const now = Date.now();
 
   const [users, jobs, jobsOpen, seekers, applications, rooms, reportsPending, reportsTotal, themeSkin] = await Promise.all([
-    count('SELECT COUNT(*) AS n FROM users'),
+    count("SELECT COUNT(*) AS n FROM users WHERE COALESCE(withdraw_status, '') = ''"),
     count("SELECT COUNT(*) AS n FROM jobs WHERE kind = 'job'"),
     count("SELECT COUNT(*) AS n FROM jobs WHERE status = '모집중' AND kind = 'job'"),
     count('SELECT COUNT(*) AS n FROM seeker_posts'),
@@ -36,8 +36,8 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
   ]);
 
   // 운영 현황판 추가 카드 — 정지·차단 회원 · 3D GPU · 도구 사용(오늘)
-  const [bannedUsers, blocks, splatActive, usageToday, usageTotal, inquiriesPending, inquiriesTotal] = await Promise.all([
-    safeCount("SELECT COUNT(*) AS n FROM users WHERE banned_at IS NOT NULL AND (banned_until IS NULL OR banned_until > ?) AND id NOT LIKE 'seed-%'", now),
+  const [bannedUsers, blocks, splatActive, usageToday, usageTotal, inquiriesPending, inquiriesTotal, withdrawPending] = await Promise.all([
+    safeCount("SELECT COUNT(*) AS n FROM users WHERE banned_at IS NOT NULL AND (banned_until IS NULL OR banned_until > ?) AND id NOT LIKE 'seed-%' AND COALESCE(withdraw_status, '') = ''", now),
     safeCount("SELECT COUNT(*) AS n FROM user_blocks WHERE blocker_id NOT LIKE 'seed-%' AND blocked_id NOT LIKE 'seed-%'"),
     safeCount("SELECT COUNT(*) AS n FROM splat_jobs WHERE status IN ('queued', 'running')"),
     safeCount('SELECT COUNT(*) AS n FROM tool_usage WHERE created_at >= ?', kstDayStart(now)),
@@ -45,6 +45,8 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
     // 1:1 문의함 — 아직 답변하지 않은 문의(open) · 전체 문의 (테이블은 첫 문의 때 지연 생성)
     safeCount("SELECT COUNT(*) AS n FROM inquiries WHERE status = 'open'"),
     safeCount('SELECT COUNT(*) AS n FROM inquiries'),
+    // 탈퇴 유예 중(30일 안에 복구할 수 있는) 회원 수
+    safeCount("SELECT COUNT(*) AS n FROM member_withdrawals WHERE status = 'pending'"),
   ]);
   let splatState = 'unknown';
   let splatConfigured = false;
@@ -77,6 +79,7 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
       usageTotal,
       inquiriesPending,
       inquiriesTotal,
+      withdrawPending,
       adminPhone: maskPhone(admin.phone),
       serverTime: now,
     },

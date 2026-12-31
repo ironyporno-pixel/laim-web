@@ -11,8 +11,11 @@
 import { json } from '../../../_lib/http';
 import type { PagesContext } from '../../../_lib/types';
 import { reapSplatServer } from '../../../_lib/splatPower';
+import { purgeDueWithdrawals } from '../../../_lib/withdraw';
 
 export const onRequestPost = async ({ env }: PagesContext): Promise<Response> => {
+  // 기존 cron(laim-ws Worker · 매분)이 이 주소를 부른다 — 탈퇴 유예(30일)가 끝난 회원 자동 파기도 여기서 함께 처리한다.
+  const purgedWithdrawals = await purgeDueWithdrawals(env.DB).catch(() => 0);
   const res = await reapSplatServer(env);
-  return json({ ...res });
+  return json({ ...res, purgedWithdrawals });
 };

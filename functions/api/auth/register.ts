@@ -3,6 +3,7 @@ import { ALL_ROLES, DONG_NAMES, PROCESSES, parseJsonArray } from '../../_lib/dom
 import { ApiError, conflict, json, normPhone, readJson, vEnum, vStr } from '../../_lib/http';
 import { isAdminUser } from '../../_lib/admin';
 import { toProfile } from '../../_lib/repo';
+import { purgePendingByPhone } from '../../_lib/withdraw';
 import type { PagesContext, UserRow } from '../../_lib/types';
 
 /** POST /api/auth/register — 휴대폰 번호 + 이름 + 숫자 PIN(4~6자리)으로 가입하고 바로 로그인 */
@@ -50,11 +51,14 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
   const salt = randomHex(16);
   const hash = await hashPin(pin, salt);
 
+  // 같은 번호로 남아 있는 유예 중 탈퇴 건이 있으면 — 새 계정을 만들었으니 바로 파기한다(번호 재사용)
+  await purgePendingByPhone(env.DB, phone, '같은 번호로 새 계정 가입', now);
+
   await env.DB.prepare(
-    `INSERT INTO users (id, phone, pin_hash, pin_salt, name, initial, dong, processes, role, career_years, temp, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 36.5, ?)`,
+    `INSERT INTO users (id, phone, pin_hash, pin_salt, name, initial, dong, processes, role, career_years, temp, created_at, last_login_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 36.5, ?, ?)`,
   )
-    .bind(id, phone, hash, salt, name, name.charAt(0), dong, JSON.stringify(processes), role, careerYears, now)
+    .bind(id, phone, hash, salt, name, name.charAt(0), dong, JSON.stringify(processes), role, careerYears, now, now)
     .run();
 
   const token = await createSession(env.DB, id, now);

@@ -1,6 +1,7 @@
 import { ensureAdminSchema, isAdminUser, logAdminAction, maskPhone, requireAdmin } from '../../../_lib/admin';
 import { isUserBanned } from '../../../_lib/auth';
 import { badRequest, json, notFound, readJson, vStr } from '../../../_lib/http';
+import { purgeWithdrawal, requestWithdrawal, type WithdrawalRow } from '../../../_lib/withdraw';
 import type { PagesContext, UserRow } from '../../../_lib/types';
 
 const DAY_MS = 86_400_000;
@@ -49,6 +50,9 @@ function userResponse(u: UserRow, env: Parameters<typeof isAdminUser>[1]) {
     bannedAt: banned ? (u.banned_at ?? null) : null,
     bannedUntil: banned ? (u.banned_until ?? null) : null,
     bannedReason: banned ? (u.banned_reason ?? '') : '',
+    withdrawStatus: u.withdraw_status ?? null,
+    withdrawnAt: u.withdraw_status ? (u.withdrawn_at ?? null) : null,
+    purgeAt: u.withdraw_status ? (u.purge_at ?? null) : null,
   };
 }
 
@@ -63,6 +67,9 @@ export const onRequestPatch = async ({ request, env, params }: PagesContext): Pr
   await ensureAdminSchema(env.DB);
   const target = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(params.id).first<UserRow>();
   if (!target) throw notFound('회원을 찾을 수 없어요.');
+  if (target.withdraw_status) {
+    throw badRequest('탈퇴 유예 중인 회원이에요. 「탈퇴 회원 관리」에서 복구하거나 즉시 파기할 수 있어요.');
+  }
 
   const body = await readJson(request);
   const isAdmin = vOptBool(body.isAdmin, '관리자 권한');
@@ -173,7 +180,11 @@ export const onRequestPatch = async ({ request, env, params }: PagesContext): Pr
   return json({ ok: true, user: userResponse(updated, env) });
 };
 
-/** DELETE /api/admin/users/:id — 회원 강제 탈퇴 (관리자 · 본인 계정 불가, 세션·푸시 토큰 정리 후 삭제) */
+/**
+ * DELETE /api/admin/users/:id — 관리자 강제 탈퇴 (본인 · 관리자 계정 불가)
+ *  · 탈퇴 기록(member_withdrawals)을 남긴 뒤 즉시 파기한다 — 유예 없이 바로 삭제(기존 동작과 같지만 기록이 남는다)
+ *  · 유예를 두고 탈퇴시키려면 「탈퇴 회원 관리」의 복구/즉시 파기를 쓴다
+ */
 export const onRequestDelete = async ({ request, env, params }: PagesContext): Promise<Response> => {
   const admin = await requireAdmin(request, env);
   await ensureAdminSchema(env.DB);
@@ -182,20 +193,18 @@ export const onRequestDelete = async ({ request, env, params }: PagesContext): P
   if (target.id === admin.id) throw badRequest('본인 계정은 강제 탈퇴시킬 수 없어요.');
   if (isAdminUser(target, env)) throw badRequest('관리자 계정은 강제 탈퇴시킬 수 없어요.');
 
-  // D1 외래키 캐스케이드와 별개로 세션 · 푸시 토큰은 먼저 정리한다
-  await env.DB.batch([
-    env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(target.id),
-    env.DB.prepare('DELETE FROM push_tokens WHERE user_id = ?').bind(target.id),
-    env.DB.prepare('DELETE FROM phone_otps WHERE phone = ?').bind(target.phone),
-  ]);
-  await env.DB.prepare('DELETE FROM users WHERE id = ?').bind(target.id).run();
+  const now = Date.now();
+  // 탈퇴 기록을 남기고(세션 · 푸시 · 소셜 연결 정리 + 개인정보 마스킹) 곧바로 완전 파기
+  const res = await requestWithdrawal(env.DB, target, { reason: '관리자 강제 탈퇴', source: 'admin', byAdminId: admin.id, note: '관리자 강제 탈퇴 (즉시 파기)' }, now);
+  const wd = await env.DB.prepare('SELECT * FROM member_withdrawals WHERE id = ?').bind(res.id).first<WithdrawalRow>();
+  if (wd) await purgeWithdrawal(env.DB, wd, { now, note: '관리자 강제 탈퇴 (즉시 파기)' });
 
   await logAdminAction(env.DB, admin, {
     action: 'user.delete',
     targetType: 'user',
     targetId: target.id,
-    detail: `${target.name}(${maskPhone(target.phone)}) 강제 탈퇴`,
+    detail: `${target.name}(${maskPhone(target.phone)}) 강제 탈퇴 · 기록 ${res.id}`,
   });
 
-  return json({ ok: true, deleted: target.id });
+  return json({ ok: true, deleted: target.id, withdrawalId: res.id });
 };

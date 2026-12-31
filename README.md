@@ -462,3 +462,27 @@ SaladCloud GPU 컨테이너 그룹 `laim-splat-gpu`(RTX 3090 · $0.127/h)를 앱
   - `GET /api/admin/stats` 에 `inquiriesPending` · `inquiriesTotal` 추가
 - **운영 콘솔** `/ops-k9m2/` — **`1:1 문의함`** 탭(미답변 배지) · 필터 칩(전체/답변 대기/답변 완료/종료) · 문의 목록 · 상세 모달(문의 내용 · 연락처 메모 · 보낸 답변 · 답변 입력/저장 · 문의 종료/다시 열기) · 현황판 '1:1 문의 대기' 카드.
 - **검증**: `bash tests/inquiries-runlocal.sh` — 로컬 `wrangler pages dev` + D1 로 **61/61** 통과(인증 401 · 관리자 403 · 검증 400 · 등록 201 · 내 문의 분리 · 관리자 필터/건수 · 답변 저장/알림/admin_logs · 종료/다시 열기 · 현황판). `node --test tests/inquiries-unit.test.mjs` 7/7 · functions tsc 기저선 `auth.ts:36` 외 0.
+
+---
+
+## 회원 탈퇴 · 30일 유예 · 복구 · 자동 파기 (2026-12-31 · 앱 JS/OTA + 웹/API + 콘솔)
+
+앱 마이 → 회원 탈퇴(사유 선택) → 즉시 로그아웃 · **30일 유예**(같은 번호로 다시 로그인하면 복구) · 유예가 끝나면 자동 완전 파기. 애플 5.1.1(v) 계정 삭제 요건용.
+
+- **마이그레이션**: `migrations/0036_member_withdrawals.sql`
+  - `users` 컬럼 추가: `withdraw_status`(NULL | 'pending') · `withdrawn_at` · `purge_at`(신청 + 30일) · `withdraw_reason` · `last_login_at`
+  - `member_withdrawals`(id `wdr_…`, user_id, **name·phone 은 유예 중 복구용 원본 — 파기/복구 후 NULL**, name_masked, phone_masked, reason, source app|admin|mail, status pending|restored|purged, requested_at, purge_at, resolved_at, resolved_by, note)
+  - `withdraw_tickets`(ticket_hash, withdrawal_id, phone, created_at, expires_at — 탈퇴 번호 OTP 확인 뒤 복구/새 가입을 고르는 10분짜리 1회용 티켓, 해시만 저장)
+  - `functions/_lib/schema.ts` `ensurePlatformSchema` 도 같은 컬럼·테이블을 지연 생성.
+- **탈퇴 즉시 처리** (`functions/_lib/withdraw.ts` `requestWithdrawal`): 세션 · 푸시 토큰 · 인증번호 · 소셜 연결 삭제, `users.phone = 'wd:<id>'`(UNIQUE 비움 → 같은 번호 바로 재가입 가능), 이름 '탈퇴회원' · 사진/소개/장비/이메일/PIN 삭제, `last_login_at` NULL, 정지 표시 해제. 공고·지원·채팅·후기·글·사진은 유예 동안 남아 있다가 파기 때 CASCADE 삭제.
+- **API**
+  - `DELETE /api/me` (선택 본문 `{ reason }`) → `{ ok, withdrawn:true, requestedAt, purgeAt, graceDays:30 }` — 바로 로그아웃, 기존 토큰 401, 공개 프로필 404.
+  - `POST /api/auth/otp/verify` — 탈퇴 유예 중인 번호면 `{ ok, withdrawPending:true, ticket, ticketExpiresAt, requestedAt, purgeAt, nameMasked }` (세션 없음) → 앱이 복구/새 가입을 묻는다.
+  - `POST /api/auth/recover` `{ ticket, action:'restore' }` → 계정 복구 + 세션(전화번호 · 이름 · 활동 기록 복원, 사진·소개는 다시 올림) · `{ ticket, action:'new', name, accountType?, role? }` → 탈퇴 계정 즉시 파기 + 같은 번호로 새 계정.
+  - `GET /api/admin/withdrawals?q=&status=pending|restored|purged` → `{ items, stats:{ total, pending, restored, purged, byReason } }` (조회 시 만료 건 먼저 파기)
+  - `PATCH /api/admin/withdrawals/:id` `{ action:'restore' }` → 복구(만료 410 · 같은 번호 새 계정 있으면 409 `phone_taken`) · `DELETE /api/admin/withdrawals/:id` → 유예 건너뛰고 즉시 파기. `admin_logs` `user.withdraw.restore` · `user.withdraw.purge`
+  - `DELETE /api/admin/users/:id`(강제 탈퇴) = `member_withdrawals` 기록(purged · source admin) 남기고 즉시 파기 · `GET /api/admin/users` · `GET /api/admin/stats`(`withdrawPending`, 가입자 수에서 탈퇴 회원 제외)
+  - **자동 파기**: `/api/*` 미들웨어(5분에 한 번, waitUntil) · 기존 cron 이 매분 부르는 `POST /api/splat/server/reap`(응답에 `purgedWithdrawals`) · `POST /api/withdraw/purge-due`
+- **운영 콘솔** `/ops-k9m2/` — **`탈퇴 회원 관리`** 탭: 상태 카드(유예중/탈퇴완료/복구) · 사유별 통계 막대 · 목록(마스킹 이름·전화, 탈퇴 신청일, 유예 만료일·D-day, 사유, 상태) · 복구 / 즉시 삭제 · 검색 · 상태 필터 · CSV. 회원/인증 관리 · 현황판(탈퇴 유예 카드)에도 탈퇴 상태 표시.
+- **안내 문서**: `account-deletion/` · `privacy/` · 앱 약관/방침 문구에 탈퇴 즉시 정리 · 30일 유예 · 파기 기간을 맞춰 적었다.
+- **검증**: `bash tests/member-withdraw-runlocal.sh` — 로컬 `wrangler pages dev` + D1 **98/98** 통과. 콘솔 Playwright 스크린샷: `/workspace/handoffs/👤-회원-탈퇴-관리-앱서-탈퇴-콘솔-탈퇴-관리/screenshots/`.

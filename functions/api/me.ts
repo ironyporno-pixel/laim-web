@@ -1,8 +1,9 @@
 import { isAdminUser } from '../_lib/admin';
 import { getUserById, requireUser } from '../_lib/auth';
 import { ACCOUNT_TYPES, ALL_ROLES, DONG_NAMES, PROCESSES } from '../_lib/domain';
-import { badRequest, json, readJson, vEnum, vInt, vStr } from '../_lib/http';
+import { ApiError, badRequest, json, readJson, vEnum, vInt, vStr } from '../_lib/http';
 import { toProfile } from '../_lib/repo';
+import { WITHDRAW_GRACE_DAYS, requestWithdrawal } from '../_lib/withdraw';
 import type { PagesContext, UserRow } from '../_lib/types';
 
 /** GET /api/me — 내 프로필 */
@@ -93,12 +94,38 @@ export const onRequestPatch = async ({ request, env }: PagesContext): Promise<Re
   return json({ ok: true, profile: toProfile(updated, isAdminUser(updated, env)), isAdmin: isAdminUser(updated, env) });
 };
 
-/** DELETE /api/me — 회원 탈퇴. 계정과 연결된 데이터는 외래키 CASCADE로 함께 삭제된다 */
+/** DELETE /api/me — 회원 탈퇴 (30일 유예 · 유예 중 재로그인/관리자 콘솔에서 복구 가능)
+ *  · 바로 지우지 않고 withdraw_status='pending' 으로 둔다 — 세션·푸시·소셜 연결과 개인정보는 지금 정리,
+ *    공고·지원·채팅·후기·글·사진은 30일 뒤 자동 파기(functions/_lib/withdraw.ts).
+ *  · 본문(선택): { reason } — 탈퇴 사유 */
 export const onRequestDelete = async ({ request, env }: PagesContext): Promise<Response> => {
   const { user } = await requireUser(request, env.DB);
   if (isAdminUser(user, env)) {
     throw badRequest('관리자 계정은 앱에서 바로 삭제할 수 없어요. 고객센터로 문의해 주세요.');
   }
-  await env.DB.prepare('DELETE FROM users WHERE id = ?').bind(user.id).run();
-  return json({ ok: true, deleted: true });
+  // 본문은 없어도 된다(앱 구버전은 본문 없이 보낸다)
+  let reason = '';
+  try {
+    const text = await request.text();
+    if (text && text.trim()) {
+      const body = JSON.parse(text) as Record<string, unknown>;
+      if (body && typeof body === 'object' && body.reason !== undefined && body.reason !== null) {
+        if (typeof body.reason !== 'string') throw badRequest('탈퇴 사유 형식이 올바르지 않아요.');
+        reason = body.reason.trim().slice(0, 200);
+      }
+    }
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    // JSON 이 아니면 사유 없이 진행
+  }
+
+  const res = await requestWithdrawal(env.DB, user, { reason, source: 'app' });
+  return json({
+    ok: true,
+    deleted: true,
+    withdrawn: true,
+    requestedAt: res.requestedAt,
+    purgeAt: res.purgeAt,
+    graceDays: WITHDRAW_GRACE_DAYS,
+  });
 };
