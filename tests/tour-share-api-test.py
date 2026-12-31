@@ -142,7 +142,7 @@ def main():
     html = body.decode('utf-8', 'ignore')
     check('G1 투어 페이지 200 · HTML', st == 200 and 'text/html' in hdrs.get('Content-Type', ''), (st, hdrs.get('Content-Type')))
     check('G2 Pannellum · 뷰어 스크립트 · 제목', '/vendor/pannellum/pannellum.js' in html and 'pannellum.viewer' in html and '자동 로드뷰 데모' in html, '')
-    check('G3 장면 2개 · 핫스팟 yaw', '"s0"' in html and '"s1"' in html and '"yaw":0' in html and '"yaw":180' in html, '')
+    check('G3 장면 2개 · 핫스팟 yaw(Pannellum：방위−180 · 도착 방향 targetYaw)', '"s0"' in html and '"s1"' in html and '"targetYaw":-180' in html and '"targetYaw":0' in html and '"yaw":-180' in html, '')
     check('G4 noindex 헤더', 'noindex' in hdrs.get('X-Robots-Tag', ''), hdrs.get('X-Robots-Tag'))
     st, body, hdrs = raw_req('GET', '/vendor/pannellum/pannellum.js')
     check('G5 Pannellum 파일 200', st == 200 and b'libpannellum' in body, st)

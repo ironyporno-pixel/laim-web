@@ -67,7 +67,12 @@ export interface TourShareRow {
 export type TourShareManifestSpot = {
   name: string;
   bytes: number;
-  links: { to: number; yaw: number; label: string }[];
+  /** 층 표시(1층·2층·계단실 …) — 있으면 층 칩을 보여 준다 (빌드 35) */
+  floor?: string;
+  /** 지점 위치(m, AR 월드) — 있으면 「지도 · 자동 연결」을 보여 준다 (빌드 35) */
+  x?: number;
+  z?: number;
+  links: { to: number; yaw: number; label: string; kind?: 'stairs_up' | 'stairs_down' }[];
 };
 
 export type TourShareManifest = {
@@ -176,9 +181,20 @@ export function validateTourShareManifest(raw: unknown): ManifestCheck {
       const yaw = Number.isFinite(yawRaw) ? ((Math.round(yawRaw) % 360) + 360) % 360 : 0;
       const label = cleanName(lo.label, TOUR_SHARE_SPOT_NAME_MAX) || names[to];
       seen.add(to);
-      links.push({ to, yaw, label });
+      const link: TourShareManifestSpot['links'][number] = { to, yaw, label };
+      if (lo.kind === 'stairs_up' || lo.kind === 'stairs_down') link.kind = lo.kind;
+      links.push(link);
     }
-    spots.push({ name: names[i], bytes: bytesList[i], links });
+    const spot: TourShareManifestSpot = { name: names[i], bytes: bytesList[i], links };
+    const floor = cleanName(so.floor, 8);
+    if (floor) spot.floor = floor;
+    const x = Number(so.x);
+    const z = Number(so.z);
+    if (Number.isFinite(x) && Number.isFinite(z) && Math.abs(x) < 1000 && Math.abs(z) < 1000) {
+      spot.x = Math.round(x * 100) / 100;
+      spot.z = Math.round(z * 100) / 100;
+    }
+    spots.push(spot);
   }
 
   const manifest: TourShareManifest = {
