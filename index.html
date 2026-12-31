@@ -2100,12 +2100,17 @@ html[data-theme="white-lime"] .studio-card{background:linear-gradient(135deg,#FF
   }
   function setView(v){
     if (['home', 'community', 'register', 'chat', 'me'].indexOf(v) < 0) return;
+    var changed = S.view !== v;
     S.view = v;
     if (v !== 'chat') S.chatRoom = null;
     closeSheet();
     closeModal();
     renderAll();
     try{ window.scrollTo(0, 0); }catch(e){}
+    // 주소가 바뀌지 않는 탭 이동도 자체 방문 분석에 화면 조회로 남긴다 (홈은 '/', 나머지는 '/view/<탭>')
+    if (changed && window.LaimVisit && typeof window.LaimVisit.page === 'function'){
+      window.LaimVisit.page(v === 'home' ? '/' : ('/view/' + v));
+    }
   }
 
   /* =====================================================================
@@ -2380,5 +2385,7 @@ html[data-theme="white-lime"] .studio-card{background:linear-gradient(135deg,#FF
   if (S.guide) showGuide();
 })();
 </script>
+<!-- 자체 방문 분석(익명) — laim.co.kr 방문 기록 수집기 -->
+<script src="/visit.js" defer></script>
 </body>
 </html>
