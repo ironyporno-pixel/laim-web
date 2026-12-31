@@ -2,7 +2,7 @@ import { optionalUser, requireUser } from '../../_lib/auth';
 import { DONG_NAMES, PAY_TYPES, PROCESSES, PROCESS_IMAGE, ROLES, dateStringFromToday, findDong } from '../../_lib/domain';
 import { badRequest, forbidden, json, notFound, vBool, vEnum, vInt, vStr } from '../../_lib/http';
 import { notifyOtherApplicantsJobClosed } from '../../_lib/jobClose';
-import { getJobDto, toApplicationDto } from '../../_lib/repo';
+import { getJobDto, isBlockedBetween, toApplicationDto } from '../../_lib/repo';
 import { ensurePlatformSchema } from '../../_lib/schema';
 import type { ApplicationRow, D1PreparedStatement, JobRow, PagesContext } from '../../_lib/types';
 
@@ -13,6 +13,10 @@ export const onRequestGet = async ({ request, env, params }: PagesContext): Prom
   const user = await optionalUser(request, env.DB);
   const job = await getJobDto(env.DB, jobId, user?.id ?? null);
   if (!job) throw notFound('공고를 찾을 수 없어요.');
+  // 차단(양방향)된 사람의 공고는 상세도 보이지 않는다 — 내 공고는 예외
+  if (user && !job.mine && job.ownerId && (await isBlockedBetween(env.DB, user.id, job.ownerId))) {
+    throw notFound('공고를 찾을 수 없어요.');
+  }
 
   let application: ReturnType<typeof toApplicationDto> | null = null;
   if (user) {
