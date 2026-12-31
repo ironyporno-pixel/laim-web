@@ -249,6 +249,16 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
 .usage-day{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
 .usage-day .db{width:100%;border-radius:4px 4px 0 0;background:var(--lime);min-height:2px}
 .usage-day .dl{font-size:10px;color:var(--ink3);margin-top:3px;white-space:nowrap}
+/* ---------- 방문 분석 행 ---------- */
+.vlist{display:flex;flex-direction:column;margin-top:4px}
+.vrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.vrow:first-child{border-top:0}
+.vrow .vr-main{min-width:0;font-size:14.5px;font-weight:700;color:var(--ink2);word-break:break-all}
+.vrow .vr-main b{color:var(--ink)}
+.vrow .vr-num{font-size:13.5px;font-weight:800;color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.vhead{font-size:15px;font-weight:900;color:var(--ink2);margin:14px 0 2px}
+.vhead:first-child{margin-top:0}
+.vhint{font-size:12.5px;color:var(--ink3);line-height:1.5;margin-top:4px}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;word-break:break-all}
 @media(min-width:760px){.stats-grid.cols4{grid-template-columns:repeat(4,1fr)}}
 
@@ -305,6 +315,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
 
     <nav class="tabs" id="tabs" aria-label="운영 메뉴">
       <button type="button" class="tab on" data-panel="stats">운영 현황판</button>
+      <button type="button" class="tab" data-panel="visits">방문 분석</button>
       <button type="button" class="tab" data-panel="users">회원/인증 관리</button>
       <button type="button" class="tab" data-panel="jobs">공고 관리</button>
       <button type="button" class="tab" data-panel="seekers">구직글 관리</button>
@@ -333,6 +344,25 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
         <button type="button" class="btn sm" data-refresh="stats">새로고침</button>
       </div>
       <div id="statsBody" class="loading">불러오는 중…</div>
+    </section>
+
+    <!-- 1-2. 방문 분석 (자체 수집 · 익명) -->
+    <section id="panel-visits" class="panel" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>방문 분석</h2>
+          <p>라임 웹(laim.co.kr) · 앱(/app/) · 견적 스튜디오 · 현장 도구 방문을 직접 모은 통계예요. 하루 방문자 · 한 사람(세션)당 체류 시간 · 유입 경로(직접/검색/SNS/링크 · UTM) · 인기 화면을 봅니다.</p>
+        </div>
+        <button type="button" class="btn sm" data-refresh="visits">새로고침</button>
+      </div>
+      <div class="row" id="visitRange" style="margin-bottom:12px">
+        <button type="button" class="chip" data-vdays="1">오늘</button>
+        <button type="button" class="chip on" data-vdays="7">최근 7일</button>
+        <button type="button" class="chip" data-vdays="30">최근 30일</button>
+        <button type="button" class="chip" data-vdays="90">최근 90일</button>
+        <span class="muted small" id="visitRangeNote"></span>
+      </div>
+      <div id="visitsBody" class="loading">불러오는 중…</div>
     </section>
 
     <!-- 2. 회원/인증 관리 -->
@@ -868,6 +898,8 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     splat: null,
     blocks: null,
     usage: null,
+    visits: null,
+    visitDays: 7,
     themeSkin: 'black-lime',
     panel: 'stats'
   };
@@ -998,7 +1030,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
 
   function switchPanel(name){
     state.panel = name;
-    var panels = ['stats', 'users', 'jobs', 'seekers', 'reports', 'inquiries', 'splat', 'blocks', 'usage', 'verifications', 'community', 'info', 'homecfg', 'quotes', 'broadcast', 'logs', 'theme'];
+    var panels = ['stats', 'visits', 'users', 'jobs', 'seekers', 'reports', 'inquiries', 'splat', 'blocks', 'usage', 'verifications', 'community', 'info', 'homecfg', 'quotes', 'broadcast', 'logs', 'theme'];
     panels.forEach(function(p){
       $('panel-' + p).hidden = (p !== name);
     });
@@ -1009,6 +1041,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     var tabs = document.querySelectorAll('#tabs .tab');
     for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle('on', tabs[i].getAttribute('data-panel') === name);
     if (name === 'stats') loadStats();
+    if (name === 'visits') loadVisits();
     if (name === 'users') loadUsers();
     if (name === 'jobs') loadJobs();
     if (name === 'seekers') loadSeekers();
@@ -1052,7 +1085,8 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       { k: '1:1 문의 대기', v: (s.inquiriesPending || 0), sub: '전체 문의 ' + (s.inquiriesTotal || 0) + '건', cls: (s.inquiriesPending || 0) > 0 ? 'alert' : '', goto: 'inquiries' },
       { k: '3D GPU', v: splatStateLabel(s.splatState), sub: '진행 중 ' + (s.splatActive || 0) + '건 · ' + (s.splatConfigured ? '자동 전원' : '설정 없음'), cls: s.splatState === 'failed' ? 'alert' : '', goto: 'splat' },
       { k: '정지 · 차단', v: (s.bannedUsers || 0), sub: '회원 간 차단 ' + (s.blocks || 0) + '건', cls: (s.bannedUsers || 0) > 0 ? 'alert' : '', goto: 'blocks' },
-      { k: '도구 사용 오늘', v: (s.usageToday || 0), sub: '누적 ' + (s.usageTotal || 0) + '회', cls: '', goto: 'usage' }
+      { k: '도구 사용 오늘', v: (s.usageToday || 0), sub: '누적 ' + (s.usageTotal || 0) + '회', cls: '', goto: 'usage' },
+      { k: '오늘 방문자', v: (s.visitsTodayVisitors || 0), sub: '세션 ' + (s.visitsTodaySessions || 0) + ' · 페이지뷰 ' + (s.visitsTodayPageviews || 0), cls: '', goto: 'visits' }
     ];
     var html = '<div class="stats-grid">' + cards.map(function(c){
       var tap = c.goto ? ' tap" data-goto="' + esc(c.goto) + '" role="button" tabindex="0"' : '"';
@@ -1368,6 +1402,193 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
 
     $('usageBody').className = '';
     $('usageBody').innerHTML = html;
+  }
+
+  /* ---------- 방문 분석 (자체 수집 · 익명) ---------- */
+  function fmtSec(sec){
+    var n = Number(sec) || 0;
+    if (n <= 0) return '0초';
+    if (n < 60) return (n < 10 ? String(Math.round(n * 10) / 10) : String(Math.round(n))) + '초';
+    var m = Math.floor(n / 60);
+    var s = Math.round(n % 60);
+    if (s === 60){ m += 1; s = 0; }
+    if (m < 60) return m + '분' + (s ? ' ' + s + '초' : '');
+    var hh = Math.floor(m / 60);
+    return hh + '시간 ' + (m % 60) + '분';
+  }
+  function fmtDurMs(ms){ return fmtSec((Number(ms) || 0) / 1000); }
+  function visitDayLabel(s){
+    var p = String(s || '').split('-');
+    return p.length === 3 ? (Number(p[1]) + '/' + Number(p[2])) : String(s || '');
+  }
+  function visitRefKindLabel(kind){
+    if (kind === 'direct') return '직접 방문';
+    if (kind === 'search') return '검색';
+    if (kind === 'sns') return 'SNS';
+    if (kind === 'link') return '외부 링크';
+    if (kind === 'internal') return '사이트 내 이동';
+    return kind || '';
+  }
+
+  function loadVisits(){
+    $('visitsBody').className = 'loading';
+    $('visitsBody').textContent = '불러오는 중…';
+    api('/admin/visits?days=' + encodeURIComponent(state.visitDays || 7)).then(function(res){
+      state.visits = res;
+      renderVisits();
+    }).catch(function(err){ handleApiError(err, 'visitsBody'); });
+  }
+
+  function renderVisits(){
+    var d = state.visits;
+    if (!d) return;
+    var sm = d.summary || {};
+    var td = d.today || {};
+    var note = $('visitRangeNote');
+    if (note) note.textContent = d.days === 1 ? '오늘 (KST 00시부터 지금까지)' : ('최근 ' + d.days + '일 (KST) · 오늘 포함');
+    if (!sm.pageviews && !td.pageviews){
+      $('visitsBody').className = 'empty';
+      $('visitsBody').innerHTML = '아직 방문 기록이 없어요.<br><span class="small">방문 기록이 쌓이면 여기에 숫자가 보여요. 기록은 <b>POST /api/visit</b> 으로 모이고, 180일이 지나면 정리돼요.</span>';
+      return;
+    }
+
+    var html = '<div class="stats-grid cols4">' +
+      '<div class="stat"><div class="k">고유 방문자</div><div class="v">' + esc(Number(sm.visitors || 0).toLocaleString('ko-KR')) + '</div><div class="sub">오늘 ' + esc(Number(td.visitors || 0).toLocaleString('ko-KR')) + '명</div></div>' +
+      '<div class="stat"><div class="k">세션</div><div class="v">' + esc(Number(sm.sessions || 0).toLocaleString('ko-KR')) + '</div><div class="sub">오늘 ' + esc(Number(td.sessions || 0).toLocaleString('ko-KR')) + ' · 세션당 ' + esc(sm.pagesPerSession || 0) + '쪽</div></div>' +
+      '<div class="stat"><div class="k">페이지뷰</div><div class="v">' + esc(Number(sm.pageviews || 0).toLocaleString('ko-KR')) + '</div><div class="sub">오늘 ' + esc(Number(td.pageviews || 0).toLocaleString('ko-KR')) + '회</div></div>' +
+      '<div class="stat"><div class="k">세션당 체류</div><div class="v">' + esc(fmtSec(sm.avgSessionSec)) + '</div><div class="sub">오늘 ' + esc(fmtSec(td.avgSessionSec)) + '</div></div>' +
+      '<div class="stat"><div class="k">페이지 평균 체류</div><div class="v">' + esc(fmtSec(sm.avgPageSec)) + '</div><div class="sub">화면 하나에 머문 평균</div></div>' +
+      '<div class="stat"><div class="k">총 체류 시간</div><div class="v">' + esc(fmtDurMs(sm.totalDwellMs)) + '</div><div class="sub">기간 전체 합</div></div>' +
+      '</div>';
+
+    /* 일별 추이 — 세로 막대 */
+    var daily = d.daily || [];
+    var maxDay = 0;
+    daily.forEach(function(x){ if (x.visitors > maxDay) maxDay = x.visitors; });
+    var dayStep = Math.max(1, Math.ceil(daily.length / 6));
+    html += '<div class="card" style="margin-top:12px"><div style="font-size:18px;font-weight:900">일별 고유 방문자</div>' +
+      '<div class="meta">막대 = 그날 고유 방문자 · 최고 ' + esc(maxDay) + '명 · 막대에 대면 세션 · 페이지뷰 · 체류도 보여요.</div>';
+    if (!daily.length || maxDay === 0){
+      html += '<div class="empty" style="margin-top:10px">이 기간에는 방문 기록이 없어요.</div>';
+    } else {
+      html += '<div class="usage-days">' + daily.map(function(x, i){
+        var h = x.visitors > 0 ? Math.max(4, Math.round(x.visitors / maxDay * 80)) : 2;
+        var showLabel = (i === 0 || i === daily.length - 1 || i % dayStep === 0);
+        return '<div class="usage-day" title="' + esc(x.date + ' · 방문자 ' + x.visitors + ' · 세션 ' + x.sessions + ' · 페이지뷰 ' + x.pageviews + ' · 체류 ' + fmtSec((x.dwellMs || 0) / 1000)) + '">' +
+          '<div class="db" style="height:' + h + '%' + (x.visitors === 0 ? ';background:var(--panel3)' : '') + '"></div>' +
+          '<div class="dl">' + esc(showLabel ? visitDayLabel(x.date) : '') + '</div></div>';
+      }).join('') + '</div>';
+    }
+    html += '</div>';
+
+    /* 시간대별 (KST) */
+    var hourly = d.hourly || [];
+    var maxHour = 0;
+    hourly.forEach(function(x){ if (x.pageviews > maxHour) maxHour = x.pageviews; });
+    html += '<div class="card" style="margin-top:12px"><div style="font-size:18px;font-weight:900">시간대별 페이지뷰 (KST)</div>' +
+      '<div class="meta">0시~23시 · 가장 많은 때 ' + esc(maxHour) + '회</div>';
+    if (maxHour === 0){
+      html += '<div class="empty" style="margin-top:10px">이 기간에는 방문 기록이 없어요.</div>';
+    } else {
+      html += '<div class="usage-days">' + hourly.map(function(x, i){
+        var h = x.pageviews > 0 ? Math.max(4, Math.round(x.pageviews / maxHour * 80)) : 2;
+        var showLabel = (i % 3 === 0 || i === 23);
+        return '<div class="usage-day" title="' + esc(i + '시 · 페이지뷰 ' + x.pageviews + ' · 세션 ' + x.sessions) + '">' +
+          '<div class="db" style="height:' + h + '%' + (x.pageviews === 0 ? ';background:var(--panel3)' : '') + '"></div>' +
+          '<div class="dl">' + esc(showLabel ? String(i) : '') + '</div></div>';
+      }).join('') + '</div>';
+    }
+    html += '</div>';
+
+    /* 유입 경로 */
+    var kinds = d.refKinds || [];
+    var kindMax = 0, kindTotal = 0;
+    kinds.forEach(function(k){ if (k.sessions > kindMax) kindMax = k.sessions; kindTotal += Number(k.sessions || 0); });
+    html += '<div class="card" style="margin-top:12px"><div style="font-size:18px;font-weight:900">유입 경로</div>' +
+      '<div class="meta">세션이 처음 들어온 곳 기준 · 총 ' + esc(Number(kindTotal).toLocaleString('ko-KR')) + '세션</div>';
+    if (!kinds.length){
+      html += '<div class="empty" style="margin-top:10px">유입 기록이 없어요.</div>';
+    } else {
+      html += '<div class="usage-bars" style="margin-top:12px">' + kinds.map(function(k){
+        var pct = kindMax > 0 ? Math.max(2, Math.round(k.sessions / kindMax * 100)) : 0;
+        return '<div class="usage-row"><div class="usage-name">' + esc(visitRefKindLabel(k.kind)) + '</div>' +
+          '<div class="usage-track"><div class="usage-fill" style="width:' + pct + '%"></div></div>' +
+          '<div class="usage-num">' + esc(Number(k.sessions).toLocaleString('ko-KR')) + '세션 · ' + esc(k.share || 0) + '%</div></div>';
+      }).join('') + '</div>';
+    }
+    var refs = d.referrers || [];
+    if (refs.length){
+      html += '<div class="vhead">외부에서 온 곳</div><div class="vlist">' + refs.map(function(r){
+        return '<div class="vrow"><div class="vr-main">' + esc(r.host) + '</div><div class="vr-num">' + esc(Number(r.sessions).toLocaleString('ko-KR')) + '세션</div></div>';
+      }).join('') + '</div>';
+    }
+    var utms = d.utm || [];
+    if (utms.length){
+      html += '<div class="vhead">UTM 캠페인</div><div class="vlist">' + utms.map(function(u){
+        var parts = ['source ' + (u.source || '—'), 'medium ' + (u.medium || '—'), 'campaign ' + (u.campaign || '—')];
+        return '<div class="vrow"><div class="vr-main">' + esc(parts.join(' · ')) + '</div><div class="vr-num">' + esc(Number(u.sessions).toLocaleString('ko-KR')) + '세션</div></div>';
+      }).join('') + '</div>';
+    }
+    html += '</div>';
+
+    /* 첫 진입 페이지 */
+    var entries = d.entryPages || [];
+    html += '<div class="card" style="margin-top:12px"><div style="font-size:18px;font-weight:900">첫 진입 페이지</div>' +
+      '<div class="meta">세션이 처음 열린 화면 (많은 순)</div>';
+    if (!entries.length){
+      html += '<div class="empty" style="margin-top:10px">기록이 없어요.</div>';
+    } else {
+      html += '<div class="vlist">' + entries.map(function(e){
+        return '<div class="vrow"><div class="vr-main"><b>' + esc(e.label) + '</b> <span class="mono muted">' + esc(e.path) + '</span></div><div class="vr-num">' + esc(Number(e.sessions).toLocaleString('ko-KR')) + '세션</div></div>';
+      }).join('') + '</div>';
+    }
+    html += '</div>';
+
+    /* 인기 페이지 · 화면 */
+    var pages = d.pages || [];
+    html += '<div class="card" style="margin-top:12px"><div style="font-size:18px;font-weight:900">인기 페이지 · 화면</div>' +
+      '<div class="meta">조회수 많은 순 · 평균 체류는 화면을 떠날 때 보낸 시간 기준이에요.</div>';
+    if (!pages.length){
+      html += '<div class="empty" style="margin-top:10px">기록이 없어요.</div>';
+    } else {
+      html += '<div class="vlist">' + pages.map(function(p){
+        return '<div class="vrow"><div class="vr-main"><b>' + esc(p.label) + '</b> <span class="mono muted">' + esc(p.path) + '</span></div>' +
+          '<div class="vr-num">' + esc(Number(p.views).toLocaleString('ko-KR')) + '회 · ' + (p.avgSec > 0 ? ('평균 ' + esc(fmtSec(p.avgSec))) : '체류 기록 없음') + '</div></div>';
+      }).join('') + '</div>';
+    }
+    html += '</div>';
+
+    /* 어디서 봤나 (플랫폼) */
+    var plats = d.platforms || [];
+    if (plats.length){
+      html += '<div class="card" style="margin-top:12px"><div style="font-size:18px;font-weight:900">어디서 봤나</div><div class="vlist">' + plats.map(function(p){
+        return '<div class="vrow"><div class="vr-main"><b>' + esc(p.label || p.platform) + '</b></div><div class="vr-num">' + esc(Number(p.pageviews).toLocaleString('ko-KR')) + '뷰 · ' + esc(Number(p.sessions).toLocaleString('ko-KR')) + '세션</div></div>';
+      }).join('') + '</div></div>';
+    }
+
+    /* 최근 방문 */
+    var recent = d.recent || [];
+    if (recent.length){
+      html += '<div class="card" style="margin-top:12px"><div style="font-size:18px;font-weight:900">최근 방문</div>' +
+        '<div class="meta">최근 ' + recent.length + '건 · 익명 기록(회원 정보 없음)</div><div class="vlist">' + recent.map(function(r){
+          var src;
+          if (r.isEntry){
+            src = visitRefKindLabel(r.refKind);
+            if (r.refHost) src += ' · ' + r.refHost;
+            var utmTxt = [r.utmSource, r.utmMedium, r.utmCampaign].filter(Boolean).join(' / ');
+            if (utmTxt) src += ' · UTM ' + utmTxt;
+          } else {
+            src = '이어서 본 화면';
+          }
+          return '<div class="vrow"><div class="vr-main">' + esc(fmtDate(r.at)) + ' · <b>' + esc(r.label) + '</b> <span class="mono muted">' + esc(r.path) + '</span><br><span class="muted small">' + esc(src) + '</span></div>' +
+            '<div class="vr-num">' + (r.durationMs > 0 ? esc(fmtDurMs(r.durationMs)) : '체류 —') + '</div></div>';
+        }).join('') + '</div></div>';
+    }
+
+    html += '<div class="card" style="margin-top:12px"><div class="vhint">체류 시간은 화면을 떠날 때(또는 보고 있는 동안 60초마다) 보내는 값이라, 방금 떠난 방문은 <b>새로고침</b>하면 반영돼요. 원본 IP · 이름 · 전화번호는 저장하지 않고 익명 ID 와 유입 호스트만 남겨요. 방문 기록은 180일 보관해요.</div></div>';
+
+    $('visitsBody').className = '';
+    $('visitsBody').innerHTML = html;
   }
 
   /* ---------- 회원/인증 관리 ---------- */
@@ -2959,7 +3180,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
   });
 
   document.addEventListener('click', function(e){
-    var t = e.target && e.target.closest ? e.target.closest('[data-refresh],[data-goto],[data-user],[data-job],[data-report],[data-rstatus],[data-skin],[data-seeker],[data-verif],[data-vstatus],[data-post],[data-rdetail],[data-banopen],[data-rbanunban],[data-info],[data-iact],[data-infocat],[data-infostatus],[data-hcact],[data-hcstyle],[data-splatjob],[data-blockunblock],[data-blockunban],[data-blockview],[data-istatus],[data-idetail],[data-iqact]') : null;
+    var t = e.target && e.target.closest ? e.target.closest('[data-refresh],[data-goto],[data-user],[data-job],[data-report],[data-rstatus],[data-skin],[data-seeker],[data-verif],[data-vstatus],[data-post],[data-rdetail],[data-banopen],[data-rbanunban],[data-info],[data-iact],[data-infocat],[data-infostatus],[data-hcact],[data-hcstyle],[data-splatjob],[data-blockunblock],[data-blockunban],[data-blockview],[data-istatus],[data-idetail],[data-iqact],[data-vdays]') : null;
     if (!t) return;
     if (t.hasAttribute('data-refresh')) {
       var r = t.getAttribute('data-refresh');
@@ -2972,6 +3193,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       if (r === 'splat') loadSplat();
       if (r === 'blocks') loadBlocks();
       if (r === 'usage') loadUsage();
+      if (r === 'visits') loadVisits();
       if (r === 'verifications') loadVerifications();
       if (r === 'community') loadCommunity();
       if (r === 'info') loadInfo();
@@ -2982,6 +3204,13 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       return;
     }
     if (t.hasAttribute('data-goto')) { switchPanel(t.getAttribute('data-goto')); return; }
+    if (t.hasAttribute('data-vdays')) {
+      state.visitDays = parseInt(t.getAttribute('data-vdays'), 10) || 7;
+      var vchips = document.querySelectorAll('#visitRange .chip');
+      for (var vi = 0; vi < vchips.length; vi++) vchips[vi].classList.toggle('on', vchips[vi].getAttribute('data-vdays') === String(state.visitDays));
+      loadVisits();
+      return;
+    }
     if (t.hasAttribute('data-splatjob')) {
       splatJobAction(t.getAttribute('data-splatjob'), t.getAttribute('data-splatact'));
       return;
