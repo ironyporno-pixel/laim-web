@@ -178,6 +178,12 @@ export interface UserRow {
   banned_at?: number | null;
   banned_until?: number | null;
   banned_reason?: string | null;
+  /** 회원 탈퇴 · 30일 유예 (migrations/0036) — NULL 이면 정상, 'pending' 이면 탈퇴 유예 중 */
+  withdraw_status?: string | null;
+  withdrawn_at?: number | null;
+  purge_at?: number | null;
+  withdraw_reason?: string | null;
+  last_login_at?: number | null;
   created_at: number;
 }
 

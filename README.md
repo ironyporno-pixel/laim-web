@@ -481,3 +481,25 @@ SaladCloud GPU 컨테이너 그룹 `laim-splat-gpu`(RTX 3090 · $0.127/h)를 앱
 - **운영 콘솔** `/ops-k9m2/` — **`방문 분석`** 탭(두 번째 탭): 기간 칩(오늘/최근 7일/최근 30일/최근 90일) · 요약 카드 6개(고유 방문자 · 세션 · 페이지뷰 · 세션당 체류 · 페이지 평균 체류 · 총 체류 시간) · 일별 고유 방문자 막대 · 시간대별 페이지뷰(KST 0~23시) · 유입 경로(5종 막대 · 외부에서 온 곳 · UTM 캠페인) · 첫 진입 페이지 · 인기 페이지·화면 · 어디서 봤나(웹/앱/견적/도구) · 최근 방문 20건. 현황판 '오늘 방문자' 카드(누르면 이동).
 - **검증**: `bash tests/visits-runlocal.sh` — 로컬 `wrangler pages dev` + D1 로 **85/85** 통과 (401/403 가드 · 400 검증 · 봇 미기록 · text/plain · 5세션 7페이지뷰 숫자 일치 — 방문자 4 · 세션 5 · 페이지뷰 7 · 총 체류 54초 · 세션당 10.8초 · 페이지 9초 · 1.4쪽, 유입 5종 · UTM · 경로 정규화 · 체류 최댓값·상한·다른 sid 차단 · stats 지표 · 120/121 429). Playwright 실브라우저 E2E(`/workspace/tmp/visits-e2e-run.sh`) — 랜딩(인스타 UTM) → 커뮤니티/홈 탭 → 앱(/app/home → /app/jobs → /app/job/:id) → 견적(blog.naver.com 링크) → 직접 방문 → 현장 도구: 9행(방문자 5 · 세션 5 · 페이지뷰 9 · 체류 합 21.6초), 콘솔 화면 숫자 일치, 콘솔 오류 0. 스크린샷 `/workspace/verify-laim/visits/`. functions `tsc --noEmit` 기저선(`auth.ts:36`·`types.ts:40/119`) 외 신규 오류 0.
 - **개인정보 문구 제안(미반영)**: `privacy/index.html` 8. 쿠키와 자동 수집 정보 끝에 — "웹·앱 방문 통계를 위해 브라우저에 저장되는 익명 식별자(임의의 문자열)와 방문한 화면 주소 · 체류 시간 · 유입 경로(외부 사이트 주소) · UTM 광고 파라미터를 수집합니다. 원래의 IP 주소 · 이름 · 전화번호 등 회원 정보와 연결하지 않으며, 180일 뒤 삭제합니다."
+
+## 회원 탈퇴 · 30일 유예 · 복구 · 자동 파기 (2026-12-31 · 앱 JS/OTA + 웹/API + 콘솔)
+
+앱 마이 → 회원 탈퇴(사유 선택) → 즉시 로그아웃 · **30일 유예**(같은 번호로 다시 로그인하면 복구) · 유예가 끝나면 자동 완전 파기. 애플 5.1.1(v) 계정 삭제 요건용.
+
+- **마이그레이션**: `migrations/0037_member_withdrawals.sql`
+  - `users` 컬럼 추가: `withdraw_status`(NULL | 'pending') · `withdrawn_at` · `purge_at`(신청 + 30일) · `withdraw_reason` · `last_login_at`
+  - `member_withdrawals`(id `wdr_…`, user_id, **name·phone 은 유예 중 복구용 원본 — 파기/복구 후 NULL**, name_masked, phone_masked, reason, source app|admin|mail, status pending|restored|purged, requested_at, purge_at, resolved_at, resolved_by, note)
+  - `withdraw_tickets`(ticket_hash, withdrawal_id, phone, created_at, expires_at — 탈퇴 번호 OTP 확인 뒤 복구/새 가입을 고르는 10분짜리 1회용 티켓, 해시만 저장)
+  - `functions/_lib/schema.ts` `ensurePlatformSchema` 도 같은 컬럼·테이블을 지연 생성.
+- **탈퇴 즉시 처리** (`functions/_lib/withdraw.ts` `requestWithdrawal`): 세션 · 푸시 토큰 · 인증번호 · 소셜 연결 삭제, `users.phone = 'wd:<id>'`(UNIQUE 비움 → 같은 번호 바로 재가입 가능), 이름 '탈퇴회원' · 사진/소개/장비/이메일/PIN 삭제, `last_login_at` NULL, 정지 표시 해제. 공고·지원·채팅·후기·글·사진은 유예 동안 남아 있다가 파기 때 CASCADE 삭제.
+- **API**
+  - `DELETE /api/me` (선택 본문 `{ reason }`) → `{ ok, withdrawn:true, requestedAt, purgeAt, graceDays:30 }` — 바로 로그아웃, 기존 토큰 401, 공개 프로필 404.
+  - `POST /api/auth/otp/verify` — 탈퇴 유예 중인 번호면 `{ ok, withdrawPending:true, ticket, ticketExpiresAt, requestedAt, purgeAt, nameMasked }` (세션 없음) → 앱이 복구/새 가입을 묻는다.
+  - `POST /api/auth/recover` `{ ticket, action:'restore' }` → 계정 복구 + 세션(전화번호 · 이름 · 활동 기록 복원, 사진·소개는 다시 올림) · `{ ticket, action:'new', name, accountType?, role? }` → 탈퇴 계정 즉시 파기 + 같은 번호로 새 계정.
+  - `GET /api/admin/withdrawals?q=&status=pending|restored|purged` → `{ items, stats:{ total, pending, restored, purged, byReason } }` (조회 시 만료 건 먼저 파기)
+  - `PATCH /api/admin/withdrawals/:id` `{ action:'restore' }` → 복구(만료 410 · 같은 번호 새 계정 있으면 409 `phone_taken`) · `DELETE /api/admin/withdrawals/:id` → 유예 건너뛰고 즉시 파기. `admin_logs` `user.withdraw.restore` · `user.withdraw.purge`
+  - `DELETE /api/admin/users/:id`(강제 탈퇴) = `member_withdrawals` 기록(purged · source admin) 남기고 즉시 파기 · `GET /api/admin/users` · `GET /api/admin/stats`(`withdrawPending`, 가입자 수에서 탈퇴 회원 제외)
+  - **자동 파기**: `/api/*` 미들웨어(5분에 한 번, waitUntil) · 기존 cron 이 매분 부르는 `POST /api/splat/server/reap`(응답에 `purgedWithdrawals`) · `POST /api/withdraw/purge-due`
+- **운영 콘솔** `/ops-k9m2/` — **`탈퇴 회원 관리`** 탭: 상태 카드(유예중/탈퇴완료/복구) · 사유별 통계 막대 · 목록(마스킹 이름·전화, 탈퇴 신청일, 유예 만료일·D-day, 사유, 상태) · 복구 / 즉시 삭제 · 검색 · 상태 필터 · CSV. 회원/인증 관리 · 현황판(탈퇴 유예 카드)에도 탈퇴 상태 표시.
+- **안내 문서**: `account-deletion/` · `privacy/` · 앱 약관/방침 문구에 탈퇴 즉시 정리 · 30일 유예 · 파기 기간을 맞춰 적었다.
+- **검증**: `bash tests/member-withdraw-runlocal.sh` — 로컬 `wrangler pages dev` + D1 **98/98** 통과. 콘솔 Playwright 스크린샷: `/workspace/handoffs/👤-회원-탈퇴-관리-앱서-탈퇴-콘솔-탈퇴-관리/screenshots/`.

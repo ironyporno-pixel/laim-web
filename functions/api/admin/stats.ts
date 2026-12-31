@@ -24,7 +24,7 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
   const now = Date.now();
 
   const [users, jobs, jobsOpen, seekers, applications, rooms, reportsPending, reportsTotal, themeSkin] = await Promise.all([
-    count('SELECT COUNT(*) AS n FROM users'),
+    count("SELECT COUNT(*) AS n FROM users WHERE COALESCE(withdraw_status, '') = ''"),
     count("SELECT COUNT(*) AS n FROM jobs WHERE kind = 'job'"),
     count("SELECT COUNT(*) AS n FROM jobs WHERE status = '모집중' AND kind = 'job'"),
     count('SELECT COUNT(*) AS n FROM seeker_posts'),
@@ -35,9 +35,9 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
     getThemeSkin(db),
   ]);
 
-  // 운영 현황판 추가 카드 — 정지·차단 회원 · 3D GPU · 도구 사용(오늘) · 오늘 방문(자체 방문 분석)
-  const [bannedUsers, blocks, splatActive, usageToday, usageTotal, inquiriesPending, inquiriesTotal, visitsTodayVisitors, visitsTodaySessions, visitsTodayPageviews] = await Promise.all([
-    safeCount("SELECT COUNT(*) AS n FROM users WHERE banned_at IS NOT NULL AND (banned_until IS NULL OR banned_until > ?) AND id NOT LIKE 'seed-%'", now),
+  // 운영 현황판 추가 카드 — 정지·차단 회원 · 3D GPU · 도구 사용(오늘) · 오늘 방문(자체 방문 분석) · 탈퇴 유예
+  const [bannedUsers, blocks, splatActive, usageToday, usageTotal, inquiriesPending, inquiriesTotal, visitsTodayVisitors, visitsTodaySessions, visitsTodayPageviews, withdrawPending] = await Promise.all([
+    safeCount("SELECT COUNT(*) AS n FROM users WHERE banned_at IS NOT NULL AND (banned_until IS NULL OR banned_until > ?) AND id NOT LIKE 'seed-%' AND COALESCE(withdraw_status, '') = ''", now),
     safeCount("SELECT COUNT(*) AS n FROM user_blocks WHERE blocker_id NOT LIKE 'seed-%' AND blocked_id NOT LIKE 'seed-%'"),
     safeCount("SELECT COUNT(*) AS n FROM splat_jobs WHERE status IN ('queued', 'running')"),
     safeCount('SELECT COUNT(*) AS n FROM tool_usage WHERE created_at >= ?', kstDayStart(now)),
@@ -49,6 +49,8 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
     safeCount('SELECT COUNT(DISTINCT visitor_id) AS n FROM visit_visits WHERE created_at >= ?', kstDayStart(now)),
     safeCount('SELECT COUNT(DISTINCT session_id) AS n FROM visit_visits WHERE created_at >= ?', kstDayStart(now)),
     safeCount('SELECT COUNT(*) AS n FROM visit_visits WHERE created_at >= ?', kstDayStart(now)),
+    // 탈퇴 유예 중(30일 안에 복구할 수 있는) 회원 수
+    safeCount("SELECT COUNT(*) AS n FROM member_withdrawals WHERE status = 'pending'"),
   ]);
   let splatState = 'unknown';
   let splatConfigured = false;
@@ -84,6 +86,7 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
       visitsTodayVisitors,
       visitsTodaySessions,
       visitsTodayPageviews,
+      withdrawPending,
       adminPhone: maskPhone(admin.phone),
       serverTime: now,
     },

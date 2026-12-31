@@ -2,6 +2,12 @@ import { createSession, getUserById, hashPin, isUserBanned, bannedApiError, rand
 import { ApiError, json, normPhone, readJson, vStr } from '../../../_lib/http';
 import { adoptEmailIfEmpty, consumeSignupTicket, linkIdentity, peekSignupTicket } from '../../../_lib/oauth';
 import {
+  createWithdrawTicket,
+  findPendingWithdrawalByPhone,
+  purgePendingByPhone,
+  purgeWithdrawal,
+} from '../../../_lib/withdraw';
+import {
   adminLoginIpHash,
   clearAdminLoginFailures,
   isAdminLoginLimited,
@@ -66,7 +72,11 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
   if (user) {
     if (isUserBanned(user)) throw bannedApiError(user);
     if (isAdminPhone) await clearAdminLoginFailures(env.DB, ipHash);
-    await env.DB.prepare('DELETE FROM phone_otps WHERE phone = ?').bind(phone).run();
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM phone_otps WHERE phone = ?').bind(phone),
+      env.DB.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').bind(now, user.id),
+    ]);
+    user = { ...user, last_login_at: now };
     if (social) {
       // 이미 있는 번호로 소셜 로그인 → 그 회원 계정에 소셜 계정을 연결한다
       const consumed = await consumeSignupTicket(env.DB, socialTicket);
@@ -91,6 +101,30 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
     return json({ ok: true, token, profile: toProfile(user, isAdminUser(user, env)), isNew: false });
   }
 
+  // 탈퇴 유예 중인 번호 — 인증은 됐으니 '복구 / 새 계정으로 가입'을 고를 수 있는 10분짜리 티켓을 돌려준다 (세션 없음)
+  //  · 소셜 가입 티켓이 함께 온 경우(소셜로 처음 시작)는 복구 안내 없이 새 가입으로 이어진다.
+  if (!social) {
+    const pendingWd = await findPendingWithdrawalByPhone(env.DB, phone);
+    if (pendingWd) {
+      if (pendingWd.purge_at <= now) {
+        // 유예가 이미 끝났으면 지금 파기하고 평소처럼 새 가입으로
+        await purgeWithdrawal(env.DB, pendingWd, { now }).catch(() => undefined);
+      } else {
+        const { ticket, expiresAt } = await createWithdrawTicket(env.DB, pendingWd.id, phone, now);
+        await env.DB.prepare('DELETE FROM phone_otps WHERE phone = ?').bind(phone).run();
+        return json({
+          ok: true,
+          withdrawPending: true,
+          ticket,
+          ticketExpiresAt: expiresAt,
+          requestedAt: pendingWd.requested_at,
+          purgeAt: pendingWd.purge_at,
+          nameMasked: pendingWd.name_masked,
+        });
+      }
+    }
+  }
+
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   if (!name) return json({ ok: true, needsName: true });
   if (name.length > 20) throw new ApiError(400, 'bad_request', '이름은 20자까지 입력할 수 있어요.');
@@ -106,13 +140,15 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
 
   const id = `u_${crypto.randomUUID()}`;
   const salt = randomHex(16);
+  // 같은 번호로 남아 있는 유예 중 탈퇴 건이 있으면 — 새 계정을 만들었으니 바로 파기한다(번호 재사용)
+  await purgePendingByPhone(env.DB, phone, '같은 번호로 새 계정 가입', now);
   // 비밀번호 없는 계정 — 아무도 모르는 임의 문자열을 PIN 자리에 넣어 PIN 로그인이 불가능하게 둔다.
   const hash = await hashPin(randomHex(24), salt);
   await env.DB.prepare(
-    `INSERT INTO users (id, phone, pin_hash, pin_salt, name, initial, dong, processes, role, account_type, career_years, temp, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, '잠실동', '["목공"]', ?, ?, 0, 36.5, ?)`,
+    `INSERT INTO users (id, phone, pin_hash, pin_salt, name, initial, dong, processes, role, account_type, career_years, temp, created_at, last_login_at)
+     VALUES (?, ?, ?, ?, ?, ?, '잠실동', '["목공"]', ?, ?, 0, 36.5, ?, ?)`,
   )
-    .bind(id, phone, hash, salt, name, name.charAt(0), role, accountType, now)
+    .bind(id, phone, hash, salt, name, name.charAt(0), role, accountType, now, now)
     .run();
   await env.DB.prepare('DELETE FROM phone_otps WHERE phone = ?').bind(phone).run();
 

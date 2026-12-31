@@ -210,6 +210,36 @@ const DDL: string[] = [
   'CREATE INDEX IF NOT EXISTS idx_calls_room ON calls(room_id, created_at DESC)',
   'CREATE INDEX IF NOT EXISTS idx_calls_status ON calls(status, created_at)',
 
+  // ── 회원 탈퇴 · 30일 유예 · 복구 · 자동 파기 (migrations/0037_member_withdrawals.sql) ──
+  `CREATE TABLE IF NOT EXISTS member_withdrawals (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    name TEXT,
+    phone TEXT,
+    name_masked TEXT NOT NULL DEFAULT '',
+    phone_masked TEXT NOT NULL DEFAULT '',
+    reason TEXT NOT NULL DEFAULT '',
+    source TEXT NOT NULL DEFAULT 'app' CHECK (source IN ('app', 'admin', 'mail')),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'restored', 'purged')),
+    requested_at INTEGER NOT NULL,
+    purge_at INTEGER NOT NULL,
+    resolved_at INTEGER,
+    resolved_by TEXT,
+    note TEXT NOT NULL DEFAULT ''
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_member_withdrawals_status ON member_withdrawals(status, purge_at)',
+  'CREATE INDEX IF NOT EXISTS idx_member_withdrawals_phone ON member_withdrawals(phone)',
+  'CREATE INDEX IF NOT EXISTS idx_member_withdrawals_user ON member_withdrawals(user_id, requested_at DESC)',
+  'CREATE INDEX IF NOT EXISTS idx_member_withdrawals_requested ON member_withdrawals(requested_at DESC)',
+  `CREATE TABLE IF NOT EXISTS withdraw_tickets (
+    ticket_hash TEXT PRIMARY KEY,
+    withdrawal_id TEXT NOT NULL REFERENCES member_withdrawals(id) ON DELETE CASCADE,
+    phone TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_withdraw_tickets_expires ON withdraw_tickets(expires_at)',
+
   // ── 소셜 로그인 (migrations/0024_oauth_social.sql · functions/_lib/oauth.ts) ──
   `CREATE TABLE IF NOT EXISTS oauth_identities (
     provider TEXT NOT NULL,
@@ -249,6 +279,12 @@ export async function ensurePlatformSchema(db: D1Database): Promise<void> {
       // 소셜 로그인 (migrations/0024) — 공급자가 검증한 이메일만 email_verified = 1
       ['email', 'TEXT'],
       ['email_verified', 'INTEGER'],
+      // 회원 탈퇴 · 30일 유예 (migrations/0036)
+      ['withdraw_status', 'TEXT'],
+      ['withdrawn_at', 'INTEGER'],
+      ['purge_at', 'INTEGER'],
+      ['withdraw_reason', 'TEXT'],
+      ['last_login_at', 'INTEGER'],
     ]);
     await ensureColumns(db, 'reports', [['evidence_url', 'TEXT']]);
     await ensureColumns(db, 'rooms', [

@@ -29,6 +29,8 @@ export const onRequestGet = async ({ request, env, params }: PagesContext): Prom
 
   const user = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(userId).first<UserRow>();
   if (!user) throw notFound('프로필을 찾을 수 없어요.');
+  // 탈퇴 유예 중인 계정은 공개 프로필을 보여 주지 않는다(본인이어도 세션이 이미 끊겨 있다)
+  if (user.withdraw_status) throw notFound('프로필을 찾을 수 없어요.');
   const banned = !!user.banned_at && (!user.banned_until || user.banned_until > Date.now());
   if (banned) throw notFound('프로필을 찾을 수 없어요.');
 
