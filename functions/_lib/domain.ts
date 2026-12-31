@@ -49,6 +49,17 @@ export const DONG_LIST: ReadonlyArray<{ id: string; name: string; fullName: stri
   { id: 'magok', name: '마곡동', fullName: '강서구 마곡동', lat: 37.5601, lng: 126.8294 },
   { id: 'bongcheon', name: '봉천동', fullName: '관악구 봉천동', lat: 37.4822, lng: 126.9418 },
   { id: 'jeongja', name: '정자동', fullName: '성남시 분당구 정자동', lat: 37.366, lng: 127.108 },
+  // 2026-12-31 서울 전역·수도권으로 동네를 넓힘 (구인·구직 글의 동네가 한쪽에만 몰리지 않게)
+  { id: 'jayang', name: '자양동', fullName: '광진구 자양동', lat: 37.5345, lng: 127.0825 },
+  { id: 'bangbae', name: '방배동', fullName: '서초구 방배동', lat: 37.484, lng: 126.992 },
+  { id: 'dangsan', name: '당산동', fullName: '영등포구 당산동', lat: 37.535, lng: 126.902 },
+  { id: 'hwagok', name: '화곡동', fullName: '강서구 화곡동', lat: 37.541, lng: 126.84 },
+  { id: 'janghang', name: '장항동', fullName: '고양시 일산동구 장항동', lat: 37.66, lng: 126.775 },
+  { id: 'yeongtong', name: '영통동', fullName: '수원시 영통구 영통동', lat: 37.252, lng: 127.055 },
+  { id: 'jungdong', name: '중동', fullName: '부천시 원미구 중동', lat: 37.503, lng: 126.766 },
+  { id: 'songdo', name: '송도동', fullName: '인천 연수구 송도동', lat: 37.382, lng: 126.656 },
+  { id: 'pangyo', name: '판교동', fullName: '성남시 분당구 판교동', lat: 37.394, lng: 127.111 },
+  { id: 'bupyeong', name: '부평동', fullName: '인천 부평구 부평동', lat: 37.49, lng: 126.723 },
 ];
 
 export const DONG_NAMES = DONG_LIST.map((d) => d.name);
