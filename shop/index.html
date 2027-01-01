@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#F3EEE4">
+<title>라임 자재 편집샵 LAIM SHOP — 현장에 바로 쓰는 프리미엄 건축자재</title>
+<meta name="description" content="디자이너와 시공사가 실제로 찾는 프리미엄 건축자재 20종 — Häfele·Blum·JUNG·Flos·Artemide·Vibia·Tom Dixon·hansgrohe·AXOR·Atlas Concorde. 장바구니에 담아 주문·견적을 요청하세요. 가격은 참고가(예시)입니다.">
+<link rel="canonical" href="https://laim.co.kr/shop/">
+<meta property="og:title" content="라임 자재 편집샵 LAIM SHOP">
+<meta property="og:description" content="현장에 바로 쓰는 프리미엄 건축자재 20종. 총판 직배송 준비 중 · 견적/주문 요청 가능.">
+<meta property="og:image" content="https://laim.co.kr/shop/img/cat-lighting.webp">
+<meta property="og:url" content="https://laim.co.kr/shop/">
+<link rel="preload" as="image" href="/shop/img/cat-lighting.webp" fetchpriority="high">
+<link rel="stylesheet" href="/shop/shop.css">
+</head>
+<body>
+<a class="skip" href="#catalog">자재 목록으로 건너뛰기</a>
+
+<header class="hdr">
+  <div class="hdr-in">
+    <a class="brand" href="https://laim.co.kr/" aria-label="라임 홈 laim.co.kr 으로 돌아가기">
+      <span class="brand-word">LAIM</span>
+      <span class="brand-shop">SHOP</span>
+      <span class="brand-ko">자재 편집샵</span>
+      <svg class="brand-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+    </a>
+    <div class="hdr-right">
+      <button class="hdr-link" id="btnHistory" type="button" aria-label="내 요청 (주문 내역) 보기">내 요청</button>
+      <button class="cartpill" id="btnCart" type="button" aria-label="장바구니 열기">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 8.5h11l-.9 10.2a1.6 1.6 0 0 1-1.6 1.5H9a1.6 1.6 0 0 1-1.6-1.5L6.5 8.5Z"/><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5"/></svg>
+        <span class="cp-label">장바구니</span>
+        <span class="cartpill-count" id="cartCount" aria-live="polite">0</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="hero" aria-labelledby="heroTitle">
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="dot" aria-hidden="true"></span> LAIM SELECT SHOP <span class="sep">/</span> 20 PIECES <span class="sep">/</span> 2027</p>
+      <h1 id="heroTitle">현장에 바로 쓰는<br><em>프리미엄 건축자재</em></h1>
+      <p class="lede">총판 직배송 준비 중 · 견적/주문 요청 가능</p>
+      <p class="hero-body">디자이너와 시공사가 실제로 찾는 브랜드 20종을 한곳에 모았습니다. 장바구니에 담아 요청을 남겨 주시면 확인 후 확정 견적과 배송 방법을 안내드립니다.</p>
+      <div class="hero-notes">
+        <span class="note-chip">가격은 참고가(예시)</span>
+        <span class="note-chip">온라인 결제 준비 중</span>
+        <span class="note-chip">하드웨어 · 스위치 · 조명 · 수전 · 타일</span>
+      </div>
+    </div>
+    <figure class="hero-media">
+      <img src="/shop/img/cat-lighting.webp" alt="아이보리 벽면에 걸린 펜던트 조명과 벽부등이 은은하게 빛나는 공간" width="1344" height="756" fetchpriority="high" decoding="async">
+      <figcaption>LAIM SELECT — LIGHTING</figcaption>
+    </figure>
+  </section>
+
+  <section class="controls" aria-label="카테고리와 검색">
+    <div class="controls-in">
+      <div class="pills" id="pills" role="tablist" aria-label="자재 카테고리"></div>
+      <label class="search">
+        <span class="sr">자재 검색</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+        <input id="q" type="search" inputmode="search" autocomplete="off" placeholder="브랜드 · 제품 검색" aria-label="자재 검색 (예: JUNG, 수전, 타일)">
+        <button class="search-clear" id="qClear" type="button" aria-label="검색어 지우기">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </label>
+    </div>
+  </section>
+
+  <section class="catalog" id="catalog" aria-live="polite">
+    <div id="feature"></div>
+    <div class="sec-head" id="secHead">
+      <h2 id="secTitle">전체 자재</h2>
+      <span id="secCount"></span>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div class="empty" id="empty" hidden>
+      <strong id="emptyTitle">찾는 자재가 없어요</strong>
+      <span id="emptyText">다른 검색어로 찾아보거나, 전체 목록에서 다시 골라 보세요.</span>
+      <div><button id="emptyReset" type="button">전체 자재 보기</button></div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="foot-in">
+    <div class="foot-brand">LAIM SHOP<small>라임 자재 편집샵 — 건축 인테리어 현장을 위한 프리미엄 자재 셀렉트</small></div>
+    <p class="foot-note">이 화면의 모든 가격은 <b>참고가(예시)</b>이며 실제 판매가가 아닙니다. 총판 도매 단가와 직배송 조건을 협의 중이고, 온라인 결제(PG)와 통신판매업 변경신고는 아직 준비 중입니다. 주문·견적 요청을 남겨 주시면 확인 후 확정 견적으로 안내드립니다.</p>
+    <div class="foot-links">
+      <a href="https://laim.co.kr/">라임 홈 laim.co.kr ↗</a>
+      <button id="btnHistoryFoot" type="button">내 요청 보기</button>
+      <button id="btnTop" type="button">맨 위로 ↑</button>
+    </div>
+    <div class="foot-copy">© 2027 주식회사 아무것도두려워말라 · LAIM</div>
+  </div>
+</footer>
+
+<!-- 상세 시트/모달 -->
+<div class="scrim" id="scrim" hidden></div>
+<section class="detail" id="detail" role="dialog" aria-modal="true" aria-labelledby="dName" hidden>
+  <button class="xbtn" id="dClose" type="button" aria-label="상세 닫기">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+  </button>
+  <div class="grab" aria-hidden="true"><i></i></div>
+  <div class="detail-scroll" id="dScroll">
+    <div class="detail-media"><img id="dImg" src="" alt="" width="900" height="600"></div>
+    <div class="detail-info-col">
+      <div class="detail-info">
+        <div class="detail-meta">
+          <span class="detail-brand" id="dBrand"></span>
+          <span class="tagchip" id="dCat"></span>
+          <span class="tagchip" id="dSku"></span>
+        </div>
+        <h2 id="dName"></h2>
+        <p class="detail-desc" id="dDesc"></p>
+        <div class="detail-price">
+          <div>
+            <span class="lab">참고가(예시)</span>
+            <span class="val"><span id="dPrice"></span><small id="dUnit"></small></span>
+          </div>
+          <div class="lead">입고·배송 예상<b id="dLead"></b></div>
+        </div>
+        <div class="specs">
+          <h3>상세 스펙</h3>
+          <dl id="dSpecs"></dl>
+        </div>
+        <p class="notice" style="margin-top:14px"><b>참고가 기준 · 확정 견적 별도 안내.</b> 아직 온라인 결제는 받지 않습니다. 요청을 주시면 확인 후 입금·배송 방법을 안내드립니다.</p>
+      </div>
+    </div>
+  </div>
+  <div class="detail-foot">
+    <div class="qty" role="group" aria-label="수량">
+      <button id="dMinus" type="button" aria-label="수량 줄이기"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+      <span id="dQty" aria-live="polite">1</span>
+      <button id="dPlus" type="button" aria-label="수량 늘리기"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    </div>
+    <button class="primary" id="dAdd" type="button"><span class="dot" aria-hidden="true"></span><span id="dAddText">장바구니 담기</span></button>
+  </div>
+</section>
+
+<!-- 장바구니 · 주문/견적 요청 · 내 요청 드로어 -->
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" hidden>
+  <div class="drawer-head">
+    <h2 id="drawerTitle">장바구니</h2>
+    <span class="sub" id="drawerSub"></span>
+    <span class="sp"></span>
+    <button class="iconbtn" id="drawerClose" type="button" aria-label="닫기">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+  <div class="drawer-foot" id="drawerFoot"></div>
+</aside>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="/shop/shop.js" defer></script>
+</body>
+</html>
