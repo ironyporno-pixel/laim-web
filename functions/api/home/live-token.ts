@@ -19,7 +19,7 @@
  *       "effective setup 은 토큰의 setup 을 그대로 쓰고 클라이언트 setup 메시지는 무시된다"(Google AuthToken.fieldMask 문서).
  *       → 모델 · AUDIO 응답 · 한국어 · 지시문 · 목소리를 모두 토큰 발급 때 여기서 잠근다.
  *     · Gemini Live 1 확장 음성 라이브러리(2,150개 프리셋)의 한국어(ko-KR · 서울말) 목소리만 화이트리스트로 받는다.
- *     · 생략 · 빈 문자열 · 모르는 값은 기본 목소리(LIVE_DEFAULT_VOICE_ID = ko-kr-concierge-1, 밝고 상냥한 서울 여성 톤)로 발급한다.
+ *     · 생략 · 빈 문자열 · 모르는 값은 기본 목소리(LIVE_DEFAULT_VOICE_ID = ko-kr-csagent-9, 맑고 또렷하며 친절한 서울 상담원 여성 톤)로 발급한다.
  *
  *   응답 200:
  *     {
@@ -32,7 +32,7 @@
  *       expiresInSec: 900,
  *       newSessionExpiresInSec: 120,
  *       systemInstruction: "…",                 // 토큰에 잠가 둔 AI 비서 지시문(앱이 참고/로컬 표시용)
- *       voice: "ko-kr-concierge-1",             // 토큰에 잠근 목소리 (요청 값이 없거나 미지원이면 기본 목소리)
+ *       voice: "ko-kr-csagent-9",               // 토큰에 잠근 목소리 (요청 값이 없거나 미지원이면 기본 목소리)
  *       setupLocked: true,                      // bidiGenerateContentSetup 으로 서버 측 잠금 완료
  *       latencyMs: 123
  *     }
@@ -71,15 +71,15 @@ export const LIVE_WS_URL =
  *  · 설명은 Google 음성 목록(GET /v1beta/voices?type=prebuilt&languageCode=ko-KR)의 메타데이터 그대로다.
  */
 export const LIVE_VOICE_IDS = [
-  'ko-kr-concierge-1',   // 기본 — 서울 투어 가이드(36세 여성) · 밝고 산뜻하고 생기 있는 (medium)
+  'ko-kr-concierge-1',   // 서울 투어 가이드(36세 여성) · 밝고 산뜻하고 생기 있는 (medium)
   'ko-kr-podcaster-4',   // 서울 저널리스트(41세 여성) · 열정적이고 사람을 끄는 재미있는 (high)
   'ko-kr-storyteller-4', // 자연 다큐 내레이터(27세 여성) · 따뜻하고 정다운 (medium)
-  'ko-kr-csagent-9',     // 서울 상담원(33세 여성) · 맑고 또렷하며 친절한 (high)
+  'ko-kr-csagent-9',     // 기본 — 서울 상담원(33세 여성) · 맑고 또렷하며 친절한 (high)
   'ko-kr-podcaster-8',   // 서울 저널리스트(35세 남성) · 편안하고 다가가기 쉬운 (low)
 ] as const;
 export type LiveVoiceId = (typeof LIVE_VOICE_IDS)[number];
-/** 기본 목소리 — 밝고 상냥한 서울 여성 톤 (라임 AI 비서) */
-export const LIVE_DEFAULT_VOICE_ID: LiveVoiceId = 'ko-kr-concierge-1';
+/** 기본 목소리 — 맑고 또렷하며 친절한 서울 상담원 여성 톤 (라임 AI 비서 · 사용자 선택 2번) */
+export const LIVE_DEFAULT_VOICE_ID: LiveVoiceId = 'ko-kr-csagent-9';
 
 /** 요청 voice → 적용할 목소리. 생략 · 빈 문자열 · 미지원 값이면 기본 목소리로 연결한다 */
 export function resolveLiveVoiceId(value: unknown): LiveVoiceId {
