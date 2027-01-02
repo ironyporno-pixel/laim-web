@@ -3365,7 +3365,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       html += '<div class="row" style="margin-top:12px">';
       nexts.forEach(function(ns){
         if (ns === 'cancelled') html += '<button type="button" class="btn sm danger" data-shopstatus="cancelled">주문 취소</button>';
-        else html += '<button type="button" class="btn primary" data-shopstatus="' + esc(ns) + '">' + esc(shopStatusLabel(ns)) + '(으)로 바꾸기</button>';
+        else html += '<button type="button" class="btn primary" data-shopstatus="' + esc(ns) + '" aria-label="' + esc(shopStatusLabel(ns)) + ' 상태로 바꾸기">' + esc(shopStatusLabel(ns)) + '</button>';
       });
       html += '</div>';
     } else {
