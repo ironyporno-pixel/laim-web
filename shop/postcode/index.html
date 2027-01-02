@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex">
+<title>주소 검색 — 라임 자재 편집샵</title>
+<!--
+  라임 자재 편집샵 주소 검색 다리 페이지 (2027-01-02)
+  · 앱(laim-app)의 주문 폼이 react-native-webview 로 이 페이지를 열고, 웹(앱 웹 빌드)은 iframe 으로 연다.
+  · 다음(카카오) 우편번호 서비스 — 무료 · 키 불필요 (postcode.v2.js) 를 embed 로 띄운다.
+  · 주소를 고르면 결과를 두 곳으로 알린다:
+      1) 앱 WebView   → window.ReactNativeWebView.postMessage(JSON.stringify({ type:'shop-postcode', postcode, address, jibunAddress, buildingName }))
+      2) 부모 창(iframe) → window.parent.postMessage({ type:'laim-shop-postcode', ... }, '*')
+  · 실패하면 type:'shop-postcode-error' 를 알리고 '다시 불러오기' 버튼을 보여 준다.
+  · 받는 쪽(앱 ShopPostcodeView · 웹 테스트)은 이 메시지 모양만 믿는다 — 서버로 아무것도 보내지 않는다.
+-->
+<style>
+  html,body{height:100%;margin:0;background:#FFFFFF;color:#1C1810;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+  #wrap{width:100%;height:100%}
+  #fallback{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;background:#FFFFFF}
+  #fallback p{margin:0;font-size:15px;line-height:22px;color:#4E4535}
+  #fallback button{min-height:46px;padding:0 20px;border-radius:999px;border:0;background:#B6EE14;color:#17140A;font-size:15px;font-weight:800}
+</style>
+</head>
+<body>
+<div id="wrap" aria-label="주소 검색"></div>
+<div id="fallback" role="alert">
+  <p>주소 검색을 불러오지 못했어요.<br>인터넷 연결을 확인하고 다시 시도해 주세요.</p>
+  <button type="button" onclick="location.reload()">다시 불러오기</button>
+</div>
+<script>
+(function () {
+  var WRAP = document.getElementById('wrap');
+  var FALLBACK = document.getElementById('fallback');
+  var sent = false;
+
+  function post(kind, payload) {
+    // 1) 앱 WebView (react-native-webview)
+    try {
+      if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+        window.ReactNativeWebView.postMessage(JSON.stringify(Object.assign({ type: kind }, payload || {})));
+      }
+    } catch (e) { /* 무시 */ }
+    // 2) 부모 창 (웹 iframe)
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage(Object.assign({ type: 'laim-' + kind }, payload || {}), '*');
+      }
+    } catch (e) { /* 무시 */ }
+  }
+
+  function showFallback(message) {
+    WRAP.style.display = 'none';
+    FALLBACK.style.display = 'flex';
+    post('shop-postcode-error', { message: message || 'load_failed' });
+  }
+
+  function handle(data) {
+    if (sent) return;
+    sent = true;
+    post('shop-postcode', {
+      postcode: String(data.zonecode || ''),
+      address: String(data.roadAddress || data.address || ''),
+      jibunAddress: String(data.jibunAddress || ''),
+      buildingName: String(data.buildingName || ''),
+    });
+  }
+
+  function boot() {
+    try {
+      if (typeof daum === 'undefined' || !daum.Postcode) {
+        showFallback('script_not_loaded');
+        return;
+      }
+      var pc = new daum.Postcode({ oncomplete: handle });
+      pc.embed(WRAP, {
+        width: '100%',
+        height: '100%',
+        maxSuggestItems: 5,
+      });
+    } catch (e) {
+      showFallback((e && e.message) || 'embed_failed');
+    }
+  }
+
+  // 다음 우편번호 스크립트 — 실패하면 잠시 뒤 한 번 더 시도
+  (function load(tries) {
+    var s = document.createElement('script');
+    s.src = 'https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+    s.async = true;
+    s.onload = function () { boot(); };
+    s.onerror = function () {
+      if (tries > 0) setTimeout(function () { load(tries - 1); }, 900);
+      else showFallback('script_error');
+    };
+    document.head.appendChild(s);
+  })(1);
+})();
+</script>
+</body>
+</html>

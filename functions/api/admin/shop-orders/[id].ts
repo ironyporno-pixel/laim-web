@@ -1,7 +1,7 @@
 /**
  * /api/admin/shop-orders/:orderNo — 자재 편집샵 주문 상세 · 상태 변경 (관리자 전용, 2027-01-02)
  *
- *  · GET    : 주문 한 건 + 상태 변경 기록(events)
+ *  · GET    : 주문 한 건 + 상태 변경 기록(events) + 취소·반품·교환 요청(claims)
  *  · PATCH  : body { status, reason? }
  *      - 흐름: requested(접수) → confirmed(확인) → awaiting_payment(입금 대기) → paid(입금 확인) → ordered(발주) → completed(완료)
  *              어느 단계에서든 cancelled(취소). 완료·취소는 끝(더 바꿀 수 없다).
@@ -19,6 +19,9 @@ import {
   isShopOrderStatus,
   shopOrderNextStatuses,
   toAdminShopOrder,
+  toShopClaim,
+  toShopClaimSummary,
+  type ShopClaimRow,
   type ShopOrderEventRow,
   type ShopOrderRow,
 } from '../../../_lib/shop';
@@ -55,6 +58,29 @@ function normalizeOrderNo(raw: unknown): string {
   return String(raw ?? '').trim().toUpperCase();
 }
 
+/** 그 주문의 취소·반품·교환 요청 — 최신순 */
+async function loadClaimRows(db: PagesContext['env']['DB'], orderNo: string): Promise<ShopClaimRow[]> {
+  const res = await db
+    .prepare(
+      `SELECT id, order_no, kind, reason, detail, status, admin_note, created_at, updated_at
+         FROM shop_order_claims WHERE order_no = ? ORDER BY created_at DESC, id DESC LIMIT 100`,
+    )
+    .bind(orderNo)
+    .all<ShopClaimRow>();
+  return res.results ?? [];
+}
+
+/** 주문 DTO + 최신 요청 · 접수 중 요청 수 */
+function withClaimInfo(order: ReturnType<typeof toAdminShopOrder> | null, rows: ShopClaimRow[]) {
+  if (!order) return null;
+  const latest = rows[0] ?? null;
+  return {
+    ...order,
+    claim: latest ? toShopClaimSummary(latest) : null,
+    claimsOpen: rows.filter((c) => c.status === 'requested').length,
+  };
+}
+
 export const onRequestGet = async ({ request, env, params }: PagesContext): Promise<Response> => {
   await requireAdmin(request, env);
   await ensureShopSchema(env.DB);
@@ -62,7 +88,13 @@ export const onRequestGet = async ({ request, env, params }: PagesContext): Prom
   if (!isShopOrderNo(orderNo)) throw badRequest('주문번호 형식이 올바르지 않아요. (예: LM-20270102-ABCD)');
   const row = await loadOrder(env.DB, orderNo);
   if (!row) throw notFound('주문을 찾을 수 없어요.');
-  return json({ ok: true, order: toAdminShopOrder(row), events: await loadEvents(env.DB, orderNo) });
+  const claims = await loadClaimRows(env.DB, orderNo);
+  return json({
+    ok: true,
+    order: withClaimInfo(toAdminShopOrder(row), claims),
+    events: await loadEvents(env.DB, orderNo),
+    claims: claims.map(toShopClaim),
+  });
 };
 
 export const onRequestPatch = async ({ request, env, params }: PagesContext): Promise<Response> => {
@@ -129,9 +161,11 @@ export const onRequestPatch = async ({ request, env, params }: PagesContext): Pr
   });
 
   const updated = await loadOrder(env.DB, orderNo);
+  const claims = await loadClaimRows(env.DB, orderNo);
   return json({
     ok: true,
-    order: updated ? toAdminShopOrder(updated) : null,
+    order: withClaimInfo(updated ? toAdminShopOrder(updated) : null, claims),
     events: await loadEvents(env.DB, orderNo),
+    claims: claims.map(toShopClaim),
   });
 };

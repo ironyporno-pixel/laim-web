@@ -729,6 +729,190 @@ export function shopOrderNextStatuses(status: unknown): ShopOrderStatus[] {
   return [...next, 'cancelled'];
 }
 
+/* ───────────── 고객 주문 취소 · 반품/교환 요청 (2027-01-02 · 0042) ───────────── */
+
+/** 고객이 접수하는 요청 종류 — 취소 요청(입금 후) · 반품 · 교환 */
+export const SHOP_CLAIM_KINDS = ['cancel', 'return', 'exchange'] as const;
+export type ShopClaimKind = (typeof SHOP_CLAIM_KINDS)[number];
+
+export const SHOP_CLAIM_KIND_LABEL: Record<ShopClaimKind, string> = {
+  cancel: '취소 요청',
+  return: '반품 요청',
+  exchange: '교환 요청',
+};
+
+export const SHOP_CLAIM_STATUSES = ['requested', 'approved', 'rejected', 'completed'] as const;
+export type ShopClaimStatus = (typeof SHOP_CLAIM_STATUSES)[number];
+
+export const SHOP_CLAIM_STATUS_LABEL: Record<ShopClaimStatus, string> = {
+  requested: '접수됨',
+  approved: '승인됨',
+  rejected: '거절됨',
+  completed: '처리 완료',
+};
+
+export const SHOP_CLAIM_STATUS_ADMIN_LABEL: Record<ShopClaimStatus, string> = {
+  requested: '접수',
+  approved: '승인',
+  rejected: '거절',
+  completed: '완료',
+};
+
+/** 사유 선택지 (필수) — 앱·웹이 같은 목록을 보낸다 */
+export const SHOP_CLAIM_REASONS = ['단순 변심', '옵션·수량 변경', '배송 지연', '상품 파손·하자', '오배송', '기타'] as const;
+
+export const SHOP_CLAIM_LIMITS = {
+  reasonMax: 40,
+  detailMax: 500,
+  adminNoteMax: 300,
+  /** 같은 IP 해시에서 10분에 접수(휴대폰 확인 시도 포함)할 수 있는 요청 수 */
+  maxClaimRequestsPer10Min: 20,
+  /** IP 해시별 10분 창 길이 */
+  claimWindowMs: 10 * 60_000,
+} as const;
+
+/** 입금 확인·발주 이후 직접 취소가 막힐 때의 안내 */
+export const SHOP_CLAIM_CANCEL_BLOCKED_MESSAGE = '입금 확인·발주 이후에는 취소 요청 또는 반품/교환으로 접수해 주세요.';
+
+export function isShopClaimKind(v: unknown): v is ShopClaimKind {
+  return typeof v === 'string' && (SHOP_CLAIM_KINDS as readonly string[]).includes(v);
+}
+
+export function isShopClaimStatus(v: unknown): v is ShopClaimStatus {
+  return typeof v === 'string' && (SHOP_CLAIM_STATUSES as readonly string[]).includes(v);
+}
+
+export function shopClaimKindLabel(kind: unknown): string {
+  return isShopClaimKind(kind) ? SHOP_CLAIM_KIND_LABEL[kind] : '';
+}
+
+export function shopClaimStatusLabel(status: unknown): string {
+  return isShopClaimStatus(status) ? SHOP_CLAIM_STATUS_LABEL[status] : '';
+}
+
+/** 입금 전(접수·확인·입금 대기) — 고객이 바로 취소할 수 있는 상태 */
+export function shopDirectCancelAllowed(status: unknown): boolean {
+  return status === 'requested' || status === 'confirmed' || status === 'awaiting_payment';
+}
+
+/** 지금 주문 상태에서 접수할 수 있는 요청 종류 — paid/ordered: 취소 요청만 · completed: 반품·교환만 */
+export function shopClaimAllowedKinds(status: unknown): ShopClaimKind[] {
+  if (status === 'paid' || status === 'ordered') return ['cancel'];
+  if (status === 'completed') return ['return', 'exchange'];
+  return [];
+}
+
+/** 관리자 처리 — 접수 → 승인/거절 · 승인 → 완료 (그 밖에는 바꿀 수 없다) */
+export function shopClaimNextStatuses(status: unknown): ShopClaimStatus[] {
+  if (status === 'requested') return ['approved', 'rejected'];
+  if (status === 'approved') return ['completed'];
+  return [];
+}
+
+/**
+ * 주문자 본인 확인 — 주문에 저장된 휴대폰 번호와 입력한 번호를 숫자만 남겨 비교한다.
+ *  · 전체 번호가 같으면 통과 · 뒷자리 4자리만 보낸 경우에도 끝 4자리가 같으면 통과
+ *  · 그 밖에는 거절(403) — 타인 주문을 임의로 취소하지 못하게 한다.
+ */
+export function shopPhoneMatches(stored: unknown, input: unknown): boolean {
+  const a = normalizeShopPhone(stored);
+  const b = normalizeShopPhone(input);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  return b.length === 4 && a.endsWith(b);
+}
+
+export interface ShopClaimRow {
+  id: number;
+  order_no: string;
+  kind: string;
+  reason: string;
+  detail: string;
+  status: string;
+  admin_note: string;
+  created_at: number;
+  updated_at: number;
+}
+
+/** 관리자 콘솔용 요청 한 건 (전체) */
+export function toShopClaim(row: ShopClaimRow) {
+  const kind = isShopClaimKind(row.kind) ? row.kind : 'cancel';
+  const status = isShopClaimStatus(row.status) ? row.status : 'requested';
+  return {
+    id: Number(row.id) || 0,
+    orderNo: String(row.order_no || ''),
+    kind,
+    kindLabel: SHOP_CLAIM_KIND_LABEL[kind],
+    status,
+    statusLabel: SHOP_CLAIM_STATUS_LABEL[status],
+    statusAdminLabel: SHOP_CLAIM_STATUS_ADMIN_LABEL[status],
+    reason: String(row.reason || ''),
+    detail: String(row.detail || ''),
+    adminNote: String(row.admin_note || ''),
+    createdAt: Number(row.created_at) || 0,
+    updatedAt: Number(row.updated_at) || 0,
+    nextStatuses: shopClaimNextStatuses(status),
+  };
+}
+
+/** 주문 요약(고객 응답)·관리자 목록에 붙는 최신 요청 — 개인정보 없음 */
+export function toShopClaimSummary(row: ShopClaimRow) {
+  const kind = isShopClaimKind(row.kind) ? row.kind : 'cancel';
+  const status = isShopClaimStatus(row.status) ? row.status : 'requested';
+  return {
+    id: Number(row.id) || 0,
+    kind,
+    kindLabel: SHOP_CLAIM_KIND_LABEL[kind],
+    status,
+    statusLabel: SHOP_CLAIM_STATUS_LABEL[status],
+    reason: String(row.reason || ''),
+    createdAt: Number(row.created_at) || 0,
+    updatedAt: Number(row.updated_at) || 0,
+  };
+}
+
+/** 직접 취소(POST .../cancel) 본문 검증 — { phone(필수), reason?(선택) } */
+export function validateShopDirectCancel(raw: unknown):
+  | { ok: true; value: { phone: string; reason: string } }
+  | { ok: false; field: string; error: string } {
+  const body = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const phone = normalizeShopPhone(body.phone);
+  if (phone.length < 4) {
+    return { ok: false, field: 'phone', error: '주문자 휴대폰 번호를 입력해 주세요.' };
+  }
+  const reason = cleanText(body.reason, SHOP_CLAIM_LIMITS.reasonMax + 40);
+  if (reason.length > SHOP_CLAIM_LIMITS.reasonMax) {
+    return { ok: false, field: 'reason', error: `사유는 ${SHOP_CLAIM_LIMITS.reasonMax}자 이하로 선택해 주세요.` };
+  }
+  return { ok: true, value: { phone: String(body.phone ?? ''), reason } };
+}
+
+/** 반품·교환·취소 요청(POST .../claims) 본문 검증 — { kind, reason(필수 · 목록), detail?(500), phone } */
+export function validateShopClaimInput(raw: unknown):
+  | { ok: true; value: { kind: ShopClaimKind; reason: string; detail: string; phone: string } }
+  | { ok: false; field: string; error: string } {
+  const body = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  if (!isShopClaimKind(body.kind)) {
+    return { ok: false, field: 'kind', error: '요청 종류는 취소·반품·교환 중 하나여야 해요.' };
+  }
+  const reason = cleanText(body.reason, SHOP_CLAIM_LIMITS.reasonMax + 20);
+  if (!reason) {
+    return { ok: false, field: 'reason', error: '사유를 선택해 주세요.' };
+  }
+  if (!(SHOP_CLAIM_REASONS as readonly string[]).includes(reason)) {
+    return { ok: false, field: 'reason', error: `사유는 다음 중에서 선택해 주세요: ${SHOP_CLAIM_REASONS.join(' · ')}` };
+  }
+  const detail = cleanText(body.detail, SHOP_CLAIM_LIMITS.detailMax + 50);
+  if (detail.length > SHOP_CLAIM_LIMITS.detailMax) {
+    return { ok: false, field: 'detail', error: `상세 내용은 ${SHOP_CLAIM_LIMITS.detailMax}자 이하로 입력해 주세요.` };
+  }
+  const phone = normalizeShopPhone(body.phone);
+  if (phone.length < 4) {
+    return { ok: false, field: 'phone', error: '주문자 휴대폰 번호를 입력해 주세요.' };
+  }
+  return { ok: true, value: { kind: body.kind, reason, detail, phone: String(body.phone ?? '') } };
+}
+
 export const SHOP_ORDER_LIMITS = {
   maxLines: 40,
   maxQtyPerLine: 999,
@@ -1069,8 +1253,11 @@ export function parseShopOrderItems(itemsJson: string | null | undefined): ShopO
   });
 }
 
-/** 주문번호로 조회했을 때 돌려주는 요약 — 연락처·주소·메모는 내보내지 않는다 */
-export function toShopOrderSummary(row: Pick<ShopOrderRow, 'order_no' | 'created_at' | 'status' | 'items_json' | 'item_count' | 'line_count' | 'subtotal_krw'>) {
+/** 주문번호로 조회했을 때 돌려주는 요약 — 연락처·주소·메모는 내보내지 않는다 · 최신 요청(claim)은 종류·상태·사유·접수시각만 */
+export function toShopOrderSummary(
+  row: Pick<ShopOrderRow, 'order_no' | 'created_at' | 'status' | 'items_json' | 'item_count' | 'line_count' | 'subtotal_krw'>,
+  claim?: ShopClaimRow | null,
+) {
   const items = parseShopOrderItems(row.items_json);
   return {
     orderNo: row.order_no,
@@ -1085,6 +1272,7 @@ export function toShopOrderSummary(row: Pick<ShopOrderRow, 'order_no' | 'created
     subtotalKrw: Number(row.subtotal_krw) || 0,
     currency: 'KRW' as const,
     items,
+    claim: claim ? toShopClaimSummary(claim) : null,
   };
 }
 
@@ -1284,6 +1472,23 @@ export const SHOP_ORDERS_DDL = [
   'CREATE INDEX IF NOT EXISTS idx_shop_order_events_order ON shop_order_events(order_no, created_at DESC)',
 ];
 
+/** 취소·반품·교환 요청 표(shop_order_claims) — migrations/0042_shop_order_claims.sql 과 같다 */
+export const SHOP_CLAIMS_DDL = [
+  `CREATE TABLE IF NOT EXISTS shop_order_claims (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_no TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    reason TEXT NOT NULL DEFAULT '',
+    detail TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'requested',
+    admin_note TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL DEFAULT 0
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_shop_order_claims_order ON shop_order_claims(order_no, created_at DESC)',
+  'CREATE INDEX IF NOT EXISTS idx_shop_order_claims_status ON shop_order_claims(status, created_at DESC)',
+];
+
 /* ───────────── 상품 표(shop_products) · 설정 표(shop_settings) — 2027-01-02 ───────────── */
 
 export const SHOP_PRODUCTS_DDL = [
@@ -1334,7 +1539,7 @@ let ensured = false;
 export async function ensureShopSchema(db: D1Database): Promise<void> {
   if (ensured) return;
   try {
-    for (const sql of [...SHOP_ORDERS_DDL, ...SHOP_PRODUCTS_DDL, ...SHOP_SETTINGS_DDL]) {
+    for (const sql of [...SHOP_ORDERS_DDL, ...SHOP_CLAIMS_DDL, ...SHOP_PRODUCTS_DDL, ...SHOP_SETTINGS_DDL]) {
       try {
         await db.prepare(sql).run();
       } catch {

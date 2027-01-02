@@ -187,6 +187,15 @@ select{width:100%;min-height:52px;padding:0 14px;border-radius:14px;border:1px s
 .shop-line .am{font-size:15.5px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
 .shop-ev{font-size:13px;color:var(--ink3);margin-top:4px;line-height:1.5;font-variant-numeric:tabular-nums}
 .shop-ev b{color:var(--ink2)}
+.shop-claim-tag{color:var(--warn)}
+.shop-claim{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line2);border-radius:16px;padding:12px 14px;margin-top:8px;background:var(--panel2)}
+.shop-claim-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.shop-claim-kind{font-size:15px;font-weight:900;color:var(--ink)}
+.shop-claim-meta{font-size:12.5px;color:var(--ink3);font-variant-numeric:tabular-nums}
+.shop-claim-reason{font-size:14px;font-weight:700;color:var(--ink2)}
+.shop-claim-detail{font-size:13.5px;color:var(--ink2);line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.shop-claim-note{font-size:13px;color:var(--ink3)}
+.shop-claim-act{margin-top:4px}
 
 /* ---------- 스킨 선택 ---------- */
 .skin-grid{display:grid;grid-template-columns:1fr;gap:12px}
@@ -3228,6 +3237,12 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     if (st === 'ordered' || st === 'confirmed' || st === 'awaiting_payment') return 'sst-warn';
     return 'sst-muted';
   }
+  function shopClaimCls(st){
+    if (st === 'rejected') return 'sst-danger';
+    if (st === 'approved' || st === 'completed') return 'sst-ok';
+    if (st === 'requested') return 'sst-warn';
+    return 'sst-muted';
+  }
   function updateShopBadge(n){
     var c = Number(n) || 0;
     var b = $('shopTabBadge');
@@ -3278,6 +3293,8 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     SHOP_STATUS_ORDER.forEach(function(st){
       html += '<button type="button" class="chip' + (state.shopStatus === st ? ' on' : '') + '" data-shopfilter="' + st + '">' + esc(shopStatusLabel(st)) + ' ' + esc(Number(c[st]) || 0) + '</button>';
     });
+    // 취소·반품 요청 = 접수 중(status=requested)인 취소·반품·교환 요청이 있는 주문만 (2027-01-02)
+    html += '<button type="button" class="chip' + (state.shopStatus === 'claims' ? ' on' : '') + '" data-shopfilter="claims">취소·반품 요청 ' + esc(Number(c.claims) || 0) + '</button>';
     $('shopFilters').innerHTML = html;
   }
   function shopOrderFirstLine(o){
@@ -3291,13 +3308,15 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
   function renderShopOrders(){
     var list = state.shopOrders || [];
     if (!list.length) {
-      $('shopOrdersBody').innerHTML = '<div class="empty">' + (state.shopQuery ? '검색어에 맞는 자재 주문이 없어요.' : state.shopStatus ? '이 상태의 자재 주문이 없어요.' : '아직 들어온 자재 주문이 없어요.') + '</div>';
+      $('shopOrdersBody').innerHTML = '<div class="empty">' + (state.shopQuery ? '검색어에 맞는 자재 주문이 없어요.' : state.shopStatus === 'claims' ? '접수 중인 취소·반품·교환 요청이 없어요.' : state.shopStatus ? '이 상태의 자재 주문이 없어요.' : '아직 들어온 자재 주문이 없어요.') + '</div>';
       return;
     }
     $('shopOrdersBody').innerHTML = list.map(function(o){
+      // 접수 중인 요청이 있으면 상태 옆에 종류만 글씨로 (반품 요청 · 교환 요청 · 취소 요청 · 아이콘 없음)
+      var claimTag = (Number(o.claimsOpen) > 0 && o.claim && o.claim.kindLabel) ? '<span class="sst shop-claim-tag">' + esc(o.claim.kindLabel) + '</span>' : '';
       return '<div class="item shop-row" role="button" tabindex="0" data-shoporder="' + esc(o.orderNo) + '" aria-label="' + esc(o.orderNo + ' ' + o.customerName + ' 상세 보기') + '">' +
         '<div class="spread"><div class="title">' + esc(o.customerName || '이름 없음') + ' <span class="muted small" style="font-weight:600">· ' + esc(o.orderNo) + '</span></div>' +
-        '<span class="sst ' + shopStatusCls(o.status) + '">' + esc(o.statusAdminLabel || shopStatusLabel(o.status)) + '</span></div>' +
+        '<span style="display:inline-flex;gap:8px;align-items:baseline;flex:none">' + claimTag + '<span class="sst ' + shopStatusCls(o.status) + '">' + esc(o.statusAdminLabel || shopStatusLabel(o.status)) + '</span></span></div>' +
         '<div class="shop-row-items">' + esc(shopOrderFirstLine(o)) + '</div>' +
         '<div class="shop-row-foot"><span class="meta">' + esc(fmtDate(o.createdAt)) + ' · ' + esc(o.phone || '연락처 없음') + '</span>' +
         '<span class="shop-amt">' + esc(fmtMoney(o.subtotalKrw)) + '</span></div>' +
@@ -3321,7 +3340,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     $('shopOrderDetail').textContent = '불러오는 중…';
     api('/admin/shop-orders/' + encodeURIComponent(orderNo)).then(function(res){
       if (state.shopOrderNo !== orderNo) return;
-      renderShopOrderDetail(res.order, res.events || []);
+      renderShopOrderDetail(res.order, res.events || [], res.claims || []);
     }).catch(function(err){
       $('shopOrderDetail').className = '';
       $('shopOrderDetail').innerHTML = '<div class="login-err">' + esc((err && err.message) || '주문을 불러오지 못했어요') + '</div>';
@@ -3331,8 +3350,9 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     $('shopOrderModal').hidden = true;
     state.shopOrderNo = null;
   }
-  function renderShopOrderDetail(o, events){
+  function renderShopOrderDetail(o, events, claims){
     if (!o) { $('shopOrderDetail').innerHTML = '<div class="empty">주문을 찾을 수 없어요.</div>'; return; }
+    claims = claims || [];
     var html = '';
     html += '<div class="spread"><div><div class="shop-no">' + esc(o.orderNo) + '</div>' +
       '<div class="meta small muted">접수 ' + esc(fmtDate(o.createdAt)) + (o.statusUpdatedAt ? ' · 상태 변경 ' + esc(fmtDate(o.statusUpdatedAt)) : '') + '</div></div>' +
@@ -3373,6 +3393,35 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     }
     html += '<div id="shopOrderErr" class="login-err" hidden></div>';
 
+    // 고객이 접수한 취소·반품·교환 요청 (2027-01-02 · 0042)
+    html += '<div class="subhead">취소·반품·교환 요청</div>';
+    if (!claims.length) {
+      html += '<div class="meta small muted">접수된 취소·반품·교환 요청이 없어요.</div>';
+    } else {
+      html += claims.map(function(c){
+        var ch = '<div class="shop-claim"><div class="shop-claim-top"><span class="shop-claim-kind">' + esc(c.kindLabel || '') + '</span>' +
+          '<span class="sst ' + shopClaimCls(c.status) + '">' + esc(c.statusAdminLabel || c.statusLabel || '') + '</span></div>' +
+          '<div class="shop-claim-meta">' + esc(fmtDate(c.createdAt)) + ' 접수' + (c.updatedAt ? ' · 처리 ' + esc(fmtDate(c.updatedAt)) : '') + '</div>' +
+          (c.reason ? '<div class="shop-claim-reason">' + esc(c.reason) + '</div>' : '') +
+          (c.detail ? '<div class="shop-claim-detail">' + esc(c.detail) + '</div>' : '') +
+          (c.adminNote ? '<div class="shop-claim-note">메모 · ' + esc(c.adminNote) + '</div>' : '');
+        var cnexts = c.nextStatuses || [];
+        if (cnexts.length) {
+          ch += '<input id="shopClaimNote-' + esc(c.id) + '" type="text" maxlength="300" placeholder="관리자 메모 (선택)" value="" style="margin-top:4px">';
+          ch += '<div class="row shop-claim-act">';
+          cnexts.forEach(function(ns){
+            if (ns === 'rejected') ch += '<button type="button" class="btn sm danger" data-shopclaim="' + esc(c.id) + '" data-claimstatus="rejected">거절</button>';
+            else if (ns === 'approved') ch += '<button type="button" class="btn primary sm" data-shopclaim="' + esc(c.id) + '" data-claimstatus="approved">승인</button>';
+            else if (ns === 'completed') ch += '<button type="button" class="btn sm" data-shopclaim="' + esc(c.id) + '" data-claimstatus="completed">완료</button>';
+          });
+          if (c.kind === 'cancel' && cnexts.indexOf('approved') >= 0) ch += '<span class="meta small muted" style="align-self:center">승인하면 주문이 취소됩니다</span>';
+          ch += '</div>';
+        }
+        ch += '</div>';
+        return ch;
+      }).join('');
+    }
+
     html += '<div class="subhead">상태 변경 기록</div>';
     if (!events || !events.length) {
       html += '<div class="meta small muted">아직 상태를 바꾼 적이 없어요. 접수 상태 그대로입니다.</div>';
@@ -3392,13 +3441,30 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     api('/admin/shop-orders/' + encodeURIComponent(orderNo), { method: 'PATCH', body: { status: status, reason: reason } }).then(function(res){
       toast(shopStatusLabel(status) + ' 상태로 바꿨어요');
       state.shopOrderNo = orderNo;
-      renderShopOrderDetail(res.order, res.events || []);
+      renderShopOrderDetail(res.order, res.events || [], res.claims || []);
       loadShopOrders(false);
       loadStats();
     }).catch(function(err){
       var box = $('shopOrderErr');
       if (box) { box.hidden = false; box.textContent = (err && err.message) || '상태를 바꾸지 못했어요.'; }
       toast((err && err.message) || '상태를 바꾸지 못했어요');
+    });
+  }
+
+  function changeShopClaimStatus(claimId, status){
+    var noteEl = $('shopClaimNote-' + claimId);
+    var note = noteEl ? String(noteEl.value || '').trim() : '';
+    if (status === 'rejected' && !confirm('이 요청을 거절할까요?')) return;
+    if (status === 'approved' && !confirm('이 요청을 승인할까요? 취소 요청이면 주문이 취소됩니다.')) return;
+    api('/admin/shop-claims/' + encodeURIComponent(claimId), { method: 'PATCH', body: { status: status, adminNote: note } }).then(function(){
+      toast(status === 'approved' ? '승인했어요' : status === 'rejected' ? '거절했어요' : '완료 처리했어요');
+      if (state.shopOrderNo) openShopOrder(state.shopOrderNo);
+      loadShopOrders(false);
+      loadStats();
+    }).catch(function(err){
+      var box = $('shopOrderErr');
+      if (box) { box.hidden = false; box.textContent = (err && err.message) || '요청을 처리하지 못했어요.'; }
+      toast((err && err.message) || '요청을 처리하지 못했어요');
     });
   }
 
@@ -4028,6 +4094,10 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     }
     if (t.hasAttribute('data-shopstatus')) {
       if (state.shopOrderNo) changeShopOrderStatus(state.shopOrderNo, t.getAttribute('data-shopstatus'));
+      return;
+    }
+    if (t.hasAttribute('data-shopclaim')) {
+      changeShopClaimStatus(t.getAttribute('data-shopclaim'), t.getAttribute('data-claimstatus'));
       return;
     }
     if (t.hasAttribute('data-shoppage')) {

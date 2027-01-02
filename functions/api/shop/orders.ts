@@ -23,6 +23,7 @@ import {
   priceShopOrder,
   toShopOrderSummary,
   validateShopOrder,
+  type ShopClaimRow,
   type ShopOrderRow,
 } from '../../_lib/shop';
 import { notifyShopOrder } from '../../_lib/shopPayments';
@@ -188,5 +189,13 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
     throw new ApiError(404, 'not_found', '주문번호에 맞는 요청을 찾을 수 없어요. 번호를 다시 확인해 주세요.');
   }
 
-  return json({ ok: true, order: toShopOrderSummary(row) }, 200);
+  // 최신 요청(취소·반품·교환) — 종류·상태·사유·접수시각만 내려준다(개인정보 없음)
+  const claim = await env.DB.prepare(
+    `SELECT id, order_no, kind, reason, detail, status, admin_note, created_at, updated_at
+       FROM shop_order_claims WHERE order_no = ? ORDER BY created_at DESC, id DESC LIMIT 1`,
+  )
+    .bind(orderNo)
+    .first<ShopClaimRow>();
+
+  return json({ ok: true, order: toShopOrderSummary(row, claim) }, 200);
 };

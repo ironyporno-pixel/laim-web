@@ -398,3 +398,133 @@ test('shopLineOptionKey — 옵션 다르면 다른 키 · 없으면 SKU 그대�
     shopLineOptionKey('LM-HW-01', { finish: 'matte-black', size: '192' }),
   );
 });
+
+/* ───────────── 주문 취소 · 반품/교환 요청 (2027-01-02 · 0042) ───────────── */
+import {
+  SHOP_CLAIM_KINDS,
+  SHOP_CLAIM_KIND_LABEL,
+  SHOP_CLAIM_STATUSES,
+  SHOP_CLAIM_STATUS_LABEL,
+  SHOP_CLAIM_REASONS,
+  SHOP_CLAIM_CANCEL_BLOCKED_MESSAGE,
+  SHOP_CLAIM_LIMITS,
+  SHOP_CLAIMS_DDL,
+  shopDirectCancelAllowed,
+  shopClaimAllowedKinds,
+  shopClaimNextStatuses,
+  shopClaimKindLabel,
+  shopClaimStatusLabel,
+  shopPhoneMatches,
+  validateShopDirectCancel,
+  validateShopClaimInput,
+  toShopClaim,
+  toShopClaimSummary,
+} from '../functions/_lib/shop.ts';
+
+test('취소·반품·교환 요청 — 종류 · 상태 · 사유 목록', () => {
+  assert.deepEqual([...SHOP_CLAIM_KINDS], ['cancel', 'return', 'exchange']);
+  assert.deepEqual(SHOP_CLAIM_KIND_LABEL, { cancel: '취소 요청', return: '반품 요청', exchange: '교환 요청' });
+  assert.deepEqual([...SHOP_CLAIM_STATUSES], ['requested', 'approved', 'rejected', 'completed']);
+  assert.deepEqual(SHOP_CLAIM_STATUS_LABEL, { requested: '접수됨', approved: '승인됨', rejected: '거절됨', completed: '처리 완료' });
+  assert.deepEqual([...SHOP_CLAIM_REASONS], ['단순 변심', '옵션·수량 변경', '배송 지연', '상품 파손·하자', '오배송', '기타']);
+  assert.equal(shopClaimKindLabel('return'), '반품 요청');
+  assert.equal(shopClaimKindLabel('nope'), '');
+  assert.equal(shopClaimStatusLabel('approved'), '승인됨');
+  assert.equal(SHOP_CLAIM_LIMITS.detailMax, 500);
+  assert.ok(SHOP_CLAIM_CANCEL_BLOCKED_MESSAGE.includes('입금 확인·발주 이후에는 취소 요청 또는 반품/교환'));
+});
+
+test('상태별 허용 — 입금 전 직접 취소 · paid/ordered 취소 요청 · completed 반품/교환', () => {
+  assert.equal(shopDirectCancelAllowed('requested'), true);
+  assert.equal(shopDirectCancelAllowed('confirmed'), true);
+  assert.equal(shopDirectCancelAllowed('awaiting_payment'), true);
+  for (const st of ['paid', 'ordered', 'completed', 'cancelled', 'weird']) assert.equal(shopDirectCancelAllowed(st), false, st);
+  assert.deepEqual(shopClaimAllowedKinds('paid'), ['cancel']);
+  assert.deepEqual(shopClaimAllowedKinds('ordered'), ['cancel']);
+  assert.deepEqual(shopClaimAllowedKinds('completed'), ['return', 'exchange']);
+  for (const st of ['requested', 'confirmed', 'awaiting_payment', 'cancelled']) assert.deepEqual(shopClaimAllowedKinds(st), [], st);
+  assert.deepEqual(shopClaimNextStatuses('requested'), ['approved', 'rejected']);
+  assert.deepEqual(shopClaimNextStatuses('approved'), ['completed']);
+  assert.deepEqual(shopClaimNextStatuses('rejected'), []);
+  assert.deepEqual(shopClaimNextStatuses('completed'), []);
+});
+
+test('shopPhoneMatches — 전체 번호 · +82 · 뒷자리 4자리만 통과', () => {
+  assert.equal(shopPhoneMatches('01094978540', '010-9497-8540'), true);
+  assert.equal(shopPhoneMatches('01094978540', '+82 10-9497-8540'), true);
+  assert.equal(shopPhoneMatches('01094978540', '8540'), true);
+  assert.equal(shopPhoneMatches('01094978540', '01094978541'), false);
+  assert.equal(shopPhoneMatches('01094978540', '8541'), false);
+  assert.equal(shopPhoneMatches('01094978540', ''), false);
+  assert.equal(shopPhoneMatches('', '8540'), false);
+});
+
+test('validateShopDirectCancel — 휴대폰 필수 · 사유 선택(40자)', () => {
+  const ok = validateShopDirectCancel({ phone: '010-9497-8540' });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.value.reason, '');
+  const withReason = validateShopDirectCancel({ phone: '8540', reason: '  단순 변심  ' });
+  assert.equal(withReason.ok, true);
+  assert.equal(withReason.value.reason, '단순 변심');
+  const noPhone = validateShopDirectCancel({});
+  assert.equal(noPhone.ok, false);
+  assert.equal(noPhone.field, 'phone');
+  const shortPhone = validateShopDirectCancel({ phone: '12' });
+  assert.equal(shortPhone.ok, false);
+  const longReason = validateShopDirectCancel({ phone: '8540', reason: 'x'.repeat(41) });
+  assert.equal(longReason.ok, false);
+  assert.equal(longReason.field, 'reason');
+});
+
+test('validateShopClaimInput — 종류 · 사유(목록 필수) · 상세 500자 · 휴대폰', () => {
+  const base = { kind: 'return', reason: '단순 변심', detail: '포장 그대로예요', phone: '01094978540' };
+  const ok = validateShopClaimInput(base);
+  assert.equal(ok.ok, true);
+  assert.deepEqual(ok.value, base);
+  assert.equal(validateShopClaimInput({ ...base, kind: 'refund' }).field, 'kind');
+  assert.equal(validateShopClaimInput({ ...base, reason: '' }).field, 'reason');
+  assert.equal(validateShopClaimInput({ ...base, reason: '그냥요' }).field, 'reason');
+  assert.equal(validateShopClaimInput({ ...base, detail: 'x'.repeat(501) }).field, 'detail');
+  assert.equal(validateShopClaimInput({ ...base, detail: 'x'.repeat(500) }).ok, true);
+  assert.equal(validateShopClaimInput({ ...base, phone: '' }).field, 'phone');
+  assert.equal(validateShopClaimInput({ ...base, kind: 'cancel' }).ok, true);
+  assert.equal(validateShopClaimInput({ ...base, kind: 'exchange' }).ok, true);
+});
+
+test('toShopClaim · toShopClaimSummary — 요약에 개인정보 없음 · 주문 요약에 최신 요청', () => {
+  const row = {
+    id: 7, order_no: 'LM-20270102-ABCD', kind: 'exchange', reason: '배송 지연', detail: '다른 색으로',
+    status: 'requested', admin_note: '', created_at: 1000, updated_at: 1000,
+  };
+  const full = toShopClaim(row);
+  assert.equal(full.kindLabel, '교환 요청');
+  assert.equal(full.statusLabel, '접수됨');
+  assert.equal(full.statusAdminLabel, '접수');
+  assert.equal(full.detail, '다른 색으로');
+  assert.deepEqual(full.nextStatuses, ['approved', 'rejected']);
+  const sum = toShopClaimSummary(row);
+  assert.equal(sum.kindLabel, '교환 요청');
+  assert.equal('detail' in sum, false);
+  assert.equal('adminNote' in sum, false);
+  const order = toShopOrderSummary(
+    { order_no: 'LM-20270102-ABCD', created_at: 1, status: 'completed', items_json: '[]', item_count: 1, line_count: 1, subtotal_krw: 34000 },
+    row,
+  );
+  assert.equal(order.claim.kind, 'exchange');
+  assert.equal(order.claim.reason, '배송 지연');
+  assert.equal(order.claim.createdAt, 1000);
+  const noClaim = toShopOrderSummary(
+    { order_no: 'LM-20270102-ABCD', created_at: 1, status: 'requested', items_json: '[]', item_count: 1, line_count: 1, subtotal_krw: 34000 },
+  );
+  assert.equal(noClaim.claim, null);
+});
+
+test('0042 마이그레이션 · SHOP_CLAIMS_DDL — 멱등 · 지우는 문 없음', () => {
+  assert.ok(SHOP_CLAIMS_DDL[0].includes('CREATE TABLE IF NOT EXISTS shop_order_claims'));
+  assert.ok(SHOP_CLAIMS_DDL.slice(1).every((s) => s.includes('CREATE INDEX IF NOT EXISTS')));
+  assert.ok(!SHOP_CLAIMS_DDL.some((s) => /DROP\s+TABLE|DELETE\s+FROM/i.test(s)));
+  const mig = fs.readFileSync(new URL('../migrations/0042_shop_order_claims.sql', import.meta.url), 'utf8');
+  assert.ok(mig.includes('CREATE TABLE IF NOT EXISTS shop_order_claims'));
+  for (const col of ['order_no', 'kind', 'reason', 'detail', 'status', 'admin_note', 'created_at', 'updated_at']) assert.ok(mig.includes(col), col);
+  assert.ok(!/DROP\s+TABLE|DELETE\s+FROM/i.test(mig.replace(/^--.*$/gm, '')));
+});

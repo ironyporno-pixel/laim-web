@@ -175,6 +175,56 @@ export async function notifyShopOrder(env: Env, input: OrderNotifyInput): Promis
   }
 }
 
+/* ───────────── 고객 주문 취소 · 반품/교환 요청 알림 (Resend · 키 없으면 건너뜀) ───────────── */
+
+export interface ClaimNotifyInput {
+  orderNo: string;
+  kind: 'cancel' | 'return' | 'exchange' | string;
+  /** 메일에 찍히는 이름 — '주문 취소' · '취소 요청' · '반품 요청' · '교환 요청' */
+  kindLabel: string;
+  customerName: string;
+  phone: string;
+  reason: string;
+  detail?: string;
+  subtotalKrw?: number;
+}
+
+function buildClaimMail(input: ClaimNotifyInput): { subject: string; text: string } {
+  const text = [
+    `고객이 ‘${input.kindLabel}’을 남겼어요.`,
+    ``,
+    `주문번호: ${input.orderNo}`,
+    `고객: ${input.customerName} · ${input.phone}`,
+    input.subtotalKrw ? `합계: ${Number(input.subtotalKrw).toLocaleString('ko-KR')}원` : '',
+    input.reason ? `사유: ${input.reason}` : '',
+    input.detail ? `상세: ${input.detail}` : '',
+    ``,
+    `운영 콘솔 → 자재 주문: https://laim.co.kr/ops-k9m2/`,
+  ]
+    .filter((l) => l !== '')
+    .join('\n');
+  return { subject: `[라임 자재 주문] ${input.orderNo} · ${input.kindLabel} · ${input.customerName}`, text };
+}
+
+/** 취소·반품·교환 요청 알림 — 실패해도 요청 접수·취소는 막지 않는다 */
+export async function notifyShopClaim(env: Env, input: ClaimNotifyInput): Promise<{ sent: boolean; reason: string }> {
+  const key = String(env.RESEND_API_KEY || '').trim();
+  if (!key) return { sent: false, reason: 'not_configured' };
+  try {
+    const { subject, text } = buildClaimMail(input);
+    const from = String(env.SHOP_EMAIL_FROM || '').trim() || 'LAIM Shop <onboarding@resend.dev>';
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from, to: [shopAdminEmail(env)], subject, text }),
+    });
+    if (!res.ok) return { sent: false, reason: `resend_${res.status}` };
+    return { sent: true, reason: 'ok' };
+  } catch {
+    return { sent: false, reason: 'network_error' };
+  }
+}
+
 
 /* ───────────── 결제 결과를 주문에 반영 (승인 · 웹훅 공용) ───────────── */
 
