@@ -1113,6 +1113,8 @@ export function toAdminShopOrder(row: ShopOrderRow) {
     isSamplePrice: true,
     isRevenue: SHOP_REVENUE_STATUSES.includes(status),
     paymentStatus: String(row.payment_status || 'none'),
+    paymentMethod: String(row.payment_method || ''),
+    paymentAmount: Number(row.payment_amount) || 0,
     paidAt: Number(row.paid_at) || 0,
     items,
     nextStatuses: shopOrderNextStatuses(status),
@@ -1282,13 +1284,57 @@ export const SHOP_ORDERS_DDL = [
   'CREATE INDEX IF NOT EXISTS idx_shop_order_events_order ON shop_order_events(order_no, created_at DESC)',
 ];
 
+/* ───────────── 상품 표(shop_products) · 설정 표(shop_settings) — 2027-01-02 ───────────── */
+
+export const SHOP_PRODUCTS_DDL = [
+  `CREATE TABLE IF NOT EXISTS shop_products (
+    sku TEXT PRIMARY KEY,
+    category TEXT NOT NULL,
+    brand TEXT NOT NULL DEFAULT '',
+    name TEXT NOT NULL,
+    spec TEXT NOT NULL DEFAULT '',
+    unit TEXT NOT NULL DEFAULT '개',
+    ref_price_krw INTEGER NOT NULL DEFAULT 0,
+    lead_time TEXT NOT NULL DEFAULT '',
+    image TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    details_json TEXT NOT NULL DEFAULT '[]',
+    options_json TEXT NOT NULL DEFAULT '[]',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'active',
+    is_sample_price INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_shop_products_sort ON shop_products(status, sort_order, sku)',
+];
+
+export const SHOP_SETTINGS_DDL = [
+  `CREATE TABLE IF NOT EXISTS shop_settings (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    bank_name TEXT NOT NULL DEFAULT '',
+    bank_account_number TEXT NOT NULL DEFAULT '',
+    bank_account_holder TEXT NOT NULL DEFAULT '',
+    updated_at INTEGER NOT NULL DEFAULT 0
+  )`,
+  // app_settings 는 다른 기능도 쓰는 작은 key/value 표 — 없을 때만 만든다
+  `CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL DEFAULT '',
+    updated_at INTEGER NOT NULL DEFAULT 0
+  )`,
+];
+
+/** 입금 계좌 예금주 기본값 — 법인명 (계좌번호·은행은 관리자가 넣기 전까지 비어 있다) */
+export const SHOP_ACCOUNT_HOLDER_DEFAULT = '주식회사 아무것도두려워말라';
+
 let ensured = false;
 
-/** shop_orders 테이블 보강 (격리 프로세스당 한 번 · 멱등) */
+/** shop 표들(주문 · 상품 · 설정) 보강 (격리 프로세스당 한 번 · 멱등) */
 export async function ensureShopSchema(db: D1Database): Promise<void> {
   if (ensured) return;
   try {
-    for (const sql of SHOP_ORDERS_DDL) {
+    for (const sql of [...SHOP_ORDERS_DDL, ...SHOP_PRODUCTS_DDL, ...SHOP_SETTINGS_DDL]) {
       try {
         await db.prepare(sql).run();
       } catch {
@@ -1299,4 +1345,415 @@ export async function ensureShopSchema(db: D1Database): Promise<void> {
   } catch {
     // 다음 요청에서 다시 시도
   }
+}
+
+export interface ShopProductRow {
+  sku: string;
+  category: string;
+  brand: string;
+  name: string;
+  spec: string;
+  unit: string;
+  ref_price_krw: number;
+  lead_time: string;
+  image: string;
+  description: string;
+  details_json: string;
+  options_json: string;
+  sort_order: number;
+  status: string;
+  is_sample_price: number;
+  created_at: number;
+  updated_at: number;
+}
+
+function parseJsonArray(raw: unknown): unknown[] {
+  if (Array.isArray(raw)) return raw;
+  try {
+    const v = JSON.parse(String(raw ?? '[]'));
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+
+/** 상품의 스펙 표 · 옵션을 저장용 JSON 으로 다듬는다 (관리자 입력 검증도 같은 함수를 쓴다) */
+export function normalizeShopDetails(raw: unknown): { ok: true; details: ShopProductDetail[] } | { ok: false; error: string } {
+  const arr = Array.isArray(raw) ? raw : [];
+  if (arr.length > 30) return { ok: false, error: '상세 스펙은 30줄까지 넣을 수 있어요.' };
+  const out: ShopProductDetail[] = [];
+  for (const it of arr) {
+    if (!it || typeof it !== 'object' || Array.isArray(it)) continue;
+    const o = it as Record<string, unknown>;
+    const label = String(o.label ?? '').trim().slice(0, 40);
+    const value = String(o.value ?? '').trim().slice(0, 200);
+    if (!label || !value) continue;
+    out.push({ label, value });
+  }
+  return { ok: true, details: out };
+}
+
+export function normalizeShopOptions(raw: unknown): { ok: true; options: ShopOptionGroup[] } | { ok: false; error: string } {
+  let arr: unknown[] = [];
+  if (Array.isArray(raw)) arr = raw;
+  else if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const v = JSON.parse(raw);
+      if (!Array.isArray(v)) return { ok: false, error: '옵션은 [ { id, label, choices: [...] } ] 배열이어야 해요.' };
+      arr = v;
+    } catch {
+      return { ok: false, error: '옵션 JSON 을 읽지 못했어요. 형식을 확인해 주세요.' };
+    }
+  }
+  if (arr.length === 0) return { ok: true, options: [] };
+  if (arr.length > 10) return { ok: false, error: '옵션 그룹은 10개까지예요.' };
+  const out: ShopOptionGroup[] = [];
+  const seenG = new Set<string>();
+  for (const g of arr) {
+    if (!g || typeof g !== 'object' || Array.isArray(g)) return { ok: false, error: '옵션 그룹 형식이 올바르지 않아요.' };
+    const go = g as Record<string, unknown>;
+    const id = String(go.id ?? '').trim();
+    const label = String(go.label ?? '').trim().slice(0, 40);
+    if (!/^[a-z0-9][a-z0-9_-]{0,29}$/.test(id)) {
+      return { ok: false, error: `옵션 그룹 id 는 영문 소문자·숫자·-·_ 로 30자 이하예요: ${id || '(빈 값)'}` };
+    }
+    if (seenG.has(id)) return { ok: false, error: `옵션 그룹 id 가 중복됐어요: ${id}` };
+    if (!label) return { ok: false, error: `옵션 그룹 ‘${id}’ 에 이름(label)이 없어요.` };
+    seenG.add(id);
+    const rawChoices = Array.isArray(go.choices) ? (go.choices as unknown[]) : [];
+    if (rawChoices.length < 1 || rawChoices.length > 20) {
+      return { ok: false, error: `옵션 그룹 ‘${label}’ 선택지는 1~20개여야 해요.` };
+    }
+    const choices: ShopOptionChoice[] = [];
+    const seenC = new Set<string>();
+    for (const c of rawChoices) {
+      if (!c || typeof c !== 'object' || Array.isArray(c)) return { ok: false, error: `옵션 그룹 ‘${label}’ 선택지 형식이 올바르지 않아요.` };
+      const co = c as Record<string, unknown>;
+      const cid = String(co.id ?? '').trim();
+      const clabel = String(co.label ?? '').trim().slice(0, 60);
+      const deltaRaw = co.priceDeltaKrw === undefined || co.priceDeltaKrw === '' ? 0 : Number(co.priceDeltaKrw);
+      if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,39}$/.test(cid)) {
+        return { ok: false, error: `옵션 선택지 id 가 올바르지 않아요: ${cid || '(빈 값)'}` };
+      }
+      if (seenC.has(cid)) return { ok: false, error: `옵션 그룹 ‘${label}’ 선택지 id 가 중복됐어요: ${cid}` };
+      if (!clabel) return { ok: false, error: `옵션 선택지 ‘${cid}’ 에 이름이 없어요.` };
+      if (!Number.isFinite(deltaRaw) || deltaRaw < 0 || !Number.isInteger(deltaRaw)) {
+        return { ok: false, error: `옵션 ‘${clabel}’ 추가금은 0 이상의 정수(원)여야 해요.` };
+      }
+      seenC.add(cid);
+      choices.push({ id: cid, label: clabel, priceDeltaKrw: Math.round(deltaRaw) });
+    }
+    if (choices[0].priceDeltaKrw !== 0) {
+      return { ok: false, error: `옵션 그룹 ‘${label}’ 의 첫 번째 선택지(기본값)는 추가금 0원이어야 해요.` };
+    }
+    out.push({ id, label, choices });
+  }
+  return { ok: true, options: out };
+}
+
+/** D1 행 → 카탈로그 상품 */
+export function rowToShopProduct(r: ShopProductRow): ShopProduct {
+  const category = isShopCategory(r.category) ? r.category : 'hardware';
+  const details = normalizeShopDetails(parseJsonArray(r.details_json));
+  const options = normalizeShopOptions(parseJsonArray(r.options_json));
+  return {
+    sku: String(r.sku || '').trim().toUpperCase(),
+    category,
+    categoryLabel: shopCategoryLabel(category),
+    brand: String(r.brand || ''),
+    name: String(r.name || ''),
+    spec: String(r.spec || ''),
+    unit: String(r.unit || '개') || '개',
+    refPriceKrw: Math.max(0, Math.round(Number(r.ref_price_krw) || 0)),
+    leadTime: String(r.lead_time || ''),
+    image: String(r.image || ''),
+    isSamplePrice: true,
+    description: String(r.description || ''),
+    details: details.ok ? details.details : [],
+    options: options.ok ? options.options : [],
+  };
+}
+
+let seededInIsolate = false;
+
+/** shop_products 표가 비어 있으면 코드 카탈로그 20종을 시드로 채운다 (한 번만 — app_settings 표식) */
+export async function ensureShopProductsSeeded(db: D1Database): Promise<void> {
+  if (seededInIsolate) return;
+  await ensureShopSchema(db);
+  try {
+    const marker = await db
+      .prepare("SELECT value FROM app_settings WHERE key = 'shop_products_seeded'")
+      .first<{ value: string }>();
+    if (marker?.value) {
+      seededInIsolate = true;
+      return;
+    }
+    const cnt = await db.prepare('SELECT COUNT(*) AS n FROM shop_products').first<{ n: number }>();
+    const now = Date.now();
+    if (Number(cnt?.n ?? 0) === 0) {
+      const stmts = SHOP_PRODUCTS.map((p, i) =>
+        db
+          .prepare(
+            `INSERT OR IGNORE INTO shop_products
+               (sku, category, brand, name, spec, unit, ref_price_krw, lead_time, image, description,
+                details_json, options_json, sort_order, status, is_sample_price, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', 1, ?, ?)`,
+          )
+          .bind(
+            p.sku,
+            p.category,
+            p.brand,
+            p.name,
+            p.spec,
+            p.unit,
+            p.refPriceKrw,
+            p.leadTime,
+            p.image,
+            p.description,
+            JSON.stringify(p.details),
+            JSON.stringify(p.options),
+            i,
+            now,
+            now,
+          ),
+      );
+      await db.batch(stmts);
+    }
+    await db
+      .prepare(
+        "INSERT INTO app_settings (key, value, updated_at) VALUES ('shop_products_seeded', '1', ?) ON CONFLICT(key) DO UPDATE SET value = '1', updated_at = excluded.updated_at",
+      )
+      .bind(now)
+      .run();
+    seededInIsolate = true;
+  } catch {
+    // 다음 요청에서 다시 시도 — 실패해도 호출부가 코드 카탈로그로 동작한다
+  }
+}
+
+/** 판매중(status='active') 상품 목록 — 실패하면 코드 카탈로그로 떨어진다 */
+export async function loadShopCatalog(db: D1Database): Promise<Map<string, ShopProduct>> {
+  try {
+    await ensureShopProductsSeeded(db);
+    const res = await db
+      .prepare("SELECT * FROM shop_products WHERE status = 'active' ORDER BY sort_order ASC, sku ASC")
+      .all<ShopProductRow>();
+    const rows = res.results ?? [];
+    return new Map(rows.map((r) => [String(r.sku).toUpperCase(), rowToShopProduct(r)]));
+  } catch {
+    return PRODUCT_BY_SKU;
+  }
+}
+
+/** 관리자 목록 — 숨김 포함 전체 */
+export async function loadAllShopProducts(
+  db: D1Database,
+): Promise<Array<{ product: ShopProduct; status: string; sortOrder: number; updatedAt: number }>> {
+  await ensureShopProductsSeeded(db);
+  const res = await db
+    .prepare('SELECT * FROM shop_products ORDER BY sort_order ASC, sku ASC')
+    .all<ShopProductRow>();
+  return (res.results ?? []).map((r) => ({
+    product: rowToShopProduct(r),
+    status: String(r.status) === 'hidden' ? 'hidden' : 'active',
+    sortOrder: Number(r.sort_order) || 0,
+    updatedAt: Number(r.updated_at) || 0,
+  }));
+}
+
+export const SHOP_SKU_RE = /^[A-Z0-9][A-Z0-9-]{2,19}$/;
+const SHOP_IMAGE_URL_RE = /^(\/shop\/img\/[A-Za-z0-9._/-]+|\/api\/shop\/img\/[A-Za-z0-9._/-]+|https:\/\/[^\s"']+)$/;
+
+export type ShopProductInput = {
+  sku: string;
+  category: ShopCategoryKey;
+  brand: string;
+  name: string;
+  spec: string;
+  unit: string;
+  refPriceKrw: number;
+  leadTime: string;
+  image: string;
+  description: string;
+  details: ShopProductDetail[];
+  options: ShopOptionGroup[];
+  sortOrder: number;
+  status: 'active' | 'hidden';
+};
+
+export type ShopProductValidation = { ok: true; value: ShopProductInput } | { ok: false; field: string; error: string };
+
+/**
+ * 관리자 상품 등록/수정 입력 검증 — 있는 필드만 덮어쓴다(existing 을 주면 병합 후 검증).
+ *  · 필수: sku(LM-.. 형식) · category(5종) · brand · name · unit · refPriceKrw(0 이상 정수)
+ *  · 이미지: 빈 값 · /shop/img/.. · /api/shop/img/.. · https://.. 만 허용
+ */
+export function validateShopProductInput(raw: unknown, existing?: ShopProductInput | null): ShopProductValidation {
+  const body = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const pick = (key: string, fallback: unknown) => (body[key] !== undefined ? body[key] : fallback);
+  const base = existing || null;
+  const str = (v: unknown, max: number) => String(v == null ? '' : v).replace(/\r\n/g, '\n').trim().slice(0, max + 50);
+
+  const skuRaw = String(pick('sku', base?.sku ?? '')).trim().toUpperCase();
+  if (!SHOP_SKU_RE.test(skuRaw)) {
+    return { ok: false, field: 'sku', error: 'SKU 는 영문 대문자·숫자·- 로 3~20자예요. (예: LM-HW-05)' };
+  }
+  const category = pick('category', base?.category ?? '');
+  if (!isShopCategory(category)) {
+    return { ok: false, field: 'category', error: '카테고리는 hardware · switch · lighting · water · tile 중 하나예요.' };
+  }
+  const brand = str(pick('brand', base?.brand ?? ''), 60);
+  if (brand.length < 1 || brand.length > 60) return { ok: false, field: 'brand', error: '브랜드는 1~60자로 입력해 주세요.' };
+  const name = str(pick('name', base?.name ?? ''), 120);
+  if (name.length < 2 || name.length > 120) return { ok: false, field: 'name', error: '상품명은 2~120자로 입력해 주세요.' };
+  const spec = str(pick('spec', base?.spec ?? ''), 160);
+  if (spec.length > 160) return { ok: false, field: 'spec', error: '규격은 160자 이하로 입력해 주세요.' };
+  const unit = str(pick('unit', base?.unit ?? '개'), 20) || '개';
+  if (unit.length > 20) return { ok: false, field: 'unit', error: '단위는 20자 이하로 입력해 주세요.' };
+  const priceRaw = pick('refPriceKrw', base?.refPriceKrw ?? 0);
+  const refPriceKrw = typeof priceRaw === 'number' ? priceRaw : Number(String(priceRaw ?? '').replace(/[^0-9]/g, ''));
+  if (!Number.isInteger(refPriceKrw) || refPriceKrw < 0 || refPriceKrw > 100_000_000) {
+    return { ok: false, field: 'refPriceKrw', error: '가격은 0 이상 1억 원 이하의 정수(원)로 입력해 주세요.' };
+  }
+  const leadTime = str(pick('leadTime', base?.leadTime ?? ''), 40);
+  if (leadTime.length > 40) return { ok: false, field: 'leadTime', error: '입고 예상은 40자 이하로 입력해 주세요.' };
+  const image = str(pick('image', base?.image ?? ''), 300);
+  if (image && !SHOP_IMAGE_URL_RE.test(image)) {
+    return { ok: false, field: 'image', error: '사진 주소는 업로드한 사진(/api/shop/img/..) · /shop/img/.. · https:// 주소만 쓸 수 있어요.' };
+  }
+  const description = str(pick('description', base?.description ?? ''), 600);
+  if (description.length > 600) return { ok: false, field: 'description', error: '설명은 600자 이하로 입력해 주세요.' };
+
+  const detailsRes = normalizeShopDetails(pick('details', base?.details ?? []));
+  if (!detailsRes.ok) return { ok: false, field: 'details', error: detailsRes.error };
+  const optionsRes = normalizeShopOptions(pick('options', base?.options ?? []));
+  if (!optionsRes.ok) return { ok: false, field: 'options', error: optionsRes.error };
+
+  const sortRaw = pick('sortOrder', base?.sortOrder ?? 0);
+  const sortOrder = Number(sortRaw);
+  if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 9999) {
+    return { ok: false, field: 'sortOrder', error: '노출 순서는 0~9999 사이의 정수예요. (작을수록 앞에)' };
+  }
+  const statusRaw = String(pick('status', base?.status ?? 'active'));
+  if (statusRaw !== 'active' && statusRaw !== 'hidden') {
+    return { ok: false, field: 'status', error: "상태는 'active'(판매중) 또는 'hidden'(숨김)이에요." };
+  }
+
+  return {
+    ok: true,
+    value: {
+      sku: skuRaw,
+      category,
+      brand,
+      name,
+      spec,
+      unit,
+      refPriceKrw,
+      leadTime,
+      image,
+      description,
+      details: detailsRes.details,
+      options: optionsRes.options,
+      sortOrder,
+      status: statusRaw,
+    },
+  };
+}
+
+/** 상품 한 줄 저장 (등록·수정 공용) */
+export async function saveShopProduct(db: D1Database, v: ShopProductInput, now = Date.now()): Promise<void> {
+  await db
+    .prepare(
+      `INSERT INTO shop_products
+         (sku, category, brand, name, spec, unit, ref_price_krw, lead_time, image, description,
+          details_json, options_json, sort_order, status, is_sample_price, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+       ON CONFLICT(sku) DO UPDATE SET
+         category = excluded.category, brand = excluded.brand, name = excluded.name, spec = excluded.spec,
+         unit = excluded.unit, ref_price_krw = excluded.ref_price_krw, lead_time = excluded.lead_time,
+         image = excluded.image, description = excluded.description, details_json = excluded.details_json,
+         options_json = excluded.options_json, sort_order = excluded.sort_order, status = excluded.status,
+         updated_at = excluded.updated_at`,
+    )
+    .bind(
+      v.sku,
+      v.category,
+      v.brand,
+      v.name,
+      v.spec,
+      v.unit,
+      v.refPriceKrw,
+      v.leadTime,
+      v.image,
+      v.description,
+      JSON.stringify(v.details),
+      JSON.stringify(v.options),
+      v.sortOrder,
+      v.status,
+      now,
+      now,
+    )
+    .run();
+}
+
+/* ───────────── shop_settings — 입금 계좌 (관리자가 넣기 전까지 비어 있다) ───────────── */
+
+export interface ShopSettings {
+  bankName: string;
+  accountNumber: string;
+  accountHolder: string;
+  updatedAt: number;
+}
+
+export function emptyShopSettings(): ShopSettings {
+  return { bankName: '', accountNumber: '', accountHolder: SHOP_ACCOUNT_HOLDER_DEFAULT, updatedAt: 0 };
+}
+
+export async function getShopSettings(db: D1Database): Promise<ShopSettings> {
+  try {
+    await ensureShopSchema(db);
+    const row = await db
+      .prepare('SELECT bank_name, bank_account_number, bank_account_holder, updated_at FROM shop_settings WHERE id = 1')
+      .first<{ bank_name: string; bank_account_number: string; bank_account_holder: string; updated_at: number }>();
+    if (!row) return emptyShopSettings();
+    return {
+      bankName: String(row.bank_name || ''),
+      accountNumber: String(row.bank_account_number || ''),
+      accountHolder: String(row.bank_account_holder || '') || SHOP_ACCOUNT_HOLDER_DEFAULT,
+      updatedAt: Number(row.updated_at) || 0,
+    };
+  } catch {
+    return emptyShopSettings();
+  }
+}
+
+/** 관리자 계좌 설정 검증 — 은행명·계좌번호는 함께 비우거나 함께 채운다 (가짜 계좌 금지) */
+export function validateShopSettingsInput(raw: unknown): { ok: true; value: { bankName: string; accountNumber: string; accountHolder: string } } | { ok: false; field: string; error: string } {
+  const body = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const bankName = String(body.bankName ?? '').trim().slice(0, 40);
+  const accountNumber = String(body.accountNumber ?? '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  const accountHolder = String(body.accountHolder ?? '').trim().slice(0, 40) || SHOP_ACCOUNT_HOLDER_DEFAULT;
+  if (bankName && !accountNumber) return { ok: false, field: 'accountNumber', error: '계좌번호를 함께 입력해 주세요.' };
+  if (accountNumber && !bankName) return { ok: false, field: 'bankName', error: '은행명을 함께 입력해 주세요.' };
+  if (accountNumber && !/[0-9]{6,}/.test(accountNumber.replace(/[^0-9]/g, ''))) {
+    return { ok: false, field: 'accountNumber', error: '계좌번호 형식을 확인해 주세요. (숫자 6자리 이상)' };
+  }
+  return { ok: true, value: { bankName, accountNumber, accountHolder } };
+}
+
+export async function saveShopSettings(
+  db: D1Database,
+  v: { bankName: string; accountNumber: string; accountHolder: string },
+  now = Date.now(),
+): Promise<void> {
+  await ensureShopSchema(db);
+  await db
+    .prepare(
+      `INSERT INTO shop_settings (id, bank_name, bank_account_number, bank_account_holder, updated_at)
+       VALUES (1, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET bank_name = excluded.bank_name, bank_account_number = excluded.bank_account_number,
+         bank_account_holder = excluded.bank_account_holder, updated_at = excluded.updated_at`,
+    )
+    .bind(v.bankName, v.accountNumber, v.accountHolder, now)
+    .run();
 }

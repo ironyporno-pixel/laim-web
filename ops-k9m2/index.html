@@ -131,6 +131,17 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
 .searchbar input{flex:1;min-width:0}
 .empty{padding:28px 16px;text-align:center;color:var(--ink3);border:1px dashed var(--line2);border-radius:18px}
 
+/* ---------- 자재 상품 (2027-01-02) ---------- */
+select{width:100%;min-height:52px;padding:0 14px;border-radius:14px;border:1px solid var(--line2);background:var(--panel2);color:var(--ink);font:inherit;font-size:17px;font-weight:600}
+.sprod-row{display:flex;gap:12px;align-items:flex-start}
+.sprod-thumb{width:84px;height:63px;flex:none;border-radius:12px;background:var(--panel2);border:1px solid var(--line);object-fit:cover;display:block}
+.sprod-thumb.empty{display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--ink3)}
+.sprod-body{flex:1;min-width:0}
+.sprod-body .title{font-size:16.5px}
+.sprod-meta{font-size:13px;color:var(--ink3);margin-top:3px;font-variant-numeric:tabular-nums;word-break:break-word}
+.sprod-price{font-size:17px;font-weight:900;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.sprod-act{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+
 /* ---------- 자재 주문 (2027-01-02) — 담백한 표 · 큰 금액 ---------- */
 .shop-sales{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
 .shop-sales-grid{display:grid;grid-template-columns:1fr;gap:10px}
@@ -377,6 +388,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       <button type="button" class="tab" data-panel="homecfg">홈 화면 구성</button>
       <button type="button" class="tab" data-panel="quotes">견적 상담</button>
       <button type="button" class="tab" data-panel="shop">자재 주문<span class="tab-badge" id="shopTabBadge" hidden>0</span></button>
+      <button type="button" class="tab" data-panel="shopprod">자재 상품</button>
       <button type="button" class="tab" data-panel="broadcast">공지 · 푸시</button>
       <button type="button" class="tab" data-panel="logs">작업 로그</button>
       <button type="button" class="tab" data-panel="theme">스킨/설정</button>
@@ -755,6 +767,37 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       <div id="shopPager" class="shop-pager"></div>
     </section>
 
+    <!-- 8-2. 자재 상품 (등록·수정 · 입금 계좌 설정 · 2027-01-02) -->
+    <section id="panel-shopprod" class="panel" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>자재 상품</h2>
+          <p>자재 편집샵에 보이는 상품과 입금 계좌를 관리합니다. 저장하면 앱·웹에 바로 반영됩니다(앱 업데이트 불필요).</p>
+        </div>
+        <div class="row">
+          <button type="button" class="btn sm" data-refresh="shopprod">새로고침</button>
+          <button type="button" class="btn primary sm" data-shprodnew="1">새 상품 등록</button>
+        </div>
+      </div>
+
+      <div class="card" id="shopCfgCard">
+        <div class="spread"><div class="title" style="font-size:18px;font-weight:900">입금 계좌 · 결제 설정</div></div>
+        <label class="field" for="shopBankName">은행</label>
+        <input id="shopBankName" type="text" maxlength="40" placeholder="예) 국민은행" autocomplete="off">
+        <label class="field" for="shopBankAccount">계좌번호</label>
+        <input id="shopBankAccount" type="text" maxlength="40" placeholder="계좌번호 (비워 두면 '접수 후 안내')" autocomplete="off">
+        <label class="field" for="shopBankHolder">예금주</label>
+        <input id="shopBankHolder" type="text" maxlength="40" placeholder="주식회사 아무것도두려워말라" autocomplete="off">
+        <div class="row" style="margin-top:12px">
+          <button type="button" class="btn primary" data-savecfg="1">계좌 저장</button>
+          <button type="button" class="btn sm" data-clearcfg="1">계좌 비우기</button>
+        </div>
+        <div id="shopCfgStatus" class="meta small muted" style="margin-top:10px"></div>
+      </div>
+
+      <div id="shopProductsBody" class="list" style="margin-top:12px"></div>
+    </section>
+
     <!-- 9. 공지 · 전체 푸시 -->
     <section id="panel-broadcast" class="panel" hidden>
       <div class="panel-head">
@@ -912,6 +955,61 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     </div>
   </div>
 
+  <!-- 자재 상품 등록·수정 모달 -->
+  <div id="shopProductModal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="자재 상품 등록·수정">
+      <div class="spread"><h3 id="shopProductModalTitle">자재 상품</h3><button type="button" class="btn sm" id="shopProductClose">닫기</button></div>
+      <label class="field" for="sprSku">SKU (고유 코드)</label>
+      <input id="sprSku" type="text" maxlength="20" placeholder="예) LM-HW-05" autocomplete="off" style="text-transform:uppercase">
+      <label class="field" for="sprCategory">카테고리</label>
+      <select id="sprCategory"></select>
+      <label class="field" for="sprBrand">브랜드</label>
+      <input id="sprBrand" type="text" maxlength="60" placeholder="예) Häfele">
+      <label class="field" for="sprName">상품명</label>
+      <input id="sprName" type="text" maxlength="120" placeholder="예) 가구 손잡이 — 아키텍처 바 풀 192">
+      <label class="field" for="sprSpec">규격 (한 줄)</label>
+      <input id="sprSpec" type="text" maxlength="160" placeholder="예) 브러시드 스테인리스 · 192mm">
+      <div class="row">
+        <div style="flex:1;min-width:120px">
+          <label class="field" for="sprUnit">단위</label>
+          <input id="sprUnit" type="text" maxlength="20" placeholder="개">
+        </div>
+        <div style="flex:1;min-width:140px">
+          <label class="field" for="sprPrice">가격 (원)</label>
+          <input id="sprPrice" type="number" min="0" step="100" placeholder="24000">
+        </div>
+      </div>
+      <div class="row">
+        <div style="flex:1;min-width:120px">
+          <label class="field" for="sprLead">입고 예상</label>
+          <input id="sprLead" type="text" maxlength="40" placeholder="2~3일">
+        </div>
+        <div style="flex:1;min-width:120px">
+          <label class="field" for="sprSort">노출 순서</label>
+          <input id="sprSort" type="number" min="0" step="1" placeholder="0 (작을수록 앞)">
+        </div>
+      </div>
+      <label class="field" for="sprImage">사진 주소 (URL)</label>
+      <input id="sprImage" type="text" maxlength="300" placeholder="/api/shop/img/shop/… 또는 https://…">
+      <div class="row" style="margin-top:8px">
+        <input id="sprImageFile" type="file" accept="image/webp,image/jpeg,image/png" style="max-width:220px">
+        <button type="button" class="btn sm" id="sprUploadBtn">사진 올리기</button>
+        <span id="sprUploadStatus" class="meta small muted"></span>
+      </div>
+      <img id="sprImagePreview" class="drawer-img" alt="" hidden style="max-height:180px">
+      <label class="field" for="sprDesc">설명</label>
+      <textarea id="sprDesc" maxlength="600" style="min-height:80px" placeholder="상품 설명"></textarea>
+      <label class="field" for="sprDetails">상세 스펙 (한 줄에 하나 — <b>라벨 | 값</b>)</label>
+      <textarea id="sprDetails" style="min-height:110px" placeholder="재질 | 브러시드 스테인리스&#10;길이 | 192mm"></textarea>
+      <label class="field" for="sprOptions">옵션 (JSON — 비우면 옵션 없음)</label>
+      <textarea id="sprOptions" style="min-height:110px;font-size:14px" placeholder='[{"id":"finish","label":"마감","choices":[{"id":"steel","label":"브러시드 스테인리스","priceDeltaKrw":0},{"id":"matte-black","label":"무광 블랙","priceDeltaKrw":2000}]}]'></textarea>
+      <div class="meta small muted" style="margin-top:4px">첫 번째 선택지가 기본값(추가금 0원)이어야 해요. 선택지 id 는 영문 소문자·숫자·-·_.</div>
+      <label class="checkline"><input id="sprActive" type="checkbox" checked> 판매중 (끄면 앱·웹 목록에서 숨김)</label>
+      <button type="button" class="btn primary block" id="sprSaveBtn" style="margin-top:12px">저장</button>
+      <div id="sprErr" class="login-err" hidden></div>
+    </div>
+  </div>
+
   <!-- 자재 주문 상세 모달 -->
   <div id="shopOrderModal" class="modal" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-label="자재 주문 상세">
@@ -1003,6 +1101,10 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     shopCounts: {},
     shopSales: null,
     shopOrderNo: null,
+    shopProducts: [],
+    shopProductCats: [],
+    shopProductEditing: null,
+    shopCfg: null,
     logs: [],
     seedPreview: null,
     splat: null,
@@ -1142,7 +1244,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
 
   function switchPanel(name){
     state.panel = name;
-    var panels = ['stats', 'visits', 'users', 'withdrawals', 'jobs', 'seekers', 'reports', 'inquiries', 'splat', 'blocks', 'usage', 'verifications', 'community', 'info', 'homecfg', 'quotes', 'shop', 'broadcast', 'logs', 'theme'];
+    var panels = ['stats', 'visits', 'users', 'withdrawals', 'jobs', 'seekers', 'reports', 'inquiries', 'splat', 'blocks', 'usage', 'verifications', 'community', 'info', 'homecfg', 'quotes', 'shop', 'shopprod', 'broadcast', 'logs', 'theme'];
     panels.forEach(function(p){
       $('panel-' + p).hidden = (p !== name);
     });
@@ -1151,6 +1253,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     var bm = $('banModal'); if (bm) bm.hidden = true;
     var im = $('infoModal'); if (im) im.hidden = true;
     var som = $('shopOrderModal'); if (som) som.hidden = true;
+    var spm = $('shopProductModal'); if (spm) spm.hidden = true;
     var tabs = document.querySelectorAll('#tabs .tab');
     for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle('on', tabs[i].getAttribute('data-panel') === name);
     if (name === 'stats') loadStats();
@@ -1170,6 +1273,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     if (name === 'homecfg') loadHomeCfg();
     if (name === 'quotes') loadQuotes();
     if (name === 'shop') loadShopOrders();
+    if (name === 'shopprod') loadShopProducts();
     if (name === 'logs') loadLogs();
     if (name === 'theme') { fetchConfig(); loadThemeState(); }
     try { window.scrollTo(0, 0); } catch (err) {}
@@ -2943,6 +3047,176 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     $('homeCfgStatus').textContent = '기본값을 채웠어요. 저장을 눌러야 반영돼요.';
   }
 
+  /* ---------- 자재 상품 · 입금 계좌 설정 (2027-01-02) ---------- */
+  function loadShopProducts(){
+    $('shopProductsBody').innerHTML = '<div class="loading">불러오는 중…</div>';
+    return Promise.all([api('/admin/shop-products'), api('/admin/shop-config')]).then(function(arr){
+      var res = arr[0] || {};
+      state.shopProducts = res.products || [];
+      state.shopProductCats = res.categories || [];
+      state.shopCfg = arr[1] || null;
+      renderShopCfg();
+      renderShopProducts();
+    }).catch(function(err){ handleApiError(err, 'shopProductsBody'); });
+  }
+  function renderShopCfg(){
+    var c = state.shopCfg;
+    if (!c) return;
+    var b = c.bank || {};
+    $('shopBankName').value = b.bankName || '';
+    $('shopBankAccount').value = b.accountNumber || '';
+    $('shopBankHolder').value = b.accountHolder || '';
+    $('shopBankHolder').placeholder = '주식회사 아무것도두려워말라';
+    var pg = c.pg || {};
+    var lines = [];
+    lines.push(b.ready ? ('입금 계좌 표시 중 — ' + (b.bankName || '') + ' ' + (b.accountNumber || '') + ' (' + (b.accountHolder || '') + ')') : '입금 계좌 비어 있음 — 앱·웹은 "주문 접수 후 입금 계좌를 안내해 드려요" 로 표시돼요.');
+    lines.push('카드 결제(토스페이먼츠): ' + (pg.enabled ? '켜짐' : '준비 중 — 꺼짐') + ' · ' + (pg.reason || ''));
+    lines.push('필요한 키: TOSS_SECRET_KEY ' + (pg.hasSecretKey ? '있음' : '없음') + ' · TOSS_CLIENT_KEY ' + (pg.hasClientKey ? '있음' : '없음'));
+    lines.push('상품 사진 저장소(R2 SHOP_IMAGES): ' + (pg.imageStorageReady ? '연결됨' : '연결 안 됨 — URL 입력만 가능') + ' · 주문 알림 메일(RESEND_API_KEY): ' + (pg.notifyEmailReady ? '연결됨' : '설정 안 됨'));
+    $('shopCfgStatus').innerHTML = lines.map(function(l){ return '<div>' + esc(l) + '</div>'; }).join('');
+  }
+  function saveShopCfg(clear){
+    var body = clear ? { bankName: '', accountNumber: '', accountHolder: '' } : {
+      bankName: $('shopBankName').value, accountNumber: $('shopBankAccount').value, accountHolder: $('shopBankHolder').value
+    };
+    if (!clear && !String(body.accountNumber || '').trim() && !String(body.bankName || '').trim() && !confirm('은행·계좌번호가 비어 있어요. 계좌를 비울까요?')) return;
+    api('/admin/shop-config', { method: 'PUT', body: body }).then(function(res){
+      state.shopCfg = res;
+      renderShopCfg();
+      toast(clear || !(res.bank && res.bank.ready) ? '입금 계좌를 비웠어요' : '입금 계좌를 저장했어요');
+    }).catch(function(err){ toast((err && err.message) || '계좌 설정을 저장하지 못했어요'); });
+  }
+  function renderShopProducts(){
+    var list = state.shopProducts || [];
+    var head = '<div class="meta small muted" style="margin-bottom:4px">판매중 ' + esc((list.filter(function(p){ return p.status !== 'hidden'; })).length) + '종 · 숨김 ' + esc((list.filter(function(p){ return p.status === 'hidden'; })).length) + '종 · 전체 ' + esc(list.length) + '종</div>';
+    if (!list.length) { $('shopProductsBody').innerHTML = head + '<div class="empty">등록된 상품이 없어요. 「새 상품 등록」으로 추가해 보세요.</div>'; return; }
+    $('shopProductsBody').innerHTML = head + list.map(function(p){
+      var img = p.image ? '<img class="sprod-thumb" src="' + esc(p.image) + '" alt="">' : '<div class="sprod-thumb empty">사진 없음</div>';
+      var opt = (p.options || []).map(function(g){ return g.label; }).join(' · ');
+      return '<div class="item"><div class="sprod-row">' + img +
+        '<div class="sprod-body"><div class="spread"><div class="title">' + esc(p.name) + (p.status === 'hidden' ? ' <span class="sst sst-muted">숨김</span>' : '') + '</div>' +
+        '<span class="sprod-price">' + esc(fmtMoney(p.refPriceKrw)) + '</span></div>' +
+        '<div class="sprod-meta">' + esc(p.sku) + ' · ' + esc(p.categoryLabel || p.category) + ' · ' + esc(p.brand) + ' · ' + esc(p.unit) + ' · 입고 ' + esc(p.leadTime || '-') + ' · 순서 ' + esc(p.sortOrder) + '</div>' +
+        '<div class="sprod-meta">' + (p.spec ? esc(p.spec) : '규격 없음') + ' · 스펙 ' + esc((p.details || []).length) + '줄 · ' + (opt ? '옵션: ' + esc(opt) : '옵션 없음') + '</div>' +
+        '<div class="sprod-act"><button type="button" class="btn sm primary" data-shprod="' + esc(p.sku) + '">수정</button>' +
+        '<button type="button" class="btn sm" data-shprod="' + esc(p.sku) + '" data-shprodact="toggle">' + (p.status === 'hidden' ? '판매중으로' : '숨기기') + '</button></div>' +
+        '</div></div></div>';
+    }).join('');
+  }
+  function detailsToText(details){
+    return (details || []).map(function(d){ return d.label + ' | ' + d.value; }).join('\n');
+  }
+  function textToDetails(text){
+    var out = [];
+    String(text || '').split(/\n/).forEach(function(line){
+      var s = line.trim();
+      if (!s) return;
+      var i = s.indexOf('|');
+      if (i < 0) i = s.indexOf('\t');
+      if (i < 0) i = s.indexOf(':');
+      if (i < 0) return;
+      var label = s.slice(0, i).trim();
+      var value = s.slice(i + 1).trim();
+      if (label && value) out.push({ label: label, value: value });
+    });
+    return out;
+  }
+  function setShopProductPreview(url){
+    var el = $('sprImagePreview');
+    if (url) { el.src = url; el.hidden = false; } else { el.removeAttribute('src'); el.hidden = true; }
+  }
+  function openShopProductModal(sku){
+    var p = null;
+    for (var i = 0; i < state.shopProducts.length; i++) if (state.shopProducts[i].sku === sku) p = state.shopProducts[i];
+    state.shopProductEditing = p ? p.sku : null;
+    $('shopProductModalTitle').textContent = p ? ('상품 수정 · ' + p.sku) : '새 상품 등록';
+    var cats = state.shopProductCats || [];
+    $('sprCategory').innerHTML = cats.map(function(c){ return '<option value="' + esc(c.key) + '">' + esc(c.label) + '</option>'; }).join('');
+    $('sprSku').value = p ? p.sku : '';
+    $('sprSku').readOnly = !!p;
+    $('sprCategory').value = p ? p.category : (cats[0] ? cats[0].key : 'hardware');
+    $('sprBrand').value = p ? (p.brand || '') : '';
+    $('sprName').value = p ? (p.name || '') : '';
+    $('sprSpec').value = p ? (p.spec || '') : '';
+    $('sprUnit').value = p ? (p.unit || '개') : '개';
+    $('sprPrice').value = p ? String(p.refPriceKrw || 0) : '';
+    $('sprLead').value = p ? (p.leadTime || '') : '';
+    $('sprSort').value = p ? String(p.sortOrder || 0) : String((state.shopProducts.length || 0));
+    $('sprImage').value = p ? (p.image || '') : '';
+    $('sprDesc').value = p ? (p.description || '') : '';
+    $('sprDetails').value = p ? detailsToText(p.details) : '';
+    $('sprOptions').value = p && p.options && p.options.length ? JSON.stringify(p.options, null, 1) : '';
+    $('sprActive').checked = !p || p.status !== 'hidden';
+    $('sprImageFile').value = '';
+    $('sprUploadStatus').textContent = '';
+    $('sprErr').hidden = true;
+    setShopProductPreview(p ? p.image : '');
+    $('shopProductModal').hidden = false;
+  }
+  function closeShopProductModal(){ $('shopProductModal').hidden = true; state.shopProductEditing = null; }
+  function uploadShopImage(){
+    var f = $('sprImageFile').files && $('sprImageFile').files[0];
+    if (!f) { toast('올릴 사진을 골라 주세요'); return; }
+    if (f.size > 5 * 1024 * 1024) { toast('사진은 5MB 이하로 골라 주세요'); return; }
+    var st = $('sprUploadStatus'); st.textContent = '올리는 중…';
+    fetch(apiBase + '/admin/shop-images', {
+      method: 'POST',
+      headers: { 'Content-Type': f.type || 'application/octet-stream', 'Authorization': 'Bearer ' + state.token, 'Accept': 'application/json' },
+      body: f
+    }).then(function(res){ return res.json().then(function(j){ return { ok: res.ok, j: j }; }); }).then(function(r){
+      if (!r.ok || !r.j || !r.j.url) { st.textContent = ''; toast((r.j && r.j.error) || '사진을 올리지 못했어요'); return; }
+      $('sprImage').value = r.j.url;
+      setShopProductPreview(r.j.url);
+      st.textContent = '올렸어요 · ' + (r.j.size ? Math.round(r.j.size / 1024) + 'KB' : '');
+    }).catch(function(){ st.textContent = ''; toast('사진을 올리지 못했어요'); });
+  }
+  function saveShopProduct(){
+    var err = $('sprErr'); err.hidden = true;
+    var optText = String($('sprOptions').value || '').trim();
+    var options = [];
+    if (optText) {
+      try { options = JSON.parse(optText); } catch (e) { err.hidden = false; err.textContent = '옵션 JSON 형식을 확인해 주세요: ' + e.message; return; }
+      if (!Array.isArray(options)) { err.hidden = false; err.textContent = '옵션은 [ … ] 배열이어야 해요.'; return; }
+    }
+    var body = {
+      sku: String($('sprSku').value || '').trim().toUpperCase(),
+      category: $('sprCategory').value,
+      brand: $('sprBrand').value,
+      name: $('sprName').value,
+      spec: $('sprSpec').value,
+      unit: $('sprUnit').value,
+      refPriceKrw: Number($('sprPrice').value || 0),
+      leadTime: $('sprLead').value,
+      sortOrder: Number($('sprSort').value || 0),
+      image: String($('sprImage').value || '').trim(),
+      description: $('sprDesc').value,
+      details: textToDetails($('sprDetails').value),
+      options: options,
+      status: $('sprActive').checked ? 'active' : 'hidden'
+    };
+    var editing = state.shopProductEditing;
+    var req = editing
+      ? api('/admin/shop-products/' + encodeURIComponent(editing), { method: 'PATCH', body: body })
+      : api('/admin/shop-products', { method: 'POST', body: body });
+    req.then(function(){
+      toast(editing ? '상품을 수정했어요' : '상품을 등록했어요');
+      closeShopProductModal();
+      loadShopProducts();
+    }).catch(function(e){
+      err.hidden = false; err.textContent = (e && e.message) || '저장하지 못했어요.';
+    });
+  }
+  function toggleShopProduct(sku){
+    var p = null;
+    for (var i = 0; i < state.shopProducts.length; i++) if (state.shopProducts[i].sku === sku) p = state.shopProducts[i];
+    if (!p) return;
+    var next = p.status === 'hidden' ? 'active' : 'hidden';
+    api('/admin/shop-products/' + encodeURIComponent(sku), { method: 'PATCH', body: { status: next } }).then(function(){
+      toast(next === 'hidden' ? '목록에서 숨겼어요' : '판매중으로 바꿨어요');
+      loadShopProducts();
+    }).catch(function(e){ toast((e && e.message) || '바꾸지 못했어요'); });
+  }
+
   /* ---------- 자재 주문 (2027-01-02) ---------- */
   var SHOP_STATUS_ORDER = ['requested', 'confirmed', 'awaiting_payment', 'paid', 'ordered', 'completed', 'cancelled'];
   var SHOP_STATUS_LABEL = { requested: '접수', confirmed: '확인', awaiting_payment: '입금 대기', paid: '입금 확인', ordered: '발주', completed: '완료', cancelled: '취소' };
@@ -3609,7 +3883,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
   });
 
   document.addEventListener('click', function(e){
-    var t = e.target && e.target.closest ? e.target.closest('[data-refresh],[data-goto],[data-user],[data-job],[data-report],[data-rstatus],[data-skin],[data-seeker],[data-verif],[data-vstatus],[data-post],[data-rdetail],[data-banopen],[data-rbanunban],[data-info],[data-iact],[data-infocat],[data-infostatus],[data-hcact],[data-hcstyle],[data-splatjob],[data-blockunblock],[data-blockunban],[data-blockview],[data-istatus],[data-idetail],[data-iqact],[data-vdays],[data-wd],[data-wdstatus],[data-shoporder],[data-shopfilter],[data-shopstatus],[data-shoppage]') : null;
+    var t = e.target && e.target.closest ? e.target.closest('[data-refresh],[data-goto],[data-user],[data-job],[data-report],[data-rstatus],[data-skin],[data-seeker],[data-verif],[data-vstatus],[data-post],[data-rdetail],[data-banopen],[data-rbanunban],[data-info],[data-iact],[data-infocat],[data-infostatus],[data-hcact],[data-hcstyle],[data-splatjob],[data-blockunblock],[data-blockunban],[data-blockview],[data-istatus],[data-idetail],[data-iqact],[data-vdays],[data-wd],[data-wdstatus],[data-shoporder],[data-shopfilter],[data-shopstatus],[data-shoppage],[data-shprod],[data-shprodnew],[data-savecfg],[data-clearcfg]') : null;
     if (!t) return;
     if (t.hasAttribute('data-refresh')) {
       var r = t.getAttribute('data-refresh');
@@ -3630,6 +3904,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       if (r === 'homecfg') loadHomeCfg();
       if (r === 'quotes') loadQuotes();
       if (r === 'shop') loadShopOrders();
+      if (r === 'shopprod') loadShopProducts();
       if (r === 'logs') loadLogs();
       if (r === 'theme') loadThemeState();
       return;
@@ -3737,6 +4012,14 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       loadVerifications();
       return;
     }
+    if (t.hasAttribute('data-shprodnew')) { openShopProductModal(null); return; }
+    if (t.hasAttribute('data-shprod')) {
+      var sk = t.getAttribute('data-shprod');
+      if (t.getAttribute('data-shprodact') === 'toggle') toggleShopProduct(sk); else openShopProductModal(sk);
+      return;
+    }
+    if (t.hasAttribute('data-savecfg')) { saveShopCfg(false); return; }
+    if (t.hasAttribute('data-clearcfg')) { saveShopCfg(true); return; }
     if (t.hasAttribute('data-shoporder')) { openShopOrder(t.getAttribute('data-shoporder')); return; }
     if (t.hasAttribute('data-shopfilter')) {
       state.shopStatus = t.getAttribute('data-shopfilter') || '';
@@ -3775,6 +4058,11 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
   $('rdClose').addEventListener('click', closeReportModal);
   $('reportModal').addEventListener('click', function(e){ if (e.target === $('reportModal')) closeReportModal(); });
   $('shopOrderClose').addEventListener('click', closeShopOrder);
+  $('shopProductClose').addEventListener('click', closeShopProductModal);
+  $('shopProductModal').addEventListener('click', function(e){ if (e.target === $('shopProductModal')) closeShopProductModal(); });
+  $('sprSaveBtn').addEventListener('click', saveShopProduct);
+  $('sprUploadBtn').addEventListener('click', uploadShopImage);
+  $('sprImage').addEventListener('change', function(){ setShopProductPreview(String($('sprImage').value || '').trim()); });
   $('shopOrderModal').addEventListener('click', function(e){ if (e.target === $('shopOrderModal')) closeShopOrder(); });
   $('shopSearchForm').addEventListener('submit', function(e){
     e.preventDefault();
@@ -3823,6 +4111,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     if (!$('reportModal').hidden) closeReportModal();
     if (!$('inquiryModal').hidden) closeInquiryModal();
     if (!$('shopOrderModal').hidden) closeShopOrder();
+    if (!$('shopProductModal').hidden) closeShopProductModal();
   });
 
   $('splatStopBtn').addEventListener('click', stopSplatServer);

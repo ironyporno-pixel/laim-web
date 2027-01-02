@@ -72,7 +72,7 @@ def db_rows(query, params=()):
 # 1) 정적 페이지
 st, raw, hdr = http('GET', '/shop/')
 html = raw.decode('utf-8', 'replace')
-check('GET /shop/ → 200 HTML', st == 200 and '자재 편집샵' in html and '참고가' in html, st)
+check('GET /shop/ → 200 HTML', st == 200 and '자재 편집샵' in html and '주문/견적 요청' in html and '참고가(예시)' not in html, st)
 check('shop html — LAIM SHOP 헤더 · 장바구니 · 주문/견적 요청 문구', all(s in html for s in ['LAIM', 'SHOP', '장바구니', '주문/견적 요청']))
 st, raw, _ = http('GET', '/shop/shop.css')
 check('GET /shop/shop.css → 200', st == 200 and b'--paper' in raw, st)

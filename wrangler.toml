@@ -45,3 +45,18 @@ binding = "AI"
 # [[r2_buckets]]
 # binding = "CHAT_MEDIA"
 # bucket_name = "laim-chat-media"
+# ── 자재 편집샵 상품 사진 저장소 (선택 · 2027-01-02) ─────────────────────────────
+# 관리자 콘솔 '자재 상품'에서 사진을 올리면 이 R2 버킷에 shop/<uuid>.<ext> 로 저장하고
+# GET /api/shop/img/<key> 로 서빙한다. 버킷이 없으면(바인딩 없음) 업로드만 503 이고 URL 입력은 그대로 동작한다.
+#   npx wrangler r2 bucket create laim-shop-images
+# 준비되면 아래 세 줄의 주석을 풀고 배포한다(버킷이 없는 채로 바인딩을 켜면 배포가 실패한다).
+# 무료 한도: 저장 10GB/월 · Class A 100만/월 · Class B 1,000만/월 · egress 무료
+# [[r2_buckets]]
+# binding = "SHOP_IMAGES"
+# bucket_name = "laim-shop-images"
+
+# ── 자재 편집샵 결제(토스페이먼츠) · 주문 알림 메일 (환경변수/Secrets · 2027-01-02 골격) ──
+#  · TOSS_SECRET_KEY · TOSS_CLIENT_KEY 가 둘 다 있을 때만 카드 결제(PG)가 켜진다. 없으면 계좌이체만 동작(준비 중).
+#    (선택) TOSS_API_BASE · SHOP_PG_ENABLED=0 이면 키가 있어도 PG 를 끈다.
+#  · RESEND_API_KEY 가 있으면 주문 접수가 관리자 메일(SHOP_ADMIN_EMAIL · 기본 laimadmin@gmail.com)로 간다.
+#    (선택) SHOP_EMAIL_FROM — Resend 에서 인증한 발신 주소.

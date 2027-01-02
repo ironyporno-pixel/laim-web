@@ -11,7 +11,7 @@
  */
 
 import { logAdminAction, requireAdmin } from '../../../_lib/admin';
-import { badRequest, conflict, json, notFound, readJson } from '../../../_lib/http';
+import { ApiError, badRequest, conflict, json, notFound, readJson } from '../../../_lib/http';
 import {
   SHOP_ORDER_STATUS_META,
   ensureShopSchema,
@@ -22,6 +22,7 @@ import {
   type ShopOrderEventRow,
   type ShopOrderRow,
 } from '../../../_lib/shop';
+import { shopPgStatus, tossCancelPayment } from '../../../_lib/shopPayments';
 import type { PagesContext } from '../../../_lib/types';
 
 const SELECT_COLS = `order_no, created_at, status, customer_name, phone, email, company_name, site_address, memo,
@@ -95,17 +96,30 @@ export const onRequestPatch = async ({ request, env, params }: PagesContext): Pr
     throw conflict(`‘${now}’에서 ‘${to}’(으)로는 바로 바꿀 수 없어요. 바꿀 수 있는 상태: ${hint}`, 'invalid_transition');
   }
 
+  // 토스페이먼츠로 결제(입금 확인)된 주문을 취소하면 결제 취소도 토스에 요청한다 — PG 가 꺼져 있으면 건너뛴다(수동 취소)
+  let cancelNote = reason;
+  if (next === 'cancelled' && String(row.payment_status || '') === 'paid' && row.payment_key && shopPgStatus(env).enabled) {
+    const cancelRes = await tossCancelPayment(env, row.payment_key, reason || '관리자 주문 취소');
+    if (!cancelRes.ok) {
+      const msg = String((cancelRes.body as { message?: string }).message || '결제 취소에 실패했어요.');
+      throw new ApiError(502, 'payment_cancel_failed', `토스페이먼츠 결제 취소에 실패했어요: ${msg}`);
+    }
+    cancelNote = `${reason ? reason + ' · ' : ''}토스페이먼츠 결제 취소됨`;
+  }
+
   const now = Date.now();
   await env.DB.prepare(
-    `UPDATE shop_orders SET status = ?, status_updated_at = ?, status_reason = ? WHERE order_no = ?`,
+    `UPDATE shop_orders SET status = ?, status_updated_at = ?, status_reason = ?,
+              payment_status = CASE WHEN ? = 'cancelled' AND payment_status = 'paid' THEN 'canceled' ELSE payment_status END
+       WHERE order_no = ?`,
   )
-    .bind(next, now, reason, orderNo)
+    .bind(next, now, cancelNote, next, orderNo)
     .run();
   await env.DB.prepare(
     `INSERT INTO shop_order_events (order_no, from_status, to_status, reason, admin_id, admin_name, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
   )
-    .bind(orderNo, current, next, reason, admin.id, admin.name ?? '', now)
+    .bind(orderNo, current, next, cancelNote, admin.id, admin.name ?? '', now)
     .run();
   await logAdminAction(env.DB, admin, {
     action: 'shop_order.status',

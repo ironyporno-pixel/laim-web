@@ -18,12 +18,14 @@ import {
   SHOP_ORDER_STATUS_LABEL,
   ensureShopSchema,
   isShopOrderNo,
+  loadShopCatalog,
   makeShopOrderNo,
   priceShopOrder,
   toShopOrderSummary,
   validateShopOrder,
   type ShopOrderRow,
 } from '../../_lib/shop';
+import { notifyShopOrder } from '../../_lib/shopPayments';
 import type { PagesContext } from '../../_lib/types';
 
 /* ── 주문번호 조회 레이트 리밋 (격리 프로세스 메모리 · 10분 창) ── */
@@ -52,14 +54,17 @@ const isUniqueConflict = (err: unknown): boolean => {
   return /UNIQUE|PRIMARY KEY|constraint/i.test(msg);
 };
 
-export const onRequestPost = async ({ request, env }: PagesContext): Promise<Response> => {
+export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
+  const { request, env } = ctx;
   const raw = await readJson(request);
-  const checked = validateShopOrder(raw);
+  // 카탈로그는 D1 shop_products (관리자 등록·수정이 바로 반영) — 표가 없으면 코드 카탈로그
+  const catalog = await loadShopCatalog(env.DB);
+  const checked = validateShopOrder(raw, catalog);
   if (!checked.ok) {
     throw badRequest(checked.error, { [checked.field]: checked.error });
   }
   const input = checked.value;
-  const pricing = priceShopOrder(input.items);
+  const pricing = priceShopOrder(input.items, catalog);
 
   await ensureShopSchema(env.DB);
   const now = Date.now();
@@ -125,6 +130,25 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
     line_count: pricing.lineCount,
     subtotal_krw: pricing.subtotalKrw,
   });
+
+  // 관리자 메일 알림 (Resend 키가 없으면 건너뜀 · 실패해도 주문 접수는 그대로 — 응답을 막지 않게 waitUntil)
+  const notify = notifyShopOrder(env, {
+    orderNo,
+    customerName: input.customerName,
+    phone: input.phone,
+    companyName: input.companyName,
+    siteAddress: input.siteAddress,
+    memo: input.memo,
+    subtotalKrw: pricing.subtotalKrw,
+    itemCount: pricing.itemCount,
+    items: pricing.lines.map((l) => ({ name: l.name, optionsText: l.optionsText, qty: l.qty, lineRefPriceKrw: l.lineRefPriceKrw })),
+  }).catch(() => ({ sent: false, reason: 'error' }));
+  try {
+    if (typeof ctx.waitUntil === 'function') ctx.waitUntil(notify);
+    else void notify;
+  } catch {
+    /* 무시 */
+  }
 
   return json(
     {

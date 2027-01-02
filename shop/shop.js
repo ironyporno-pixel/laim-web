@@ -13,11 +13,25 @@
 
   var API_PRODUCTS = '/api/shop/products';
   var API_ORDERS = '/api/shop/orders';
+  var API_CONFIG = '/api/shop/config';
   var KEY_CART = 'laim:shop:cart:v1';
   var KEY_ORDERS = 'laim:shop:orders:v1';
   var MAX_QTY = 999;
 
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
+
+  var shopConfig = null; // GET /api/shop/config — 입금 계좌(관리자 설정)
+  function bankLineText(){
+    var b = shopConfig && shopConfig.bank;
+    if (b && b.ready) return '입금 계좌 · ' + b.bankName + ' ' + b.accountNumber + (b.accountHolder ? ' (' + b.accountHolder + ')' : '');
+    return '주문 접수 후 입금 계좌를 안내해 드려요';
+  }
+  function loadShopConfig(){
+    return fetch(API_CONFIG, { headers: { Accept: 'application/json' }, cache: 'no-store' })
+      .then(function(r){ return r.json(); })
+      .then(function(c){ if (c && c.ok) { shopConfig = c; if (state.view === 'form' || state.view === 'done' || state.view === 'cart') { try { renderDrawer(); } catch (e) {} } } })
+      .catch(function(){});
+  }
 
   var state = {
     products: [],
@@ -201,7 +215,7 @@
         '<button class="card-name" type="button" data-open="' + esc(p.sku) + '">' + esc(p.name) + '</button>' +
         '<p class="card-spec">' + esc(p.spec) + '</p>' +
         '<div class="card-foot">' +
-          '<div class="card-price"><span class="lab">참고가</span><span class="val">' + won(p.refPriceKrw) + '<small>/' + esc(unitShort(p.unit)) + '</small></span></div>' +
+          '<div class="card-price"><span class="lab"></span><span class="val">' + won(p.refPriceKrw) + '<small>/' + esc(unitShort(p.unit)) + '</small></span></div>' +
           '<button class="addbtn" type="button" data-add="' + esc(p.sku) + '" aria-label="' + esc(p.name) + ' 장바구니에 담기">' +
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>담기</button>' +
         '</div>' +
@@ -393,7 +407,7 @@
           '<strong>장바구니가 비어 있어요</strong><p>마음에 드는 자재를 담아<br>견적을 요청해 보세요.</p>' +
           '<button class="primary" type="button" data-act="browse" style="max-width:220px;margin:0 auto"><span class="dot" aria-hidden="true"></span>자재 둘러보기</button>' +
           '</div>';
-        foot.innerHTML = '<p class="notice"><b>참고가 기준 · 확정 견적 별도 안내.</b> 아직 온라인 결제는 받지 않습니다.</p>';
+        foot.innerHTML = '<p class="notice">요청을 남기면 확정 견적을 안내드려요. 아직 온라인 결제는 받지 않습니다.</p>';
         bindDrawerActs();
         return;
       }
@@ -406,7 +420,7 @@
             '<div class="citem-top"><span class="citem-brand">' + esc(p.brand) + '</span>' +
               '<button type="button" class="citem-rm" data-act="rm" data-sku="' + esc(p.sku) + '" aria-label="' + esc(p.name) + ' 빼기">빼기</button></div>' +
             '<span class="citem-name">' + esc(p.name) + '</span>' +
-            '<span class="citem-spec">' + esc(p.spec) + ' · 참고가 ' + won(p.refPriceKrw) + '/' + esc(p.unit) + '</span>' +
+            '<span class="citem-spec">' + esc(p.spec) + ' · ' + won(p.refPriceKrw) + '/' + esc(p.unit) + '</span>' +
             '<div class="citem-row">' +
               '<div class="qty sm" role="group" aria-label="' + esc(p.name) + ' 수량">' +
                 '<button type="button" data-act="dec" data-sku="' + esc(p.sku) + '" aria-label="수량 줄이기"' + (i.qty <= 1 ? ' disabled' : '') + '>−</button>' +
@@ -420,8 +434,8 @@
       }).join('');
       foot.innerHTML =
         '<div class="sumrow"><span>품목 ' + state.cart.length + '종 · 수량 ' + cartCount() + '개</span><span>배송비 확정 견적 시 안내</span></div>' +
-        '<div class="sumrow big"><span>합계 참고가</span><b>' + won(cartSubtotal()) + '</b></div>' +
-        '<p class="notice"><b>참고가 기준 · 확정 견적 별도 안내.</b> 지금 결제되지 않으며, 요청을 확인한 뒤 확정 견적과 입금·배송 방법을 알려드립니다.</p>' +
+        '<div class="sumrow big"><span>합계</span><b>' + won(cartSubtotal()) + '</b></div>' +
+        '<p class="notice">지금 결제되지 않으며, 요청을 확인한 뒤 확정 견적과 입금·배송 방법을 알려드립니다.</p>' +
         '<button class="primary" type="button" data-act="next"><span class="dot" aria-hidden="true"></span>주문/견적 요청하기</button>';
       bindDrawerActs();
       return;
@@ -436,8 +450,9 @@
         '<button type="button" class="backlink" data-act="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>장바구니로 돌아가기</button>' +
         '<div class="form-head"><h3>연락처를 남겨 주세요</h3><p>확인 후 <b>확정 견적</b>과 입금·배송 방법을 안내드려요. 지금은 결제가 없습니다.</p></div>' +
         '<div class="mini-order">' + itemLines +
-          '<div class="mo-total"><span>합계 참고가 · ' + state.cart.length + '종 ' + cartCount() + '개</span><b>' + won(cartSubtotal()) + '</b></div>' +
+          '<div class="mo-total"><span>합계 · ' + state.cart.length + '종 ' + cartCount() + '개</span><b>' + won(cartSubtotal()) + '</b></div>' +
         '</div>' +
+        '<p class="bank-line">' + esc(bankLineText()) + '</p>' +
         '<form id="orderForm" novalidate autocomplete="on">' +
           '<div class="form-err" id="formErr" role="alert"></div>' +
           fieldHtml('customerName', '이름', true, '<input id="f-customerName" name="customerName" type="text" autocomplete="name" placeholder="주문하시는 분 성함" maxlength="40" required>') +
@@ -447,7 +462,7 @@
           fieldHtml('siteAddress', '현장 주소', false, '<input id="f-siteAddress" name="siteAddress" type="text" autocomplete="street-address" placeholder="시공 현장 주소" maxlength="200">', '선택') +
           fieldHtml('memo', '요청 메모', false, '<textarea id="f-memo" name="memo" placeholder="필요한 수량 · 색상 · 납기 등 참고하실 내용" maxlength="500"></textarea>', '선택') +
         '</form>' +
-        '<p class="form-note">요청을 보내면 확인 후 연락드립니다. 실제 결제는 진행되지 않으며, 가격은 참고가(예시)입니다.</p>';
+        '<p class="form-note">요청을 보내면 확인 후 연락드립니다. 온라인 결제는 아직 준비 중이에요.</p>';
       foot.innerHTML = '<button class="primary" type="submit" form="orderForm" id="submitOrder"><span class="dot" aria-hidden="true"></span><span id="submitText">주문/견적 요청 보내기</span></button>';
       bindDrawerActs();
       var form = $('#orderForm');
@@ -472,9 +487,10 @@
           '<div class="statuschip">' + esc(o.statusLabel || '접수됨 · 확정 견적 안내 예정') + '</div>' +
         '</div>' +
         '<div class="done-list">' + rows +
-          '<div class="drow"><span>합계 참고가 · ' + sum.lineCount + '종 ' + sum.itemCount + '개</span><span>' + won(sum.subtotalKrw) + '</span></div>' +
+          '<div class="drow"><span>합계 · ' + sum.lineCount + '종 ' + sum.itemCount + '개</span><span>' + won(sum.subtotalKrw) + '</span></div>' +
         '</div>' +
-        '<p class="notice" style="margin-top:14px">' + esc(sum.paymentNote || '아직 온라인 결제는 받지 않습니다. 요청을 주시면 확인 후 확정 견적과 입금·배송 방법을 안내드립니다.') + '</p>';
+        '<p class="notice" style="margin-top:14px">' + esc(sum.paymentNote || '아직 온라인 결제는 받지 않습니다. 요청을 주시면 확인 후 확정 견적과 입금·배송 방법을 안내드립니다.') + '</p>' +
+        '<p class="bank-line">' + esc(bankLineText()) + '</p>';
       var fh = '';
       if (returnUrl) {
         fh += '<button class="primary lime" type="button" data-act="return"><span>라임 앱으로 돌아가 내 주문에 저장</span></button>';
@@ -909,3 +925,6 @@
     loadCatalog();
   }
 })();
+
+  // 입금 계좌 설정 불러오기 (2027-01-02)
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadShopConfig); else loadShopConfig();

@@ -111,6 +111,19 @@ export interface Env {
   GOOGLE_JWKS_URL?: string;
   KAKAO_API_BASE?: string;
   NAVER_API_BASE?: string;
+  /** 자재 편집샵 상품 사진 R2 버킷 (바인딩 이름 SHOP_IMAGES · 2027-01-02). 없으면 사진 업로드만 503, URL 입력은 동작 */
+  SHOP_IMAGES?: R2BucketLike;
+  /* ── 자재 편집샵 결제(토스페이먼츠) — 2027-01-02 골격. 키가 둘 다 있어야 PG 가 켜진다(없으면 계좌이체만) ── */
+  TOSS_SECRET_KEY?: string;
+  TOSS_CLIENT_KEY?: string;
+  /** 테스트용 토스 API 주소 덮어쓰기 (기본 https://api.tosspayments.com) */
+  TOSS_API_BASE?: string;
+  /** '0' 이면 키가 있어도 PG 를 끈다 (기본 켜짐) */
+  SHOP_PG_ENABLED?: string;
+  /* ── 주문 접수 알림 메일 (Resend) — 키가 없으면 알림을 건너뛰고 주문 접수는 그대로 진행 ── */
+  RESEND_API_KEY?: string;
+  SHOP_EMAIL_FROM?: string;
+  SHOP_ADMIN_EMAIL?: string;
 }
 
 /** Cloudflare R2 바인딩 중 이 코드가 쓰는 메서드만 최소로 선언 (외부 의존성 없이 컴파일) */
@@ -139,7 +152,8 @@ export interface R2BucketLike {
    * 채팅 영상 저장용 R2 버킷 — wrangler.toml 의 [[r2_buckets]] binding = "CHAT_MEDIA"
    * (버킷을 만들고 바인딩을 켜기 전에는 undefined → 영상 업로드 API 가 503 media_not_configured, 앱은 사진만 보낸다)
    */
-  CHAT_MEDIA?: R2BucketLike;}
+  CHAT_MEDIA?: R2BucketLike;
+}
 
 export interface PagesContext {
   request: Request;

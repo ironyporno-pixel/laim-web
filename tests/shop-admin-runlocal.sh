@@ -61,6 +61,10 @@ SHOP_ADMIN_BASE="http://127.0.0.1:$PORT" \
 SHOP_ADMIN_PERSIST="$PERSIST" \
 python3 "$WT/tests/shop-admin-api-test.py"
 RC=$?
+if [ "$RC" = "0" ] && [ -f "$WT/tests/shop-catalog-admin-test.py" ]; then
+  SHOP_ADMIN_BASE="http://127.0.0.1:$PORT" SHOP_ADMIN_PERSIST="$PERSIST" python3 "$WT/tests/shop-catalog-admin-test.py"
+  RC=$?
+fi
 if [ -n "${POST_SCRIPT:-}" ]; then
   SHOP_ADMIN_BASE="http://127.0.0.1:$PORT" SHOP_ADMIN_PERSIST="$PERSIST" python3 "$POST_SCRIPT"
 fi
