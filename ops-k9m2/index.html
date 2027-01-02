@@ -398,6 +398,8 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       <button type="button" class="tab" data-panel="quotes">견적 상담</button>
       <button type="button" class="tab" data-panel="shop">자재 주문<span class="tab-badge" id="shopTabBadge" hidden>0</span></button>
       <button type="button" class="tab" data-panel="shopprod">자재 상품</button>
+      <button type="button" class="tab" data-panel="shopqna">Q&amp;A<span class="tab-badge" id="shopQnaTabBadge" hidden>0</span></button>
+      <button type="button" class="tab" data-panel="shopreviews">리뷰<span class="tab-badge" id="shopReviewTabBadge" hidden>0</span></button>
       <button type="button" class="tab" data-panel="broadcast">공지 · 푸시</button>
       <button type="button" class="tab" data-panel="logs">작업 로그</button>
       <button type="button" class="tab" data-panel="theme">스킨/설정</button>
@@ -555,7 +557,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       <div class="panel-head">
         <div>
           <h2>인증 심사</h2>
-          <p>회원이 올린 사업자등록증 · 자격증 서류를 확인하고 승인/반려합니다. 승인하면 사업자 인증 배지가 붙고 회원에게 알림 · 푸시가 가요.</p>
+          <p>회원이 올린 사업자등록증 · 자격증 · 건설기초안전교육 이수증 서류를 확인하고 승인/반려합니다. 승인하면 사업자 인증 배지가 붙고 회원에게 알림 · 푸시가 가요.</p>
         </div>
         <button type="button" class="btn sm" data-refresh="verifications">새로고침</button>
       </div>
@@ -564,6 +566,12 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
         <button type="button" class="chip on" data-vstatus="대기">대기</button>
         <button type="button" class="chip" data-vstatus="승인">승인</button>
         <button type="button" class="chip" data-vstatus="반려">반려</button>
+      </div>
+      <div class="row" id="verifKindFilter" style="margin-bottom:12px">
+        <button type="button" class="chip on" data-vkind="">서류 전체</button>
+        <button type="button" class="chip" data-vkind="biz">사업자등록증</button>
+        <button type="button" class="chip" data-vkind="license">자격증</button>
+        <button type="button" class="chip" data-vkind="safety">건설기초안전교육 이수증</button>
       </div>
       <div id="verificationsBody" class="list"></div>
     </section>
@@ -819,6 +827,43 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       </div>
 
       <div id="shopProductsBody" class="list" style="margin-top:12px"></div>
+    </section>
+
+    <!-- 8-3. 상품 Q&A (2027-01-02 · 5차) -->
+    <section id="panel-shopqna" class="panel" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>상품 Q&amp;A</h2>
+          <p>자재 편집샵 상품에 들어온 질문에 답하거나 숨깁니다. 답변이 달리면 질문이 ‘답변 완료’로 바뀌고 앱 상품 상세에 보여요.</p>
+        </div>
+        <button type="button" class="btn sm" data-refresh="shopqna">새로고침</button>
+      </div>
+      <div class="row" id="qnaFilter" style="margin-bottom:8px">
+        <button type="button" class="chip on" data-qnafilter="open">미답변</button>
+        <button type="button" class="chip" data-qnafilter="answered">답변 완료</button>
+        <button type="button" class="chip" data-qnafilter="hidden">숨김</button>
+        <button type="button" class="chip" data-qnafilter="all">전체</button>
+      </div>
+      <div class="meta small muted" style="margin-bottom:10px">답변은 상품 정보(옵션 · 가격 · 배송비 · 반품 규정)에서 확인되는 내용만 적어 주세요. 확인되지 않은 사항은 담당자가 확인 후 안내드린다고 답해 주세요.</div>
+      <div id="shopQnaBody" class="list"></div>
+    </section>
+
+    <!-- 8-4. 시공 사진 리뷰 (2027-01-02 · 6차) -->
+    <section id="panel-shopreviews" class="panel" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>시공 사진 리뷰</h2>
+          <p>배송 완료 주문의 구매자가 남긴 리뷰입니다. 승인하면 상품 상세에 게시되고 평균 별점에 들어가요.</p>
+        </div>
+        <button type="button" class="btn sm" data-refresh="shopreviews">새로고침</button>
+      </div>
+      <div class="row" id="reviewFilter" style="margin-bottom:10px">
+        <button type="button" class="chip on" data-revfilter="pending">승인 대기</button>
+        <button type="button" class="chip" data-revfilter="published">게시됨</button>
+        <button type="button" class="chip" data-revfilter="hidden">숨김</button>
+        <button type="button" class="chip" data-revfilter="all">전체</button>
+      </div>
+      <div id="shopReviewsBody" class="list"></div>
     </section>
 
     <!-- 9. 공지 · 전체 푸시 -->
@@ -1106,6 +1151,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     inquiryCounts: { open: 0, answered: 0, closed: 0, total: 0 },
     verifs: [],
     verifStatus: '대기',
+    verifKind: '',
     community: [],
     info: [],
     infoStatus: '',
@@ -1125,6 +1171,12 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     shopCounts: {},
     shopSales: null,
     shopOrderNo: null,
+    qnaStatus: 'open',
+    qnaList: [],
+    qnaCounts: {},
+    reviewStatus: 'pending',
+    reviewsList: [],
+    reviewCounts: {},
     shopProducts: [],
     shopProductCats: [],
     shopProductEditing: null,
@@ -1268,7 +1320,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
 
   function switchPanel(name){
     state.panel = name;
-    var panels = ['stats', 'visits', 'users', 'withdrawals', 'jobs', 'seekers', 'reports', 'inquiries', 'splat', 'blocks', 'usage', 'verifications', 'community', 'info', 'homecfg', 'quotes', 'shop', 'shopprod', 'broadcast', 'logs', 'theme'];
+    var panels = ['stats', 'visits', 'users', 'withdrawals', 'jobs', 'seekers', 'reports', 'inquiries', 'splat', 'blocks', 'usage', 'verifications', 'community', 'info', 'homecfg', 'quotes', 'shop', 'shopprod', 'shopqna', 'shopreviews', 'broadcast', 'logs', 'theme'];
     panels.forEach(function(p){
       $('panel-' + p).hidden = (p !== name);
     });
@@ -1298,6 +1350,8 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     if (name === 'quotes') loadQuotes();
     if (name === 'shop') loadShopOrders();
     if (name === 'shopprod') loadShopProducts();
+    if (name === 'shopqna') loadShopQna();
+    if (name === 'shopreviews') loadShopReviews();
     if (name === 'logs') loadLogs();
     if (name === 'theme') { fetchConfig(); loadThemeState(); }
     try { window.scrollTo(0, 0); } catch (err) {}
@@ -2472,7 +2526,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
   /* ---------- 인증 심사 ---------- */
   function loadVerifications(){
     $('verificationsBody').innerHTML = '<div class="loading">불러오는 중…</div>';
-    var qs = state.verifStatus ? ('?status=' + encodeURIComponent(state.verifStatus)) : '';
+    var qs = '?status=' + encodeURIComponent(state.verifStatus || '') + '&kind=' + encodeURIComponent(state.verifKind || '');
     api('/admin/verifications' + qs).then(function(res){
       state.verifs = res.requests || [];
       renderVerifications();
@@ -3249,6 +3303,94 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       toast(next === 'hidden' ? '목록에서 숨겼어요' : '판매중으로 바꿨어요');
       loadShopProducts();
     }).catch(function(e){ toast((e && e.message) || '바꾸지 못했어요'); });
+  }
+
+  /* ---------- 상품 Q&A · 시공 사진 리뷰 (2027-01-02 · 5차 · 6차) ---------- */
+  function updateTabBadge(id, n){
+    var c = Number(n) || 0;
+    var b = $(id);
+    if (b) { b.textContent = c > 99 ? '99+' : String(c); b.hidden = c <= 0; }
+  }
+  function loadShopQna(){
+    $('shopQnaBody').innerHTML = '<div class="loading">불러오는 중…</div>';
+    api('/ops/shop/qna?status=' + encodeURIComponent(state.qnaStatus || 'open')).then(function(res){
+      state.qnaList = res.questions || [];
+      state.qnaCounts = res.counts || {};
+      updateTabBadge('shopQnaTabBadge', state.qnaCounts.open);
+      renderShopQna();
+    }).catch(function(err){ handleApiError(err, 'shopQnaBody'); });
+  }
+  function renderShopQna(){
+    var list = state.qnaList || [];
+    if (!list.length) { $('shopQnaBody').innerHTML = '<div class="empty">' + (state.qnaStatus === 'open' ? '미답변 질문이 없어요.' : '질문이 없어요.') + '</div>'; return; }
+    $('shopQnaBody').innerHTML = list.map(function(q){
+      var ans = (q.answers || []).map(function(a){ return '<div class="detail" style="margin-top:6px"><b>' + esc(a.authorName || '라임') + '</b> · ' + esc(fmtDate(a.createdAt)) + '<div>' + esc(a.body) + '</div></div>'; }).join('');
+      var acts = '';
+      if (!q.deletedAt) {
+        acts = '<textarea id="qnaAnswer-' + esc(q.id) + '" maxlength="1000" style="min-height:64px;margin-top:8px" aria-label="답변 내용" placeholder="답변을 입력해 주세요 (1~1000자)"></textarea>' +
+          '<div class="actions"><button type="button" class="btn primary sm" data-qnaanswer="' + esc(q.id) + '">답변 저장</button>' +
+          '<button type="button" class="btn sm" data-qnahide="' + esc(q.id) + '">숨김</button></div>';
+      } else {
+        acts = '<div class="actions"><button type="button" class="btn sm" data-qnarestore="' + esc(q.id) + '">숨김 풀기</button></div>';
+      }
+      return '<div class="item">' +
+        '<div class="spread"><div class="title">' + esc(q.productId) + ' <span class="muted small" style="font-weight:600">· ' + esc(q.authorName || '') + (q.isSecret ? ' · 비밀글' : '') + '</span></div>' +
+        '<span class="sst ' + (q.status === 'answered' ? 'sst-ok' : 'sst-warn') + '">' + (q.deletedAt ? '숨김' : q.status === 'answered' ? '답변 완료' : '미답변') + '</span></div>' +
+        '<div class="meta">' + esc(fmtDate(q.createdAt)) + '</div>' +
+        '<div class="detail">' + esc(q.body) + '</div>' + ans + acts + '</div>';
+    }).join('');
+  }
+  function qnaAdminAction(action, id){
+    var body = { action: action, questionId: Number(id) };
+    if (action === 'answer') {
+      var el = $('qnaAnswer-' + id);
+      body.body = el ? String(el.value || '') : '';
+      if (String(body.body).trim().length < 1) { toast('답변 내용을 입력해 주세요'); if (el) el.focus(); return; }
+    }
+    api('/ops/shop/qna', { method: 'POST', body: body }).then(function(res){
+      toast((res && res.message) || '처리했어요');
+      loadShopQna();
+    }).catch(function(err){ toast((err && err.message) || '처리하지 못했어요'); });
+  }
+  function loadShopReviews(){
+    $('shopReviewsBody').innerHTML = '<div class="loading">불러오는 중…</div>';
+    api('/ops/shop/reviews?status=' + encodeURIComponent(state.reviewStatus || 'pending')).then(function(res){
+      state.reviewsList = res.reviews || [];
+      state.reviewCounts = res.counts || {};
+      updateTabBadge('shopReviewTabBadge', state.reviewCounts.pending);
+      renderShopReviews();
+    }).catch(function(err){ handleApiError(err, 'shopReviewsBody'); });
+  }
+  function reviewStars(n){
+    var r = Math.max(0, Math.min(5, Math.round(Number(n) || 0)));
+    var s = '';
+    for (var i = 0; i < r; i++) s += '★';
+    for (var j = r; j < 5; j++) s += '☆';
+    return s;
+  }
+  function renderShopReviews(){
+    var list = state.reviewsList || [];
+    if (!list.length) { $('shopReviewsBody').innerHTML = '<div class="empty">' + (state.reviewStatus === 'pending' ? '승인 대기 리뷰가 없어요.' : '리뷰가 없어요.') + '</div>'; return; }
+    $('shopReviewsBody').innerHTML = list.map(function(r){
+      var img = r.photoUrl ? '<img class="drawer-img" src="' + esc(r.photoUrl) + '" alt="리뷰 사진" loading="lazy" style="max-height:220px">' : '';
+      var acts = '';
+      if (r.status === 'pending') acts = '<button type="button" class="btn primary sm" data-revact="approve" data-revid="' + esc(r.id) + '">승인</button><button type="button" class="btn sm" data-revact="hide" data-revid="' + esc(r.id) + '">숨김</button>';
+      else if (r.status === 'published') acts = '<button type="button" class="btn sm" data-revact="hide" data-revid="' + esc(r.id) + '">숨김</button>';
+      else acts = '<button type="button" class="btn sm" data-revact="restore" data-revid="' + esc(r.id) + '">승인 대기로</button>';
+      acts += '<button type="button" class="btn sm danger" data-revact="delete" data-revid="' + esc(r.id) + '">지우기</button>';
+      return '<div class="item">' +
+        '<div class="spread"><div class="title">' + esc(r.productId) + ' <span class="muted small" style="font-weight:600">· ' + esc(r.authorName || '') + ' · ' + esc(r.orderId || '') + '</span></div>' +
+        '<span class="sst ' + (r.status === 'published' ? 'sst-ok' : r.status === 'pending' ? 'sst-warn' : 'sst-muted') + '">' + esc(r.statusLabel || r.status) + '</span></div>' +
+        '<div class="meta">' + esc(reviewStars(r.rating)) + ' · ' + esc(fmtDate(r.createdAt)) + '</div>' +
+        '<div class="detail">' + esc(r.body || '') + '</div>' + img +
+        '<div class="actions">' + acts + '</div></div>';
+    }).join('');
+  }
+  function reviewAdminAction(action, id){
+    api('/ops/shop/reviews', { method: 'POST', body: { action: action, reviewId: Number(id) } }).then(function(res){
+      toast((res && res.message) || '처리했어요');
+      loadShopReviews();
+    }).catch(function(err){ toast((err && err.message) || '처리하지 못했어요'); });
   }
 
   /* ---------- 자재 주문 (2027-01-02) ---------- */
@@ -4050,7 +4192,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
   });
 
   document.addEventListener('click', function(e){
-    var t = e.target && e.target.closest ? e.target.closest('[data-refresh],[data-goto],[data-user],[data-job],[data-report],[data-rstatus],[data-skin],[data-seeker],[data-verif],[data-vstatus],[data-post],[data-rdetail],[data-banopen],[data-rbanunban],[data-info],[data-iact],[data-infocat],[data-infostatus],[data-hcact],[data-hcstyle],[data-splatjob],[data-blockunblock],[data-blockunban],[data-blockview],[data-istatus],[data-idetail],[data-iqact],[data-vdays],[data-wd],[data-wdstatus],[data-shoporder],[data-shopfilter],[data-shopstatus],[data-shopclaim],[data-shopshipping],[data-shopexport],[data-shoppage],[data-shprod],[data-shprodnew],[data-savecfg],[data-clearcfg]') : null;
+    var t = e.target && e.target.closest ? e.target.closest('[data-refresh],[data-goto],[data-user],[data-job],[data-report],[data-rstatus],[data-skin],[data-seeker],[data-verif],[data-vstatus],[data-vkind],[data-post],[data-rdetail],[data-banopen],[data-rbanunban],[data-info],[data-iact],[data-infocat],[data-infostatus],[data-hcact],[data-hcstyle],[data-splatjob],[data-blockunblock],[data-blockunban],[data-blockview],[data-istatus],[data-idetail],[data-iqact],[data-vdays],[data-wd],[data-wdstatus],[data-shoporder],[data-shopfilter],[data-shopstatus],[data-shopclaim],[data-shopshipping],[data-shopexport],[data-qnafilter],[data-qnaanswer],[data-qnahide],[data-qnarestore],[data-revfilter],[data-revact],[data-shoppage],[data-shprod],[data-shprodnew],[data-savecfg],[data-clearcfg]') : null;
     if (!t) return;
     if (t.hasAttribute('data-refresh')) {
       var r = t.getAttribute('data-refresh');
@@ -4072,6 +4214,8 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       if (r === 'quotes') loadQuotes();
       if (r === 'shop') loadShopOrders();
       if (r === 'shopprod') loadShopProducts();
+      if (r === 'shopqna') loadShopQna();
+      if (r === 'shopreviews') loadShopReviews();
       if (r === 'logs') loadLogs();
       if (r === 'theme') loadThemeState();
       return;
@@ -4172,6 +4316,13 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       return;
     }
     if (t.hasAttribute('data-verif')) { verifAction(t.getAttribute('data-verif'), t.getAttribute('data-vact')); return; }
+    if (t.hasAttribute('data-vkind')) {
+      state.verifKind = t.getAttribute('data-vkind') || '';
+      var kchips = document.querySelectorAll('#verifKindFilter .chip');
+      for (var kk = 0; kk < kchips.length; kk++) kchips[kk].classList.toggle('on', kchips[kk].getAttribute('data-vkind') === state.verifKind);
+      loadVerifications();
+      return;
+    }
     if (t.hasAttribute('data-vstatus')) {
       state.verifStatus = t.getAttribute('data-vstatus') || '';
       var vchips = document.querySelectorAll('#verifFilter .chip');
@@ -4209,6 +4360,24 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       exportShopOrdersCsv();
       return;
     }
+    if (t.hasAttribute('data-qnafilter')) {
+      state.qnaStatus = t.getAttribute('data-qnafilter') || 'open';
+      var qchips = document.querySelectorAll('#qnaFilter .chip');
+      for (var qi = 0; qi < qchips.length; qi++) qchips[qi].classList.toggle('on', qchips[qi].getAttribute('data-qnafilter') === state.qnaStatus);
+      loadShopQna();
+      return;
+    }
+    if (t.hasAttribute('data-qnaanswer')) { qnaAdminAction('answer', t.getAttribute('data-qnaanswer')); return; }
+    if (t.hasAttribute('data-qnahide')) { qnaAdminAction('hide', t.getAttribute('data-qnahide')); return; }
+    if (t.hasAttribute('data-qnarestore')) { qnaAdminAction('restore', t.getAttribute('data-qnarestore')); return; }
+    if (t.hasAttribute('data-revfilter')) {
+      state.reviewStatus = t.getAttribute('data-revfilter') || 'pending';
+      var rchips = document.querySelectorAll('#reviewFilter .chip');
+      for (var ri = 0; ri < rchips.length; ri++) rchips[ri].classList.toggle('on', rchips[ri].getAttribute('data-revfilter') === state.reviewStatus);
+      loadShopReviews();
+      return;
+    }
+    if (t.hasAttribute('data-revact')) { reviewAdminAction(t.getAttribute('data-revact'), t.getAttribute('data-revid')); return; }
     if (t.hasAttribute('data-shoppage')) {
       var dir = t.getAttribute('data-shoppage');
       if (dir === 'prev') state.shopOffset = Math.max(0, state.shopOffset - state.shopLimit);

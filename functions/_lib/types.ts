@@ -136,6 +136,10 @@ export interface Env {
   ALIGO_TPL_CLAIM?: string;
   /** 테스트용 알리고 API 주소 덮어쓰기 (기본 https://kakaoapi.aligo.in) */
   ALIGO_API_BASE?: string;
+  /* ── 국세청 사업자등록정보 상태조회 · 진위확인 (공공데이터포털) 골격 — 2027-01-02 · 4차. 키가 없으면 503 nts_not_configured ── */
+  NTS_API_KEY?: string;
+  /** 테스트용 국세청 API 주소 덮어쓰기 (기본 https://api.odcloud.kr/api/nts-businessman/v1) */
+  NTS_API_BASE?: string;
 }
 
 /** Cloudflare R2 바인딩 중 이 코드가 쓰는 메서드만 최소로 선언 (외부 의존성 없이 컴파일) */

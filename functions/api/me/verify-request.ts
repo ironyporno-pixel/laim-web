@@ -1,16 +1,13 @@
 import { randomHex, requireUser } from '../../_lib/auth';
+import { VERIFY_KINDS, VERIFY_KIND_LABEL, type VerifyKind } from '../../_lib/verificationKinds';
 import { conflict, badRequest, json, readJson, vEnum, vStr } from '../../_lib/http';
 import { noticeStmt } from '../../_lib/repo';
 import { ensurePlatformSchema } from '../../_lib/schema';
 import type { PagesContext } from '../../_lib/types';
 
-const VERIFY_KINDS = ['biz', 'license'] as const;
-export type VerifyKind = (typeof VERIFY_KINDS)[number];
-
-export const VERIFY_KIND_LABEL: Record<VerifyKind, string> = {
-  biz: '사업자등록증',
-  license: '자격증',
-};
+// 인증 종류 — biz 사업자등록증 · license 자격증 · safety 건설기초안전교육 이수증 (2027-01-02 · 4차)
+export { VERIFY_KINDS, VERIFY_KIND_LABEL, VERIFY_KIND_OPTIONS, isVerifyKind, verifyKindLabel } from '../../_lib/verificationKinds';
+export type { VerifyKind } from '../../_lib/verificationKinds';
 
 const MAX_DOC_CHARS = 3_000_000;
 
@@ -55,7 +52,7 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
 
 /**
  * POST /api/me/verify-request — 사업자/자격 인증 서류 접수
- *  body: { kind: 'biz' | 'license', docDataUrl, note? }
+ *  body: { kind: 'biz' | 'license' | 'safety', docDataUrl, note? }
  */
 export const onRequestPost = async ({ request, env }: PagesContext): Promise<Response> => {
   const { user } = await requireUser(request, env.DB);

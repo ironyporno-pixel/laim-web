@@ -358,6 +358,21 @@ def main():
     cnt_orders = q('SELECT COUNT(*) AS n FROM shop_orders')[0]['n']
     check('알림톡 키 없이도 주문·상태 변경 그대로 (주문 9건 · 실패 없음)', cnt_orders == 9, cnt_orders)
 
+    print('\n[9] 국세청 사업자 상태조회 — NTS_API_KEY 없는 서버 (503 nts_not_configured · 가짜 성공 없음 · 4차)')
+    checker = register('010-7777-0110', '조회테스터')
+    st, nr = req('POST', '/api/verifications/check-biz', {'bizNo': '1234567890'})
+    check('미로그인 → 401', st == 401, st)
+    st, nr = req('POST', '/api/verifications/check-biz', {'bizNo': '123'}, token=checker)
+    check('사업자등록번호 10자리 아님 → 400 fields.bizNo', st == 400 and 'bizNo' in (nr.get('fields') or {}), (st, nr))
+    st, nr = req('POST', '/api/verifications/check-biz', {'bizNo': '1234567890'}, token=checker)
+    check('키 없음 → 503 nts_not_configured · "국세청 API 키 설정 전이에요. 서류 사진으로 신청해 주세요."',
+          st == 503 and nr.get('code') == 'nts_not_configured' and nr.get('error') == '국세청 API 키 설정 전이에요. 서류 사진으로 신청해 주세요.', (st, nr))
+    nrows = q("SELECT COUNT(*) AS n FROM biz_check_events")[0]['n']
+    check('키 없을 때는 확인 기록도 남기지 않는다 (외부 호출 없음)', nrows == 0, nrows)
+    docs_ok = 'data:image/jpeg;base64,' + 'A' * 32
+    st, sv = req('POST', '/api/me/verify-request', {'kind': 'safety', 'docDataUrl': docs_ok}, token=checker)
+    check('인증 종류 safety(건설기초안전교육 이수증) 접수 → 201 (NTS 없이도 서류 심사 흐름 그대로)', st == 201 and sv['request']['kindLabel'] == '건설기초안전교육 이수증', (st, sv))
+
     print(f'\n=== {PASS + FAIL} checks · {PASS} pass · {FAIL} fail ===')
     if FAILS:
         for f in FAILS:

@@ -1,4 +1,5 @@
 import { ensurePlatformSchema, maskPhone, requireAdmin } from '../../../_lib/admin';
+import { VERIFY_KIND_OPTIONS, verifyKindLabel } from '../../../_lib/verificationKinds';
 import { json } from '../../../_lib/http';
 import type { PagesContext } from '../../../_lib/types';
 
@@ -20,7 +21,6 @@ interface VerificationAdminRow {
   user_verified_phone: number | null;
 }
 
-const KIND_LABEL: Record<string, string> = { biz: '사업자등록증', license: '자격증' };
 const STATUSES = ['대기', '승인', '반려'];
 
 /** GET /api/admin/verifications — 사업자/자격 인증 서류 심사 목록 (관리자 전용, 대기 먼저) */
@@ -29,9 +29,21 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
   await ensurePlatformSchema(env.DB);
   const url = new URL(request.url);
   const status = url.searchParams.get('status') ?? '';
+  // 종류 필터 (2027-01-02 · 4차) — biz · license · safety (빈 값이면 전체)
+  const kindFilter = (url.searchParams.get('kind') ?? '').trim();
   const limit = Math.min(Math.max(Number(url.searchParams.get('limit') ?? '50') || 50, 1), 200);
 
-  const where = status && STATUSES.includes(status) ? 'WHERE v.status = ?' : '';
+  const conds: string[] = [];
+  const binds: unknown[] = [];
+  if (status && STATUSES.includes(status)) {
+    conds.push('v.status = ?');
+    binds.push(status);
+  }
+  if (kindFilter && kindFilter !== 'all') {
+    conds.push('v.kind = ?');
+    binds.push(kindFilter);
+  }
+  const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
   const stmt = env.DB.prepare(
     `SELECT v.id, v.user_id, v.kind, v.doc_data_url, v.note, v.status, v.admin_note, v.created_at, v.reviewed_at,
             u.name AS user_name, u.phone AS user_phone, u.dong AS user_dong, u.role AS user_role,
@@ -41,13 +53,13 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
       ORDER BY CASE WHEN v.status = '대기' THEN 0 ELSE 1 END, v.created_at DESC
       LIMIT ?`,
   );
-  const { results } = await (where ? stmt.bind(status, limit) : stmt.bind(limit)).all<VerificationAdminRow>();
+  const { results } = await (conds.length ? stmt.bind(...binds, limit) : stmt.bind(limit)).all<VerificationAdminRow>();
 
   const requests = (results ?? []).map((v) => ({
     id: v.id,
     userId: v.user_id,
     kind: v.kind,
-    kindLabel: KIND_LABEL[v.kind] ?? v.kind,
+    kindLabel: verifyKindLabel(v.kind),
     docDataUrl: v.doc_data_url,
     note: v.note,
     status: v.status,
@@ -63,5 +75,5 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
   }));
 
   const pending = await env.DB.prepare("SELECT COUNT(*) AS n FROM verification_requests WHERE status = '대기'").first<{ n: number }>();
-  return json({ ok: true, requests, pending: Number(pending?.n ?? 0), count: requests.length });
+  return json({ ok: true, requests, pending: Number(pending?.n ?? 0), count: requests.length, kinds: VERIFY_KIND_OPTIONS, kind: kindFilter || '' });
 };

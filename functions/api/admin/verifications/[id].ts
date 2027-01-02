@@ -1,11 +1,12 @@
 import { ensurePlatformSchema, logAdminAction, requireAdmin } from '../../../_lib/admin';
 import { conflict, json, notFound, readJson, vEnum, vStr } from '../../../_lib/http';
+import { verifyKindLabel } from '../../../_lib/verificationKinds';
 import { sendPushToUser } from '../../../_lib/push';
 import { noticeStmt } from '../../../_lib/repo';
 import type { PagesContext } from '../../../_lib/types';
 
 const DECISIONS = ['승인', '반려'] as const;
-const KIND_LABEL: Record<string, string> = { biz: '사업자등록증', license: '자격증' };
+// 인증 종류 라벨 — biz · license · safety (2027-01-02 · 4차)
 
 interface VerificationRow {
   id: string;
@@ -44,7 +45,7 @@ export const onRequestPatch = async ({ request, env, params }: PagesContext): Pr
 
   const now = Date.now();
   const user = await env.DB.prepare('SELECT id, name FROM users WHERE id = ?').bind(row.user_id).first<UserLite>();
-  const kindLabel = KIND_LABEL[row.kind] ?? row.kind;
+  const kindLabel = verifyKindLabel(row.kind);
 
   const statements = [
     env.DB.prepare(
