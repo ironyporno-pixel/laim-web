@@ -131,6 +131,52 @@ label.field{display:block;font-size:14px;font-weight:800;color:var(--ink2);margi
 .searchbar input{flex:1;min-width:0}
 .empty{padding:28px 16px;text-align:center;color:var(--ink3);border:1px dashed var(--line2);border-radius:18px}
 
+/* ---------- 자재 주문 (2027-01-02) — 담백한 표 · 큰 금액 ---------- */
+.shop-sales{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
+.shop-sales-grid{display:grid;grid-template-columns:1fr;gap:10px}
+@media(min-width:680px){.shop-sales-grid{grid-template-columns:repeat(3,1fr)}}
+.shop-sale{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+.shop-sale .k{font-size:13.5px;font-weight:800;color:var(--ink3)}
+.shop-sale .v{font-size:26px;font-weight:900;letter-spacing:-.6px;line-height:1.2;margin-top:4px;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.shop-sale .sub{font-size:12.5px;color:var(--ink3);margin-top:3px;font-variant-numeric:tabular-nums}
+.shop-byst-row{display:flex;flex-wrap:wrap;gap:6px 16px;padding:2px 2px 0}
+.shop-byst{display:inline-flex;align-items:baseline;gap:6px;font-size:13px;color:var(--ink3);font-variant-numeric:tabular-nums}
+.shop-byst span{font-weight:700;color:var(--ink3)}
+.shop-byst.on span{color:var(--lime-ink);font-weight:800}
+.shop-byst b{color:var(--ink);font-weight:800}
+.shop-byst i{font-style:normal;color:var(--ink2)}
+.shop-rule{font-size:12.5px;color:var(--ink3);line-height:1.5}
+.shop-filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.shop-filters .chip{font-variant-numeric:tabular-nums;background:transparent;border-color:transparent;color:var(--ink3);padding:2px 8px}
+.shop-filters .chip.on{background:var(--lime);border-color:var(--lime);color:var(--on-lime)}
+.shop-row{display:block;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-color .12s ease}
+.shop-row:active{border-color:var(--lime)}
+.shop-row .title{font-size:17px}
+.shop-row .shop-row-items{font-size:14.5px;color:var(--ink2);margin-top:4px;line-height:1.45;word-break:break-word}
+.shop-row .shop-row-foot{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:8px;flex-wrap:wrap}
+.shop-row .meta{margin-top:0}
+.shop-amt{font-size:18px;font-weight:900;letter-spacing:-.3px;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.sst{font-size:13.5px;font-weight:800;white-space:nowrap}
+.sst-lime{color:var(--lime-ink)}
+.sst-ok{color:var(--ok)}
+.sst-warn{color:var(--warn)}
+.sst-danger{color:var(--danger)}
+.sst-muted{color:var(--ink3)}
+.shop-pager{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:14px;font-size:13.5px;color:var(--ink3);font-variant-numeric:tabular-nums}
+.shop-no{font-size:19px;font-weight:900;letter-spacing:.6px;font-variant-numeric:tabular-nums}
+.shop-total{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:12px;padding:12px 14px;border-radius:16px;background:var(--panel2)}
+.shop-total .lbl{font-size:13px;font-weight:700;color:var(--ink3)}
+.shop-total b{font-size:26px;font-weight:900;letter-spacing:-.5px;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.shop-line{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.shop-line:last-child{border-bottom:0}
+.shop-line .nm{font-size:15.5px;font-weight:800;color:var(--ink)}
+.shop-line .br{font-size:12.5px;font-weight:700;color:var(--ink3);margin-left:4px}
+.shop-line .op{font-size:13.5px;color:var(--ink2);margin-top:2px;line-height:1.45}
+.shop-line .qx{font-size:13px;color:var(--ink3);margin-top:2px;font-variant-numeric:tabular-nums}
+.shop-line .am{font-size:15.5px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.shop-ev{font-size:13px;color:var(--ink3);margin-top:4px;line-height:1.5;font-variant-numeric:tabular-nums}
+.shop-ev b{color:var(--ink2)}
+
 /* ---------- 스킨 선택 ---------- */
 .skin-grid{display:grid;grid-template-columns:1fr;gap:12px}
 @media(min-width:680px){.skin-grid{grid-template-columns:repeat(3,1fr)}}
@@ -330,6 +376,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       <button type="button" class="tab" data-panel="info">정보 헤드라인</button>
       <button type="button" class="tab" data-panel="homecfg">홈 화면 구성</button>
       <button type="button" class="tab" data-panel="quotes">견적 상담</button>
+      <button type="button" class="tab" data-panel="shop">자재 주문<span class="tab-badge" id="shopTabBadge" hidden>0</span></button>
       <button type="button" class="tab" data-panel="broadcast">공지 · 푸시</button>
       <button type="button" class="tab" data-panel="logs">작업 로그</button>
       <button type="button" class="tab" data-panel="theme">스킨/설정</button>
@@ -689,6 +736,25 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       <div id="quotesBody" class="list"></div>
     </section>
 
+    <!-- 8-1. 자재 주문 (자재 편집샵 주문·견적 요청 · 2027-01-02) -->
+    <section id="panel-shop" class="panel" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>자재 주문</h2>
+          <p>자재 편집샵 주문·견적 요청을 확인하고 상태를 바꿉니다. 입금 확인은 관리자가 직접 체크합니다.</p>
+        </div>
+        <button type="button" class="btn sm" data-refresh="shop">새로고침</button>
+      </div>
+      <div id="shopSales" class="shop-sales"></div>
+      <div id="shopFilters" class="shop-filters"></div>
+      <form id="shopSearchForm" class="searchbar" autocomplete="off">
+        <input id="shopSearch" type="search" placeholder="주문번호 · 연락처 · 이름 검색" aria-label="자재 주문 검색">
+        <button type="submit" class="btn sm">검색</button>
+      </form>
+      <div id="shopOrdersBody" class="list"></div>
+      <div id="shopPager" class="shop-pager"></div>
+    </section>
+
     <!-- 9. 공지 · 전체 푸시 -->
     <section id="panel-broadcast" class="panel" hidden>
       <div class="panel-head">
@@ -846,6 +912,14 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     </div>
   </div>
 
+  <!-- 자재 주문 상세 모달 -->
+  <div id="shopOrderModal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="자재 주문 상세">
+      <div class="spread"><h3>자재 주문 상세</h3><button type="button" class="btn sm" id="shopOrderClose">닫기</button></div>
+      <div id="shopOrderDetail" class="loading" style="margin-top:10px">불러오는 중…</div>
+    </div>
+  </div>
+
   <!-- 신고 상세 모달 -->
   <div id="reportModal" class="modal" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-label="신고 상세">
@@ -919,6 +993,16 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     homeCfgVisual: null,
     homeCfgStyle: 'lime-glow',
     quotes: [],
+    shopOrders: [],
+    shopTotal: 0,
+    shopOffset: 0,
+    shopLimit: 20,
+    shopHasMore: false,
+    shopStatus: '',
+    shopQuery: '',
+    shopCounts: {},
+    shopSales: null,
+    shopOrderNo: null,
     logs: [],
     seedPreview: null,
     splat: null,
@@ -1058,7 +1142,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
 
   function switchPanel(name){
     state.panel = name;
-    var panels = ['stats', 'visits', 'users', 'withdrawals', 'jobs', 'seekers', 'reports', 'inquiries', 'splat', 'blocks', 'usage', 'verifications', 'community', 'info', 'homecfg', 'quotes', 'broadcast', 'logs', 'theme'];
+    var panels = ['stats', 'visits', 'users', 'withdrawals', 'jobs', 'seekers', 'reports', 'inquiries', 'splat', 'blocks', 'usage', 'verifications', 'community', 'info', 'homecfg', 'quotes', 'shop', 'broadcast', 'logs', 'theme'];
     panels.forEach(function(p){
       $('panel-' + p).hidden = (p !== name);
     });
@@ -1066,6 +1150,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     var iqm = $('inquiryModal'); if (iqm) iqm.hidden = true;
     var bm = $('banModal'); if (bm) bm.hidden = true;
     var im = $('infoModal'); if (im) im.hidden = true;
+    var som = $('shopOrderModal'); if (som) som.hidden = true;
     var tabs = document.querySelectorAll('#tabs .tab');
     for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle('on', tabs[i].getAttribute('data-panel') === name);
     if (name === 'stats') loadStats();
@@ -1084,6 +1169,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     if (name === 'info') loadInfo();
     if (name === 'homecfg') loadHomeCfg();
     if (name === 'quotes') loadQuotes();
+    if (name === 'shop') loadShopOrders();
     if (name === 'logs') loadLogs();
     if (name === 'theme') { fetchConfig(); loadThemeState(); }
     try { window.scrollTo(0, 0); } catch (err) {}
@@ -1112,6 +1198,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       { k: '채팅방', v: s.rooms, sub: '지원 연결된 대화', cls: '', goto: '' },
       { k: '신고 대기', v: s.reportsPending, sub: '전체 신고 ' + s.reportsTotal + '건', cls: s.reportsPending > 0 ? 'alert' : '', goto: 'reports' },
       { k: '1:1 문의 대기', v: (s.inquiriesPending || 0), sub: '전체 문의 ' + (s.inquiriesTotal || 0) + '건', cls: (s.inquiriesPending || 0) > 0 ? 'alert' : '', goto: 'inquiries' },
+      { k: '자재 주문 미처리', v: (s.shopOrdersPending || 0), sub: '전체 주문 ' + (s.shopOrdersTotal || 0) + '건 · 입금 확인 전', cls: (s.shopOrdersPending || 0) > 0 ? 'alert' : '', goto: 'shop' },
       { k: '3D GPU', v: splatStateLabel(s.splatState), sub: '진행 중 ' + (s.splatActive || 0) + '건 · ' + (s.splatConfigured ? '자동 전원' : '설정 없음'), cls: s.splatState === 'failed' ? 'alert' : '', goto: 'splat' },
       { k: '정지 · 차단', v: (s.bannedUsers || 0), sub: '회원 간 차단 ' + (s.blocks || 0) + '건', cls: (s.bannedUsers || 0) > 0 ? 'alert' : '', goto: 'blocks' },
       { k: '탈퇴 유예', v: (s.withdrawPending || 0), sub: '30일 안에 복구할 수 있어요', cls: '', goto: 'withdrawals' },
@@ -2856,6 +2943,191 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     $('homeCfgStatus').textContent = '기본값을 채웠어요. 저장을 눌러야 반영돼요.';
   }
 
+  /* ---------- 자재 주문 (2027-01-02) ---------- */
+  var SHOP_STATUS_ORDER = ['requested', 'confirmed', 'awaiting_payment', 'paid', 'ordered', 'completed', 'cancelled'];
+  var SHOP_STATUS_LABEL = { requested: '접수', confirmed: '확인', awaiting_payment: '입금 대기', paid: '입금 확인', ordered: '발주', completed: '완료', cancelled: '취소' };
+  function shopStatusLabel(st){ return SHOP_STATUS_LABEL[st] || st || ''; }
+  function shopStatusCls(st){
+    if (st === 'cancelled') return 'sst-danger';
+    if (st === 'completed' || st === 'paid') return 'sst-ok';
+    if (st === 'requested') return 'sst-lime';
+    if (st === 'ordered' || st === 'confirmed' || st === 'awaiting_payment') return 'sst-warn';
+    return 'sst-muted';
+  }
+  function updateShopBadge(n){
+    var c = Number(n) || 0;
+    var b = $('shopTabBadge');
+    if (b) { b.textContent = c > 99 ? '99+' : String(c); b.hidden = c <= 0; }
+  }
+  function loadShopOrders(resetOffset){
+    if (resetOffset !== false) state.shopOffset = 0;
+    $('shopOrdersBody').innerHTML = '<div class="loading">불러오는 중…</div>';
+    var qs = '?limit=' + state.shopLimit + '&offset=' + state.shopOffset;
+    if (state.shopStatus) qs += '&status=' + encodeURIComponent(state.shopStatus);
+    if (state.shopQuery) qs += '&q=' + encodeURIComponent(state.shopQuery);
+    return api('/admin/shop-orders' + qs).then(function(res){
+      state.shopOrders = res.orders || [];
+      state.shopTotal = Number(res.total) || 0;
+      state.shopCounts = res.counts || {};
+      state.shopSales = res.sales || null;
+      state.shopHasMore = !!res.hasMore;
+      renderShopSales();
+      renderShopFilters();
+      renderShopOrders();
+      renderShopPager();
+      if (!state.shopQuery) {
+        updateShopBadge((Number(state.shopCounts.requested) || 0) + (Number(state.shopCounts.confirmed) || 0) + (Number(state.shopCounts.awaiting_payment) || 0));
+      }
+    }).catch(function(err){ handleApiError(err, 'shopOrdersBody'); });
+  }
+  function renderShopSales(){
+    var s = state.shopSales;
+    var el = $('shopSales');
+    if (!s) { el.innerHTML = ''; return; }
+    function period(label, p){
+      p = p || {};
+      return '<div class="shop-sale"><div class="k">' + esc(label) + ' 매출</div>' +
+        '<div class="v">' + esc(fmtMoney(p.revenueKrw || 0)) + '</div>' +
+        '<div class="sub">매출 ' + esc(p.revenueCount || 0) + '건 · 입금 확인 이상</div>' +
+        '<div class="sub">접수 ' + esc(p.orderCount || 0) + '건 · ' + esc(fmtMoney(p.orderAmountKrw || 0)) + '</div></div>';
+    }
+    var by = (s.byStatus || []).map(function(x){
+      return '<span class="shop-byst' + (x.isRevenue ? ' on' : '') + '"><span>' + esc(x.adminLabel) + '</span><b>' + esc(x.count) + '건</b><i>' + esc(fmtMoney(x.amountKrw || 0)) + '</i></span>';
+    }).join('');
+    el.innerHTML = '<div class="shop-sales-grid">' + period('오늘', s.today) + period('이번 주', s.week) + period('이번 달', s.month) + '</div>' +
+      '<div class="shop-byst-row">' + by + '</div>' +
+      '<div class="shop-rule">' + esc(s.rule || '') + '</div>';
+  }
+  function renderShopFilters(){
+    var c = state.shopCounts || {};
+    var html = '<button type="button" class="chip' + (!state.shopStatus ? ' on' : '') + '" data-shopfilter="">전체 ' + esc(Number(c.all) || 0) + '</button>';
+    SHOP_STATUS_ORDER.forEach(function(st){
+      html += '<button type="button" class="chip' + (state.shopStatus === st ? ' on' : '') + '" data-shopfilter="' + st + '">' + esc(shopStatusLabel(st)) + ' ' + esc(Number(c[st]) || 0) + '</button>';
+    });
+    $('shopFilters').innerHTML = html;
+  }
+  function shopOrderFirstLine(o){
+    var items = o.items || [];
+    if (!items.length) return '주문 항목 없음';
+    var it = items[0];
+    var opt = it.optionsText ? ' · ' + it.optionsText : '';
+    var more = items.length > 1 ? ' 외 ' + (items.length - 1) + '종' : '';
+    return it.name + opt + ' × ' + it.qty + more;
+  }
+  function renderShopOrders(){
+    var list = state.shopOrders || [];
+    if (!list.length) {
+      $('shopOrdersBody').innerHTML = '<div class="empty">' + (state.shopQuery ? '검색어에 맞는 자재 주문이 없어요.' : state.shopStatus ? '이 상태의 자재 주문이 없어요.' : '아직 들어온 자재 주문이 없어요.') + '</div>';
+      return;
+    }
+    $('shopOrdersBody').innerHTML = list.map(function(o){
+      return '<div class="item shop-row" role="button" tabindex="0" data-shoporder="' + esc(o.orderNo) + '" aria-label="' + esc(o.orderNo + ' ' + o.customerName + ' 상세 보기') + '">' +
+        '<div class="spread"><div class="title">' + esc(o.customerName || '이름 없음') + ' <span class="muted small" style="font-weight:600">· ' + esc(o.orderNo) + '</span></div>' +
+        '<span class="sst ' + shopStatusCls(o.status) + '">' + esc(o.statusAdminLabel || shopStatusLabel(o.status)) + '</span></div>' +
+        '<div class="shop-row-items">' + esc(shopOrderFirstLine(o)) + '</div>' +
+        '<div class="shop-row-foot"><span class="meta">' + esc(fmtDate(o.createdAt)) + ' · ' + esc(o.phone || '연락처 없음') + '</span>' +
+        '<span class="shop-amt">' + esc(fmtMoney(o.subtotalKrw)) + '</span></div>' +
+        '</div>';
+    }).join('');
+  }
+  function renderShopPager(){
+    var el = $('shopPager');
+    var total = state.shopTotal || 0;
+    var from = total ? state.shopOffset + 1 : 0;
+    var to = Math.min(state.shopOffset + (state.shopOrders || []).length, total);
+    if (total <= state.shopLimit && state.shopOffset === 0) { el.innerHTML = ''; return; }
+    el.innerHTML = '<button type="button" class="btn sm" data-shoppage="prev"' + (state.shopOffset <= 0 ? ' disabled' : '') + '>이전</button>' +
+      '<span>' + esc(from) + '–' + esc(to) + ' / 전체 ' + esc(total) + '건</span>' +
+      '<button type="button" class="btn sm" data-shoppage="next"' + (!state.shopHasMore ? ' disabled' : '') + '>다음</button>';
+  }
+  function openShopOrder(orderNo){
+    state.shopOrderNo = orderNo;
+    $('shopOrderModal').hidden = false;
+    $('shopOrderDetail').className = 'loading';
+    $('shopOrderDetail').textContent = '불러오는 중…';
+    api('/admin/shop-orders/' + encodeURIComponent(orderNo)).then(function(res){
+      if (state.shopOrderNo !== orderNo) return;
+      renderShopOrderDetail(res.order, res.events || []);
+    }).catch(function(err){
+      $('shopOrderDetail').className = '';
+      $('shopOrderDetail').innerHTML = '<div class="login-err">' + esc((err && err.message) || '주문을 불러오지 못했어요') + '</div>';
+    });
+  }
+  function closeShopOrder(){
+    $('shopOrderModal').hidden = true;
+    state.shopOrderNo = null;
+  }
+  function renderShopOrderDetail(o, events){
+    if (!o) { $('shopOrderDetail').innerHTML = '<div class="empty">주문을 찾을 수 없어요.</div>'; return; }
+    var html = '';
+    html += '<div class="spread"><div><div class="shop-no">' + esc(o.orderNo) + '</div>' +
+      '<div class="meta small muted">접수 ' + esc(fmtDate(o.createdAt)) + (o.statusUpdatedAt ? ' · 상태 변경 ' + esc(fmtDate(o.statusUpdatedAt)) : '') + '</div></div>' +
+      '<span class="sst ' + shopStatusCls(o.status) + '">' + esc(o.statusAdminLabel || shopStatusLabel(o.status)) + '</span></div>';
+    html += '<div class="shop-total"><span class="lbl">합계</span><b>' + esc(fmtMoney(o.subtotalKrw)) + '</b></div>';
+    html += '<div class="meta small muted" style="margin-top:6px">' + esc(o.lineCount) + '종 · 수량 ' + esc(o.itemCount) + '개 · ' + (o.isRevenue ? '매출 집계 (입금 확인 이상)' : '매출 아님 (입금 확인 전)' + (o.status === 'cancelled' ? ' · 취소' : '')) + '</div>';
+
+    html += '<div class="subhead">고객 정보</div><div class="kv">';
+    html += '<div>이름 <b>' + esc(o.customerName || '-') + '</b>' + (o.companyName ? ' · 업체 <b>' + esc(o.companyName) + '</b>' : '') + '</div>';
+    html += '<div>연락처 <a href="tel:' + esc(o.phone) + '">' + esc(o.phone || '-') + '</a></div>';
+    if (o.email) html += '<div>이메일 <b>' + esc(o.email) + '</b></div>';
+    if (o.siteAddress) html += '<div>현장 주소 <b>' + esc(o.siteAddress) + '</b></div>';
+    if (o.memo) html += '<div style="margin-top:6px">메모<div class="msg">' + esc(o.memo) + '</div></div>';
+    html += '</div>';
+
+    html += '<div class="subhead">주문 항목</div>';
+    html += (o.items || []).map(function(it){
+      return '<div class="shop-line"><div><div class="nm">' + esc(it.name || it.sku) + (it.brand ? '<span class="br">' + esc(it.brand) + '</span>' : '') + '</div>' +
+        (it.optionsText ? '<div class="op">' + esc(it.optionsText) + '</div>' : '') +
+        '<div class="qx">' + esc(fmtMoney(it.unitRefPriceKrw)) + ' × ' + esc(it.qty) + (it.unit ? ' ' + esc(it.unit) : '') + '</div></div>' +
+        '<div class="am">' + esc(fmtMoney(it.lineRefPriceKrw)) + '</div></div>';
+    }).join('') || '<div class="meta small muted">항목이 없어요.</div>';
+
+    html += '<div class="subhead">상태 바꾸기</div>';
+    html += '<div class="meta small muted">입금 확인은 실제 결제 승인 없이 관리자가 직접 체크합니다. 취소한 주문은 매출에서 빠집니다.</div>';
+    var nexts = o.nextStatuses || [];
+    if (nexts.length) {
+      html += '<label class="field" for="shopOrderReason">변경 사유 (선택)</label>';
+      html += '<input id="shopOrderReason" type="text" maxlength="200" placeholder="예) 계좌 입금 확인 · 고객 요청으로 취소" value="">';
+      html += '<div class="row" style="margin-top:12px">';
+      nexts.forEach(function(ns){
+        if (ns === 'cancelled') html += '<button type="button" class="btn sm danger" data-shopstatus="cancelled">주문 취소</button>';
+        else html += '<button type="button" class="btn primary" data-shopstatus="' + esc(ns) + '">' + esc(shopStatusLabel(ns)) + '(으)로 바꾸기</button>';
+      });
+      html += '</div>';
+    } else {
+      html += '<div class="meta small muted">' + (o.status === 'cancelled' ? '취소된 주문이에요. 더 바꿀 수 없어요.' : '완료된 주문이에요. 더 바꿀 수 없어요.') + '</div>';
+    }
+    html += '<div id="shopOrderErr" class="login-err" hidden></div>';
+
+    html += '<div class="subhead">상태 변경 기록</div>';
+    if (!events || !events.length) {
+      html += '<div class="meta small muted">아직 상태를 바꾼 적이 없어요. 접수 상태 그대로입니다.</div>';
+    } else {
+      html += events.map(function(e){
+        return '<div class="shop-ev"><b>' + esc(fmtDate(e.createdAt)) + '</b> · ' + esc(shopStatusLabel(e.fromStatus) || e.fromStatus) + ' → ' + esc(shopStatusLabel(e.toStatus) || e.toStatus) +
+          (e.reason ? ' · ' + esc(e.reason) : '') + (e.adminName ? ' · ' + esc(e.adminName) : '') + '</div>';
+      }).join('');
+    }
+    $('shopOrderDetail').className = '';
+    $('shopOrderDetail').innerHTML = html;
+  }
+  function changeShopOrderStatus(orderNo, status){
+    var reasonEl = $('shopOrderReason');
+    var reason = reasonEl ? String(reasonEl.value || '').trim() : '';
+    if (status === 'cancelled' && !confirm('이 주문을 취소할까요? 취소한 주문은 매출에서 빠집니다.')) return;
+    api('/admin/shop-orders/' + encodeURIComponent(orderNo), { method: 'PATCH', body: { status: status, reason: reason } }).then(function(res){
+      toast(shopStatusLabel(status) + ' 상태로 바꿨어요');
+      state.shopOrderNo = orderNo;
+      renderShopOrderDetail(res.order, res.events || []);
+      loadShopOrders(false);
+      loadStats();
+    }).catch(function(err){
+      var box = $('shopOrderErr');
+      if (box) { box.hidden = false; box.textContent = (err && err.message) || '상태를 바꾸지 못했어요.'; }
+      toast((err && err.message) || '상태를 바꾸지 못했어요');
+    });
+  }
+
   /* ---------- 견적 상담 ---------- */
   function loadQuotes(){
     $('quotesBody').innerHTML = '<div class="loading">불러오는 중…</div>';
@@ -3337,7 +3609,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
   });
 
   document.addEventListener('click', function(e){
-    var t = e.target && e.target.closest ? e.target.closest('[data-refresh],[data-goto],[data-user],[data-job],[data-report],[data-rstatus],[data-skin],[data-seeker],[data-verif],[data-vstatus],[data-post],[data-rdetail],[data-banopen],[data-rbanunban],[data-info],[data-iact],[data-infocat],[data-infostatus],[data-hcact],[data-hcstyle],[data-splatjob],[data-blockunblock],[data-blockunban],[data-blockview],[data-istatus],[data-idetail],[data-iqact],[data-vdays],[data-wd],[data-wdstatus]') : null;
+    var t = e.target && e.target.closest ? e.target.closest('[data-refresh],[data-goto],[data-user],[data-job],[data-report],[data-rstatus],[data-skin],[data-seeker],[data-verif],[data-vstatus],[data-post],[data-rdetail],[data-banopen],[data-rbanunban],[data-info],[data-iact],[data-infocat],[data-infostatus],[data-hcact],[data-hcstyle],[data-splatjob],[data-blockunblock],[data-blockunban],[data-blockview],[data-istatus],[data-idetail],[data-iqact],[data-vdays],[data-wd],[data-wdstatus],[data-shoporder],[data-shopfilter],[data-shopstatus],[data-shoppage]') : null;
     if (!t) return;
     if (t.hasAttribute('data-refresh')) {
       var r = t.getAttribute('data-refresh');
@@ -3357,6 +3629,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       if (r === 'info') loadInfo();
       if (r === 'homecfg') loadHomeCfg();
       if (r === 'quotes') loadQuotes();
+      if (r === 'shop') loadShopOrders();
       if (r === 'logs') loadLogs();
       if (r === 'theme') loadThemeState();
       return;
@@ -3464,6 +3737,23 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       loadVerifications();
       return;
     }
+    if (t.hasAttribute('data-shoporder')) { openShopOrder(t.getAttribute('data-shoporder')); return; }
+    if (t.hasAttribute('data-shopfilter')) {
+      state.shopStatus = t.getAttribute('data-shopfilter') || '';
+      loadShopOrders();
+      return;
+    }
+    if (t.hasAttribute('data-shopstatus')) {
+      if (state.shopOrderNo) changeShopOrderStatus(state.shopOrderNo, t.getAttribute('data-shopstatus'));
+      return;
+    }
+    if (t.hasAttribute('data-shoppage')) {
+      var dir = t.getAttribute('data-shoppage');
+      if (dir === 'prev') state.shopOffset = Math.max(0, state.shopOffset - state.shopLimit);
+      if (dir === 'next') state.shopOffset = state.shopOffset + state.shopLimit;
+      loadShopOrders(false);
+      return;
+    }
     if (t.hasAttribute('data-post')) {
       if (t.getAttribute('data-pact') === 'delete') deleteCommunityPost(t.getAttribute('data-post'));
       return;
@@ -3484,6 +3774,18 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
   $('banModal').addEventListener('click', function(e){ if (e.target === $('banModal')) closeBanModal(); });
   $('rdClose').addEventListener('click', closeReportModal);
   $('reportModal').addEventListener('click', function(e){ if (e.target === $('reportModal')) closeReportModal(); });
+  $('shopOrderClose').addEventListener('click', closeShopOrder);
+  $('shopOrderModal').addEventListener('click', function(e){ if (e.target === $('shopOrderModal')) closeShopOrder(); });
+  $('shopSearchForm').addEventListener('submit', function(e){
+    e.preventDefault();
+    state.shopQuery = String($('shopSearch').value || '').trim();
+    loadShopOrders();
+  });
+  document.addEventListener('keydown', function(e){
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var el = e.target;
+    if (el && el.classList && el.classList.contains('shop-row')) { e.preventDefault(); openShopOrder(el.getAttribute('data-shoporder')); }
+  });
   $('inqClose').addEventListener('click', closeInquiryModal);
   $('inquiryModal').addEventListener('click', function(e){ if (e.target === $('inquiryModal')) closeInquiryModal(); });
   $('infoAddBtn').addEventListener('click', function(){ openInfoModal(null); });
@@ -3520,6 +3822,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     if (!$('banModal').hidden) closeBanModal();
     if (!$('reportModal').hidden) closeReportModal();
     if (!$('inquiryModal').hidden) closeInquiryModal();
+    if (!$('shopOrderModal').hidden) closeShopOrder();
   });
 
   $('splatStopBtn').addEventListener('click', stopSplatServer);

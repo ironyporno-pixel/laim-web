@@ -70,9 +70,10 @@ test('validateShopOrder — 정상 본문(수량 병합 · 선택 항목 비움)
     phone: '010-9497-8540',
   });
   assert.equal(r.ok, true);
+  // 옵션을 안 보낸 구버전 본문 — 기본 옵션(각 그룹 첫 선택지)으로 채워진다 (호환)
   assert.deepEqual(r.value.items, [
-    { sku: 'LM-HW-01', qty: 6 },
-    { sku: 'LM-SW-01', qty: 3 },
+    { sku: 'LM-HW-01', qty: 6, options: { finish: 'steel', size: '192' } },
+    { sku: 'LM-SW-01', qty: 3, options: { color: 'alpine-white' } },
   ]);
   assert.equal(r.value.customerName, '강경민');
   assert.equal(r.value.phone, '01094978540');
@@ -166,8 +167,234 @@ test('D1 DDL — shop_orders 표 · 멱등(IF NOT EXISTS)', () => {
   for (const col of ['items_json', 'subtotal_krw', 'is_sample_price', 'ip_hash']) {
     assert.ok(SHOP_ORDERS_DDL[0].includes(col), col);
   }
-  assert.ok(SHOP_ORDERS_DDL.slice(1).every((s) => s.includes('CREATE INDEX IF NOT EXISTS')));
+  // 새로 더하는 문은 CREATE INDEX IF NOT EXISTS · CREATE TABLE IF NOT EXISTS(shop_order_events) · ADD COLUMN(0040 새 컬럼)
+  assert.ok(SHOP_ORDERS_DDL.slice(1).every((s) => /^(CREATE (INDEX|TABLE) IF NOT EXISTS|ALTER TABLE shop_orders ADD COLUMN)/.test(s)));
+  assert.ok(!SHOP_ORDERS_DDL.some((s) => /DROP\s+TABLE|DELETE\s+FROM/i.test(s)));
   const mig = fs.readFileSync(new URL('../migrations/0039_shop_orders.sql', import.meta.url), 'utf8');
   assert.ok(mig.includes('CREATE TABLE IF NOT EXISTS shop_orders'));
   assert.ok(!/DROP\s+TABLE|ALTER\s+TABLE|DELETE\s+FROM/i.test(mig), '기존 표를 건드리지 않는다');
+  const mig40 = fs.readFileSync(new URL('../migrations/0040_shop_order_status.sql', import.meta.url), 'utf8');
+  assert.ok(mig40.includes('CREATE TABLE IF NOT EXISTS shop_order_events'));
+  for (const col of ['status_updated_at', 'status_reason', 'payment_status', 'paid_at']) assert.ok(mig40.includes(col), col);
+});
+
+
+/* ───────────── 옵션 · 추가금 · 상태 흐름 · 매출 요약 (2027-01-02) ───────────── */
+
+import {
+  SHOP_ORDER_STATUSES,
+  SHOP_ORDER_STATUS_META,
+  SHOP_REVENUE_STATUSES,
+  formatShopOptionsText,
+  isShopOrderStatus,
+  resolveShopOptions,
+  shopDefaultOptions,
+  shopLineOptionKey,
+  shopOrderNextStatuses,
+  shopOrderStatusLabel,
+  shopSalesBounds,
+  summarizeShopSales,
+  toAdminShopOrder,
+} from '../functions/_lib/shop.ts';
+
+test('옵션 — 선택 그룹이 의미 있는 상품에만 붙는다 (20종 중 12종 · 8종은 옵션 없음)', () => {
+  const withOpts = SHOP_PRODUCTS.filter((p) => p.options.length > 0);
+  assert.equal(withOpts.length, 12, `옵션 상품 ${withOpts.length}`);
+  for (const p of SHOP_PRODUCTS) {
+    assert.ok(Array.isArray(p.options), `${p.sku} options 배열`);
+    for (const g of p.options) {
+      assert.ok(g.id && g.label, `${p.sku} 그룹 id/label`);
+      assert.ok(g.choices.length >= 2, `${p.sku}.${g.id} 선택지 2개 이상`);
+      assert.equal(new Set(g.choices.map((c) => c.id)).size, g.choices.length, `${p.sku}.${g.id} 선택지 id 중복 없음`);
+      assert.equal(g.choices[0].priceDeltaKrw, 0, `${p.sku}.${g.id} 첫 선택지(기본)는 추가금 0`);
+      for (const c of g.choices) {
+        assert.ok(Number.isInteger(c.priceDeltaKrw) && c.priceDeltaKrw >= 0, `${p.sku}.${g.id}.${c.id} 추가금 0 이상`);
+      }
+    }
+    assert.equal(new Set(p.options.map((g) => g.id)).size, p.options.length, `${p.sku} 그룹 id 중복 없음`);
+  }
+  // 타일 4종은 옵션 없이도 동작
+  for (const sku of ['LM-TL-01', 'LM-TL-02', 'LM-TL-03', 'LM-TL-04']) assert.equal(getShopProduct(sku).options.length, 0);
+  // 손잡이 — 마감 3 · 규격 2
+  const hw01 = getShopProduct('LM-HW-01');
+  assert.deepEqual(hw01.options.map((g) => g.id), ['finish', 'size']);
+  assert.deepEqual(hw01.options[0].choices.map((c) => c.label), ['브러시드 스테인리스', '무광 블랙', '브러시드 브라스']);
+});
+
+test('resolveShopOptions — 기본값 · 추가금 · 모르는 옵션 거절', () => {
+  const p = getShopProduct('LM-FT-01'); // 마감(크롬 0 / 매트 블랙 +45,000 / 브라스 +70,000) · 주둥이(160 0 / 200 +35,000)
+  assert.deepEqual(shopDefaultOptions(p), { finish: 'chrome', spout: '160' });
+  const d = resolveShopOptions(p, undefined);
+  assert.equal(d.ok, true);
+  assert.equal(d.deltaKrw, 0);
+  assert.equal(d.groups.length, 2);
+  const hi = resolveShopOptions(p, { finish: 'matte-black', spout: '200' });
+  assert.equal(hi.ok, true);
+  assert.equal(hi.deltaKrw, 80000);
+  // 금액을 옵션인 척 보내면 모르는 옵션으로 거절된다 (금액은 선택지가 아니다)
+  assert.equal(resolveShopOptions(p, { priceDeltaKrw: '0' }).ok, false);
+  assert.equal(formatShopOptionsText(hi.groups), '마감: 매트 블랙 (+45,000원) · 주둥이 길이: 200mm (+35,000원)');
+  const part = resolveShopOptions(p, { finish: 'brass' });
+  assert.equal(part.ok, true);
+  assert.equal(part.selection.spout, '160', '빠진 그룹은 기본값');
+  assert.equal(part.deltaKrw, 70000);
+  const badGroup = resolveShopOptions(p, { color: 'red' });
+  assert.equal(badGroup.ok, false);
+  const badChoice = resolveShopOptions(p, { finish: 'gold' });
+  assert.equal(badChoice.ok, false);
+  assert.equal(resolveShopOptions(p, ['chrome']).ok, false);
+  // 옵션 없는 상품 — 보낸 옵션은 모두 모르는 옵션
+  const tile = getShopProduct('LM-TL-01');
+  assert.equal(resolveShopOptions(tile, { finish: 'chrome' }).ok, false);
+  assert.equal(resolveShopOptions(tile, undefined).deltaKrw, 0);
+});
+
+test('priceShopOrder — 옵션 추가금이 단가·줄 금액·합계에 반영된다', () => {
+  const pr = priceShopOrder([
+    { sku: 'LM-FT-01', qty: 2, options: { finish: 'matte-black', spout: '200' } },
+    { sku: 'LM-HW-01', qty: 3, options: { finish: 'brass', size: '192' } },
+    { sku: 'LM-TL-01', qty: 4 },
+  ]);
+  // 620,000 + 80,000 = 700,000 × 2 = 1,400,000
+  assert.equal(pr.lines[0].unitRefPriceKrw, 700000);
+  assert.equal(pr.lines[0].lineRefPriceKrw, 1400000);
+  assert.equal(pr.lines[0].unitOptionDeltaKrw, 80000);
+  assert.equal(pr.lines[0].optionsText, '마감: 매트 블랙 (+45,000원) · 주둥이 길이: 200mm (+35,000원)');
+  assert.equal(pr.lines[0].options.length, 2);
+  // 24,000 + 6,000 = 30,000 × 3 = 90,000
+  assert.equal(pr.lines[1].unitRefPriceKrw, 30000);
+  assert.equal(pr.lines[1].lineRefPriceKrw, 90000);
+  // 타일은 옵션 없음
+  assert.equal(pr.lines[2].options.length, 0);
+  assert.equal(pr.lines[2].optionsText, '');
+  assert.equal(pr.subtotalKrw, 1400000 + 90000 + 136000);
+  assert.equal(pr.itemCount, 9);
+});
+
+test('validateShopOrder — 같은 SKU 라도 옵션이 다르면 별도 줄 · 같으면 합친다 · 모르는 옵션 400', () => {
+  const base = { customerName: '강경민', phone: '010-9497-8540' };
+  const r = validateShopOrder({
+    ...base,
+    items: [
+      { sku: 'LM-HW-01', qty: 1, options: { finish: 'matte-black', size: '192' } },
+      { sku: 'LM-HW-01', qty: 2, options: { finish: 'matte-black', size: '192' } },
+      { sku: 'LM-HW-01', qty: 1, options: { size: '192', finish: 'steel' } },
+      { sku: 'LM-HW-01', qty: 1 }, // 기본값 = steel/192 → 위 줄과 합쳐진다
+    ],
+  });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.value.items, [
+    { sku: 'LM-HW-01', qty: 3, options: { finish: 'matte-black', size: '192' } },
+    { sku: 'LM-HW-01', qty: 2, options: { finish: 'steel', size: '192' } },
+  ]);
+  const bad = validateShopOrder({ ...base, items: [{ sku: 'LM-HW-01', qty: 1, options: { finish: 'gold' } }] });
+  assert.equal(bad.ok, false);
+  assert.equal(bad.field, 'items');
+  const bad2 = validateShopOrder({ ...base, items: [{ sku: 'LM-HW-02', qty: 1, options: { finish: 'steel' } }] });
+  assert.equal(bad2.ok, false, '옵션 없는 상품(경첩)에 옵션을 보내면 거절');
+});
+
+test('주문 요약·관리자 DTO — 옵션 글자가 들어가고 상태 라벨이 상태를 따른다', () => {
+  const pricing = priceShopOrder([{ sku: 'LM-HW-01', qty: 2, options: { finish: 'matte-black', size: '192' } }]);
+  const itemsJson = JSON.stringify(pricing.lines);
+  const row = {
+    order_no: 'LM-20270102-ABCD',
+    created_at: 1767285000000,
+    status: 'paid',
+    items_json: itemsJson,
+    item_count: 2,
+    line_count: 1,
+    subtotal_krw: pricing.subtotalKrw,
+    customer_name: '강경민',
+    phone: '01094978540',
+    email: '',
+    company_name: '수공간',
+    site_address: '서울',
+    memo: '빠른 배송',
+    is_sample_price: 1,
+    ip_hash: 'x',
+    status_updated_at: 1767286000000,
+    status_reason: '계좌 입금 확인',
+  };
+  const s = toShopOrderSummary(row);
+  assert.equal(s.statusLabel, SHOP_ORDER_STATUS_META.paid.label);
+  assert.equal(s.items[0].optionsText, '마감: 무광 블랙 (+2,000원) · 규격: 192mm (센터 160mm)');
+  assert.equal(s.items[0].options.length, 2);
+  assert.ok(!JSON.stringify(s).includes('01094978540'));
+  const a = toAdminShopOrder(row);
+  assert.equal(a.customerName, '강경민');
+  assert.equal(a.phone, '01094978540');
+  assert.equal(a.isRevenue, true);
+  assert.equal(a.subtotalKrw, 52000);
+  assert.deepEqual(a.nextStatuses, ['ordered', 'cancelled']);
+  const legacy = toShopOrderSummary({
+    order_no: 'LM-20270102-ABCD', created_at: 1, status: 'requested',
+    items_json: JSON.stringify([{ sku: 'LM-TL-01', qty: 1, brand: 'Atlas Concorde', name: '포세린', qty: 1 }]),
+    item_count: 1, line_count: 1, subtotal_krw: 34000,
+  });
+  assert.equal(legacy.items[0].optionsText, '');
+  assert.equal(legacy.items[0].options.length, 0);
+});
+
+test('상태 흐름 — 접수 → 확인 → 입금대기 → 입금확인 → 발주 → 완료 / 취소', () => {
+  assert.deepEqual([...SHOP_ORDER_STATUSES], ['requested', 'confirmed', 'awaiting_payment', 'paid', 'ordered', 'completed', 'cancelled']);
+  assert.deepEqual(shopOrderNextStatuses('requested'), ['confirmed', 'cancelled']);
+  assert.deepEqual(shopOrderNextStatuses('confirmed'), ['awaiting_payment', 'cancelled']);
+  assert.deepEqual(shopOrderNextStatuses('awaiting_payment'), ['paid', 'cancelled']);
+  assert.deepEqual(shopOrderNextStatuses('paid'), ['ordered', 'cancelled']);
+  assert.deepEqual(shopOrderNextStatuses('ordered'), ['completed', 'cancelled']);
+  assert.deepEqual(shopOrderNextStatuses('completed'), []);
+  assert.deepEqual(shopOrderNextStatuses('cancelled'), []);
+  assert.ok(isShopOrderStatus('paid') && !isShopOrderStatus('shipped'));
+  assert.deepEqual([...SHOP_REVENUE_STATUSES], ['paid', 'ordered', 'completed']);
+  assert.equal(shopOrderStatusLabel('requested'), SHOP_ORDER_STATUS_LABEL);
+  assert.equal(shopOrderStatusLabel('weird'), SHOP_ORDER_STATUS_LABEL);
+});
+
+test('매출 요약 — 입금확인 이상만 매출 · 오늘/이번 주/이번 달 경계(KST)', () => {
+  // 2027-01-02(토) 11:00 KST = 2027-01-02T02:00:00Z
+  const now = Date.UTC(2027, 0, 2, 2, 0, 0);
+  const b = shopSalesBounds(now);
+  assert.equal(b.dayStart, Date.UTC(2027, 0, 1, 15, 0, 0), 'KST 1/2 00:00');
+  assert.equal(b.weekStart, Date.UTC(2026, 11, 27, 15, 0, 0), 'KST 월요일 12/28 00:00');
+  assert.equal(b.monthStart, Date.UTC(2026, 11, 31, 15, 0, 0), 'KST 1/1 00:00');
+  const H = 3600_000;
+  const rows = [
+    { created_at: now - 1 * H, status: 'requested', subtotal_krw: 100000 }, // 오늘(01:00 KST) · 접수
+    { created_at: now - 2 * H, status: 'cancelled', subtotal_krw: 50000 }, // 오늘(00:30 KST) · 취소 (매출 아님)
+    { created_at: now - 3 * H, status: 'paid', subtotal_krw: 200000 }, // 오늘(23:30 KST 1/1 → 11:00 KST 1/2 기준 3시간 전 = 08:00 KST) · 입금 확인 (매출)
+    { created_at: now - 20 * H, status: 'completed', subtotal_krw: 300000 }, // 어제(이번 주·이번 달) · 완료 (매출)
+    { created_at: now - 24 * 40 * H, status: 'ordered', subtotal_krw: 400000 }, // 지난달 이전 (전체에만)
+  ];
+  const s = summarizeShopSales(rows, now);
+  assert.equal(s.today.orderCount, 3);
+  assert.equal(s.today.orderAmountKrw, 350000);
+  assert.equal(s.today.revenueCount, 1);
+  assert.equal(s.today.revenueKrw, 200000);
+  assert.equal(s.week.orderCount, 4);
+  assert.equal(s.week.revenueKrw, 500000);
+  assert.equal(s.month.orderCount, 4);
+  assert.equal(s.month.revenueKrw, 500000);
+  assert.equal(s.totalOrders, 5);
+  assert.equal(s.totalRevenueKrw, 900000);
+  const paid = s.byStatus.find((x) => x.status === 'paid');
+  assert.equal(paid.count, 1);
+  assert.equal(paid.amountKrw, 200000);
+  assert.equal(paid.isRevenue, true);
+  const cancelled = s.byStatus.find((x) => x.status === 'cancelled');
+  assert.equal(cancelled.isRevenue, false);
+  assert.equal(s.byStatus.length, 7);
+  assert.equal(summarizeShopSales([], now).today.revenueKrw, 0, '주문이 없으면 0');
+  assert.ok(s.rule.includes('입금 확인'));
+  assert.ok(!/수수료.*원/.test(s.rule), '수수료 추정치 없음');
+});
+
+test('shopLineOptionKey — 옵션 다르면 다른 키 · 없으면 SKU 그대로', () => {
+  assert.equal(shopLineOptionKey('LM-HW-01'), 'LM-HW-01');
+  assert.equal(shopLineOptionKey('LM-HW-01', {}), 'LM-HW-01');
+  assert.equal(shopLineOptionKey('LM-HW-01', { size: '192', finish: 'steel' }), 'LM-HW-01#finish=steel&size=192');
+  assert.notEqual(
+    shopLineOptionKey('LM-HW-01', { finish: 'steel', size: '192' }),
+    shopLineOptionKey('LM-HW-01', { finish: 'matte-black', size: '192' }),
+  );
 });

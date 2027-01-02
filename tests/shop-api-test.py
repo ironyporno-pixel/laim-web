@@ -98,6 +98,12 @@ for i in items:
         print('  image fail', i['sku'], i['image'], s2)
 check('상품 이미지 20장 모두 200 webp', img_ok)
 check('참고가 안내 문구 포함', '참고가' in ((data or {}).get('notice') or '') and '결제' in ((data or {}).get('paymentNote') or ''))
+# 옵션 (2027-01-02) — 옵션 있는 상품 12종 · 나머지 8종은 빈 배열
+opt_items = [i for i in items if i.get('options')]
+check('옵션 있는 상품 12종 · 나머지는 options=[]', len(opt_items) == 12 and all(isinstance(i.get('options'), list) for i in items), len(opt_items))
+hw01 = next((i for i in items if i['sku'] == 'LM-HW-01'), {})
+check('LM-HW-01 옵션 — 마감 3 · 규격 2 (첫 선택지 추가금 0)', [g['id'] for g in hw01.get('options', [])] == ['finish', 'size'] and len(hw01['options'][0]['choices']) == 3 and hw01['options'][0]['choices'][0]['priceDeltaKrw'] == 0)
+check('옵션 선택지 shape {id,label,priceDeltaKrw}', all(set(c.keys()) == {'id', 'label', 'priceDeltaKrw'} and isinstance(c['priceDeltaKrw'], int) and c['priceDeltaKrw'] >= 0 for i in opt_items for g in i['options'] for c in g['choices']))
 
 # 3) 주문 검증 400
 st, d = jreq('POST', '/api/shop/orders', {})
@@ -154,6 +160,40 @@ check('없는 주문번호 → 404', st == 404 and g.get('code') == 'not_found',
 st, g = jreq('GET', '/api/shop/orders?orderNo=bad')
 check('형식 틀린 주문번호 → 400', st == 400, (st, g))
 
+# 5-1) 옵션 주문 — 화이트리스트 검증 · 추가금 서버 계산 · 같은 SKU 다른 옵션은 별도 줄
+st, d = jreq('POST', '/api/shop/orders', {'items': [{'sku': 'LM-HW-01', 'qty': 1, 'options': {'finish': 'gold'}}], 'customerName': '옵션테스트', 'phone': '01000003333'})
+check('모르는 옵션 선택지 → 400 items', st == 400 and 'items' in (d.get('fields') or {}), (st, d))
+st, d = jreq('POST', '/api/shop/orders', {'items': [{'sku': 'LM-HW-01', 'qty': 1, 'options': {'color': 'red'}}], 'customerName': '옵션테스트', 'phone': '01000003333'})
+check('모르는 옵션 그룹 → 400 items', st == 400 and 'items' in (d.get('fields') or {}), (st, d))
+st, d = jreq('POST', '/api/shop/orders', {'items': [{'sku': 'LM-TL-01', 'qty': 1, 'options': {'finish': 'steel'}}], 'customerName': '옵션테스트', 'phone': '01000003333'})
+check('옵션 없는 상품(타일)에 옵션 → 400 items', st == 400, (st, d))
+opt_payload = {
+    'items': [
+        {'sku': 'LM-HW-01', 'qty': 1, 'options': {'finish': 'matte-black', 'size': '256'}, 'priceDeltaKrw': 0, 'unitRefPriceKrw': 1},
+        {'sku': 'LM-HW-01', 'qty': 1, 'options': {'finish': 'steel', 'size': '192'}},
+        {'sku': 'LM-FT-01', 'qty': 2, 'options': {'finish': 'matte-black'}},
+    ],
+    'customerName': '옵션테스트',
+    'phone': '010-0000-3333',
+    'subtotalKrw': 1,
+}
+st, d = jreq('POST', '/api/shop/orders', opt_payload)
+opt_ok = st == 201 and isinstance(d, dict) and d.get('ok') is True
+check('옵션 주문 → 201', opt_ok, (st, d if not opt_ok else ''))
+if opt_ok:
+    sm = d['summary']
+    # (24,000+2,000+4,000) + 24,000 + (620,000+45,000)×2 = 30,000 + 24,000 + 1,330,000 = 1,384,000
+    check('옵션 추가금 서버 계산 — 1,384,000 (클라 금액 무시)', sm['subtotalKrw'] == 1384000, sm['subtotalKrw'])
+    check('같은 SKU 다른 옵션 → 다른 줄 (총 3줄 · 수량 4개)', sm['lineCount'] == 3 and sm['itemCount'] == 4, (sm['lineCount'], sm['itemCount']))
+    lines = sm['items']
+    check('줄 0 — 무광 블랙 · 256mm · 단가 30,000', lines[0]['unitRefPriceKrw'] == 30000 and '무광 블랙' in lines[0]['optionsText'] and '256mm' in lines[0]['optionsText'] and lines[0]['unitOptionDeltaKrw'] == 6000, lines[0].get('optionsText'))
+    check('줄 1 — 기본 옵션(브러시드 스테인리스 · 192mm) 24,000', lines[1]['unitRefPriceKrw'] == 24000 and '브러시드 스테인리스' in lines[1]['optionsText'], lines[1].get('optionsText'))
+    check('줄 2 — 주둥이 기본값 160mm 유지 · 매트 블랙 +45,000 → 665,000×2', lines[2]['unitRefPriceKrw'] == 665000 and lines[2]['lineRefPriceKrw'] == 1330000 and '마감: 매트 블랙 (+45,000원)' in lines[2]['optionsText'] and '160mm' in lines[2]['optionsText'], lines[2].get('optionsText'))
+    check('요약 줄에 구조화 옵션 {groupId,groupLabel,choiceId,choiceLabel,priceDeltaKrw}', lines[0]['options'][0] == {'groupId': 'finish', 'groupLabel': '마감', 'choiceId': 'matte-black', 'choiceLabel': '무광 블랙', 'priceDeltaKrw': 2000}, lines[0]['options'][:1])
+    st, g = jreq('GET', '/api/shop/orders?orderNo=' + d['orderNo'])
+    check('GET ?orderNo= 에도 옵션 글자 포함', st == 200 and g['order']['items'][0]['optionsText'].startswith('마감: 무광 블랙'), st)
+    check('요약에 고객 정보 없음(옵션 주문도)', all(k not in json.dumps(g) for k in ['01000003333', '옵션테스트']))
+
 # 6) 레이트 리밋 — 같은 IP 에서 시간당 20건
 limited = False
 for i in range(21):
@@ -165,7 +205,8 @@ for i in range(21):
 if not limited:
     check('시간당 20건 초과 → 429 rate_limited', False, '429 가 오지 않음')
 cnt = db_rows("SELECT COUNT(*) FROM shop_orders WHERE customer_name IN ('통합테스트', '레이트테스트')")[0][0]
-check('레이트 리밋 이후 같은 IP 저장 행은 20건에서 멈춤 (정상 1 + 레이트 19)', cnt == 20, cnt)
+total_saved = db_rows("SELECT COUNT(*) FROM shop_orders")[0][0]
+check('레이트 리밋 이후 같은 IP 저장 행은 시간당 20건에서 멈춤 (정상 1 + 옵션 1 + 레이트 18)', cnt == 19 and total_saved == 20, (cnt, total_saved))
 
 fails = [n for n, ok in RESULTS if not ok]
 print('\n=== %d checks · %d pass · %d fail ===' % (len(RESULTS), len(RESULTS) - len(fails), len(fails)))

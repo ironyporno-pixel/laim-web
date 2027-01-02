@@ -14,7 +14,7 @@ import {
 } from '../../_lib/shop';
 import type { PagesContext } from '../../_lib/types';
 
-const CATALOG_VERSION = '2027-01-02.1';
+const CATALOG_VERSION = '2027-01-02.2';
 
 /** 공개 DTO — 내부 필드가 늘어도 응답 모양은 고정한다 */
 function toPublicProduct(p: ShopProduct) {
@@ -32,6 +32,7 @@ function toPublicProduct(p: ShopProduct) {
     isSamplePrice: true as const,
     description: p.description,
     details: p.details,
+    options: p.options,
   };
 }
 

@@ -73,6 +73,27 @@ export interface ShopProductDetail {
   value: string;
 }
 
+/**
+ * 상품 옵션 (2027-01-02) — 마감·색상·규격 같은 선택 그룹.
+ *  · 선택지마다 추가금 priceDeltaKrw (0 또는 +금액). 기준 상품가 refPriceKrw 는 첫 번째(기본) 선택지의 가격이다.
+ *  · 모든 그룹은 첫 선택지가 기본값 — 고르지 않아도(옵션 없이 보내도) 그 값으로 주문된다.
+ *  · 클라이언트는 { 그룹id: 선택지id } 만 보낸다. 금액은 서버가 카탈로그로만 계산한다.
+ */
+export interface ShopOptionChoice {
+  id: string;
+  label: string;
+  priceDeltaKrw: number;
+}
+
+export interface ShopOptionGroup {
+  id: string;
+  label: string;
+  choices: ShopOptionChoice[];
+}
+
+/** P() 에 넘기는 옵션 스펙 — [그룹id, 그룹라벨, [[선택지id, 선택지라벨, 추가금], …]] */
+export type ShopOptionSpec = [string, string, [string, string, number][]];
+
 export interface ShopProduct {
   sku: string;
   category: ShopCategoryKey;
@@ -83,7 +104,7 @@ export interface ShopProduct {
   spec: string;
   /** 주문 단위 (개 · 세트 · 장 …) */
   unit: string;
-  /** 참고가(예시) — 원 */
+  /** 참고가(예시) — 원 (기본 옵션 기준) */
   refPriceKrw: number;
   /** 입고·배송 예상 (참고) */
   leadTime: string;
@@ -93,6 +114,8 @@ export interface ShopProduct {
   isSamplePrice: true;
   description: string;
   details: ShopProductDetail[];
+  /** 선택 그룹(마감·색상·규격…) — 옵션이 없는 상품은 빈 배열 */
+  options: ShopOptionGroup[];
 }
 
 const P = (
@@ -107,6 +130,7 @@ const P = (
   image: string,
   description: string,
   details: [string, string][],
+  options: ShopOptionSpec[] = [],
 ): ShopProduct => ({
   sku,
   category,
@@ -121,6 +145,11 @@ const P = (
   isSamplePrice: true,
   description,
   details: details.map(([label, value]) => ({ label, value })),
+  options: options.map(([id, label, choices]) => ({
+    id,
+    label,
+    choices: choices.map(([cid, clabel, delta]) => ({ id: cid, label: clabel, priceDeltaKrw: delta })),
+  })),
 });
 
 export const SHOP_PRODUCTS: ShopProduct[] = [
@@ -142,6 +171,10 @@ export const SHOP_PRODUCTS: ShopProduct[] = [
       ['단면', 'Ø12mm'],
       ['구성', '손잡이 1개 + 고정 나사 2개'],
       ['어울리는 곳', '주방 상·하부장, 수납장, 서재 가구'],
+    ],
+    [
+      ['finish', '마감', [['steel', '브러시드 스테인리스', 0], ['matte-black', '무광 블랙', 2000], ['brass', '브러시드 브라스', 6000]]],
+      ['size', '규격', [['192', '192mm (센터 160mm)', 0], ['256', '256mm (센터 224mm)', 4000]]],
     ],
   ),
   P(
@@ -183,6 +216,7 @@ export const SHOP_PRODUCTS: ShopProduct[] = [
       ['구성', '좌 · 우 1쌍'],
       ['권장 서랍 폭', '250~600mm'],
     ],
+    [['length', '길이', [['500', '500mm', 0], ['550', '550mm', 4000]]]],
   ),
   P(
     'LM-HW-04',
@@ -203,6 +237,7 @@ export const SHOP_PRODUCTS: ShopProduct[] = [
       ['문 두께', '40~80mm'],
       ['구성', '본체 · 스트라이크 · 실린더 · 키 2개'],
     ],
+    [['color', '색상', [['silver', '실버', 0], ['matte-black', '매트 블랙', 10000]]]],
   ),
 
   /* 스위치·배선 — JUNG */
@@ -225,6 +260,7 @@ export const SHOP_PRODUCTS: ShopProduct[] = [
       ['규격', '55×55mm'],
       ['설치', '매립형(표준 55mm 박스)'],
     ],
+    [['color', '색상', [['alpine-white', '알파인 화이트', 0], ['matte-black', '매트 블랙', 1500], ['cedar-grey', '사이더 그레이', 2000]]]],
   ),
   P(
     'LM-SW-02',
@@ -307,6 +343,7 @@ export const SHOP_PRODUCTS: ShopProduct[] = [
       ['케이블', '2,000mm (길이 조절 가능)'],
       ['설치', '천장 커버 포함'],
     ],
+    [['finish', '마감', [['brass', '브러시드 브라스', 0], ['chrome', '크롬', 0], ['matte-black', '매트 블랙', 25000]]]],
   ),
   P(
     'LM-LT-02',
@@ -327,6 +364,7 @@ export const SHOP_PRODUCTS: ShopProduct[] = [
       ['마감', '알루미늄 실버'],
       ['스위치', '본체 장착'],
     ],
+    [['finish', '마감', [['silver', '알루미늄 실버', 0], ['matte-black', '매트 블랙', 25000]]]],
   ),
   P(
     'LM-LT-03',
@@ -346,6 +384,10 @@ export const SHOP_PRODUCTS: ShopProduct[] = [
       ['연색성', 'CRI 90'],
       ['빔각', '36°'],
       ['마감', '화이트'],
+    ],
+    [
+      ['finish', '마감', [['white', '화이트', 0], ['matte-black', '매트 블랙', 8000]]],
+      ['beam', '빔각', [['36', '36° (기본)', 0], ['24', '24° (좁게)', 0], ['60', '60° (넓게)', 0]]],
     ],
   ),
   P(
@@ -367,6 +409,7 @@ export const SHOP_PRODUCTS: ShopProduct[] = [
       ['전원', 'USB-C 충전(약 8시간 사용)'],
       ['마감', '글로시 블랙 · 골드'],
     ],
+    [['finish', '마감', [['black-gold', '글로시 블랙 · 골드', 0], ['silver', '글로시 실버', 0], ['opal', '글로시 오팔', 20000]]]],
   ),
 
   /* 수전·욕실 — hansgrohe · AXOR */
@@ -389,6 +432,10 @@ export const SHOP_PRODUCTS: ShopProduct[] = [
       ['최소 수압', '1.0bar'],
       ['구성', '수전 본체 · 레버 핸들 세트'],
     ],
+    [
+      ['finish', '마감', [['chrome', '크롬', 0], ['matte-black', '매트 블랙', 45000], ['brass', '브러시드 브라스', 70000]]],
+      ['spout', '주둥이 길이', [['160', '160mm', 0], ['200', '200mm', 35000]]],
+    ],
   ),
   P(
     'LM-FT-02',
@@ -409,6 +456,7 @@ export const SHOP_PRODUCTS: ShopProduct[] = [
       ['분사량', '8L/min (절수)'],
       ['구성', '본체 · 연결 호스 · 고정 부품'],
     ],
+    [['finish', '마감', [['matte-black', '매트 블랙', 0], ['chrome', '크롬', 0], ['steel', '스테인리스', 20000]]]],
   ),
   P(
     'LM-FT-03',
@@ -429,6 +477,7 @@ export const SHOP_PRODUCTS: ShopProduct[] = [
       ['샤워 암', '포함'],
       ['구성', '오버헤드 · 핸드샤워 · 밸브 · 호스 · 암'],
     ],
+    [['finish', '마감', [['chrome', '크롬', 0], ['matte-black', '매트 블랙', 120000], ['brass', '브러시드 브라스', 160000]]]],
   ),
   P(
     'LM-FT-04',
@@ -448,6 +497,7 @@ export const SHOP_PRODUCTS: ShopProduct[] = [
       ['부착', '벽면 나사 고정(부속 포함)'],
       ['마감', '브러시드 스테인리스'],
     ],
+    [['finish', '마감', [['steel', '브러시드 스테인리스', 0], ['matte-black', '매트 블랙', 15000], ['brass', '브러시드 브라스', 30000]]]],
   ),
 
   /* 타일·마감 — Atlas Concorde */
@@ -539,12 +589,145 @@ export function getShopProduct(sku: string): ShopProduct | undefined {
   return PRODUCT_BY_SKU.get(sku);
 }
 
+/* ───────────── 옵션 선택 · 추가금 (서버가 카탈로그로만 계산) ───────────── */
+
+export interface PricedShopOption {
+  groupId: string;
+  groupLabel: string;
+  choiceId: string;
+  choiceLabel: string;
+  priceDeltaKrw: number;
+}
+
+/** 추가금 표기 — 2000 → '2,000' */
+function commaNum(n: number): string {
+  return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+/** '마감: 무광 블랙 (+2,000원) · 규격: 192mm' — 주문 줄·요약에 넣는 옵션 글자 */
+export function formatShopOptionsText(opts: PricedShopOption[] | null | undefined): string {
+  return (opts || [])
+    .map((o) => `${o.groupLabel}: ${o.choiceLabel}${o.priceDeltaKrw > 0 ? ` (+${commaNum(o.priceDeltaKrw)}원)` : ''}`)
+    .join(' · ');
+}
+
+/** 기본 옵션 — 모든 그룹의 첫 선택지 */
+export function shopDefaultOptions(p: ShopProduct): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const g of p.options || []) {
+    if (g.choices.length > 0) out[g.id] = g.choices[0].id;
+  }
+  return out;
+}
+
+export type ShopOptionResolution =
+  | { ok: true; selection: Record<string, string>; groups: PricedShopOption[]; deltaKrw: number }
+  | { ok: false; error: string };
+
+/**
+ * 클라이언트가 보낸 옵션({그룹id: 선택지id})을 상품의 옵션 화이트리스트로 검증한다.
+ *  · 옵션 없음(null·undefined·{}) → 모든 그룹 기본값(첫 선택지) — 구버전 앱 {sku,qty} 와 호환
+ *  · 그룹은 있는데 선택지가 없으면 기본값, 모르는 그룹·모르는 선택지는 거절
+ *  · 추가금은 여기서 카탈로그의 priceDeltaKrw 만 더한다 — 클라이언트 금액은 읽지 않는다
+ */
+export function resolveShopOptions(p: ShopProduct, raw: unknown): ShopOptionResolution {
+  const groups = p.options || [];
+  let input: Record<string, unknown> = {};
+  if (raw !== undefined && raw !== null) {
+    if (typeof raw !== 'object' || Array.isArray(raw)) {
+      return { ok: false, error: '옵션 형식이 올바르지 않아요.' };
+    }
+    input = raw as Record<string, unknown>;
+  }
+  const known = new Map(groups.map((g) => [g.id, g]));
+  for (const key of Object.keys(input)) {
+    if (!known.has(key)) {
+      return { ok: false, error: `이 상품에서 고를 수 없는 옵션이에요: ${key}` };
+    }
+  }
+  const selection: Record<string, string> = {};
+  const priced: PricedShopOption[] = [];
+  let deltaKrw = 0;
+  for (const g of groups) {
+    if (g.choices.length === 0) continue;
+    const rawChoice = input[g.id];
+    let choice = g.choices[0];
+    if (rawChoice !== undefined && rawChoice !== null && rawChoice !== '') {
+      const found = typeof rawChoice === 'string' ? g.choices.find((c) => c.id === rawChoice) : undefined;
+      if (!found) {
+        return { ok: false, error: `‘${g.label}’에서 고를 수 없는 옵션이에요: ${String(rawChoice).slice(0, 30)}` };
+      }
+      choice = found;
+    }
+    selection[g.id] = choice.id;
+    const delta = Math.max(0, Math.round(Number(choice.priceDeltaKrw) || 0));
+    deltaKrw += delta;
+    priced.push({
+      groupId: g.id,
+      groupLabel: g.label,
+      choiceId: choice.id,
+      choiceLabel: choice.label,
+      priceDeltaKrw: delta,
+    });
+  }
+  return { ok: true, selection, groups: priced, deltaKrw };
+}
+
+/** 옵션을 고른 줄의 구분 키 — 같은 SKU 라도 옵션이 다르면 다른 줄이다 */
+export function shopLineOptionKey(sku: string, selection: Record<string, string> | null | undefined): string {
+  const parts = Object.entries(selection || {})
+    .filter(([, v]) => typeof v === 'string' && v !== '')
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([k, v]) => `${k}=${v}`);
+  return parts.length ? `${sku}#${parts.join('&')}` : sku;
+}
+
 /* ───────────── 공통 문구 · 한도 ───────────── */
 
 export const SHOP_PRICE_NOTICE = '참고가(예시) 기준 · 확정 견적 별도 안내';
 export const SHOP_PAYMENT_NOTE = '아직 온라인 결제는 받지 않습니다. 요청을 주시면 확인 후 확정 견적과 입금·배송 방법을 안내드립니다.';
+/** 주문 상태 흐름 (2027-01-02) — 접수 → 확인 → 입금대기 → 입금확인 → 발주 → 완료 / 취소
+ *  · 결제(PG)가 아직 없어 입금 확인(paid)은 관리자가 수동으로 체크한다.
+ *  · 매출 집계는 입금 확인(paid) 이상 상태(paid · ordered · completed)만 센다. */
 export const SHOP_ORDER_STATUS = 'requested';
 export const SHOP_ORDER_STATUS_LABEL = '접수됨 · 확정 견적 안내 예정';
+export const SHOP_ORDER_STATUS_FLOW = ['requested', 'confirmed', 'awaiting_payment', 'paid', 'ordered', 'completed'] as const;
+export const SHOP_ORDER_STATUSES = [...SHOP_ORDER_STATUS_FLOW, 'cancelled'] as const;
+export type ShopOrderStatus = (typeof SHOP_ORDER_STATUSES)[number];
+
+/** 상태별 표기 — label 은 앱(고객)에게 보여 주는 문구, adminLabel 은 관리자 콘솔 필터·배지 */
+export const SHOP_ORDER_STATUS_META: Record<ShopOrderStatus, { label: string; adminLabel: string }> = {
+  requested: { label: SHOP_ORDER_STATUS_LABEL, adminLabel: '접수' },
+  confirmed: { label: '확인됨 · 확정 견적 안내', adminLabel: '확인' },
+  awaiting_payment: { label: '입금 대기', adminLabel: '입금 대기' },
+  paid: { label: '입금 확인됨', adminLabel: '입금 확인' },
+  ordered: { label: '발주 완료', adminLabel: '발주' },
+  completed: { label: '완료', adminLabel: '완료' },
+  cancelled: { label: '취소됨', adminLabel: '취소' },
+};
+
+/** 매출로 집계하는 상태 — 입금 확인(paid) 이상. 취소·입금 전 상태는 매출이 아니다 */
+export const SHOP_REVENUE_STATUSES: readonly ShopOrderStatus[] = ['paid', 'ordered', 'completed'];
+/** 아직 처리할 일이 남은 상태 — 현황판 '미처리' 카드에 센다 */
+export const SHOP_ORDER_PENDING_STATUSES: readonly ShopOrderStatus[] = ['requested', 'confirmed', 'awaiting_payment'];
+
+export function isShopOrderStatus(v: unknown): v is ShopOrderStatus {
+  return typeof v === 'string' && (SHOP_ORDER_STATUSES as readonly string[]).includes(v);
+}
+
+export function shopOrderStatusLabel(status: unknown): string {
+  if (isShopOrderStatus(status)) return SHOP_ORDER_STATUS_META[status].label;
+  return SHOP_ORDER_STATUS_LABEL;
+}
+
+/** 지금 상태에서 바꿀 수 있는 다음 상태 — 다음 단계 하나(완료 전) + 취소(완료·취소는 끝) */
+export function shopOrderNextStatuses(status: unknown): ShopOrderStatus[] {
+  if (!isShopOrderStatus(status)) return [];
+  if (status === 'completed' || status === 'cancelled') return [];
+  const idx = (SHOP_ORDER_STATUS_FLOW as readonly string[]).indexOf(status);
+  const next = idx >= 0 && idx < SHOP_ORDER_STATUS_FLOW.length - 1 ? [SHOP_ORDER_STATUS_FLOW[idx + 1]] : [];
+  return [...next, 'cancelled'];
+}
 
 export const SHOP_ORDER_LIMITS = {
   maxLines: 40,
@@ -569,6 +752,8 @@ export const SHOP_ORDER_LIMITS = {
 export interface ShopOrderLineInput {
   sku: string;
   qty: number;
+  /** 고른 옵션 { 그룹id: 선택지id } — 없으면 기본값 */
+  options?: Record<string, string>;
 }
 
 export interface ShopOrderCustomer {
@@ -580,14 +765,22 @@ export interface ShopOrderCustomer {
   memo: string;
 }
 
-export interface PricedShopLine extends ShopOrderLineInput {
+export interface PricedShopLine {
+  sku: string;
+  qty: number;
   brand: string;
   name: string;
   unit: string;
+  /** 옵션 추가금을 더한 단가 (참고가) */
   unitRefPriceKrw: number;
   lineRefPriceKrw: number;
   leadTime: string;
   image: string;
+  /** 고른 옵션(서버가 확정한 값)과 그 글자 */
+  options: PricedShopOption[];
+  optionsText: string;
+  /** 단가에 더해진 옵션 추가금 합계 */
+  unitOptionDeltaKrw: number;
 }
 
 export interface ShopOrderPricing {
@@ -625,7 +818,8 @@ export function isShopEmail(v: string): boolean {
  * 주문/견적 요청 본문 검증 — 클라이언트가 보낸 가격·합계는 읽지 않는다.
  * 반환: 검증된 고객 정보 + [{sku, qty}] (가격은 priceShopOrder 가 카탈로그로 계산).
  */
-export function validateShopOrder(raw: unknown): ShopOrderValidation {
+export function validateShopOrder(raw: unknown, catalog?: Map<string, ShopProduct>): ShopOrderValidation {
+  const products = catalog ?? PRODUCT_BY_SKU;
   const body = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   const L = SHOP_ORDER_LIMITS;
 
@@ -637,12 +831,18 @@ export function validateShopOrder(raw: unknown): ShopOrderValidation {
     return { ok: false, error: `한 번에 요청할 수 있는 품목은 ${L.maxLines}종까지예요.`, field: 'items' };
   }
 
-  const merged = new Map<string, number>();
+  // 같은 SKU 라도 옵션이 다르면 다른 줄 — 옵션을 기본값까지 확정한 키로 묶는다
+  const merged = new Map<string, { sku: string; qty: number; options?: Record<string, string> }>();
   for (const it of rawItems) {
     const o = it && typeof it === 'object' && !Array.isArray(it) ? (it as Record<string, unknown>) : {};
-    const sku = typeof o.sku === 'string' ? o.sku.trim() : '';
-    if (!sku || !PRODUCT_BY_SKU.has(sku)) {
+    const sku = typeof o.sku === 'string' ? o.sku.trim().toUpperCase() : '';
+    const product = sku ? products.get(sku) : undefined;
+    if (!sku || !product) {
       return { ok: false, error: `취급하지 않는 품목이에요: ${sku || '(빈 코드)'}`, field: 'items' };
+    }
+    const resolved = resolveShopOptions(product, o.options);
+    if (!resolved.ok) {
+      return { ok: false, error: `${product.name} — ${resolved.error}`, field: 'items' };
     }
     const qtyRaw = o.qty;
     const qty = typeof qtyRaw === 'number' ? qtyRaw : Number(String(qtyRaw ?? '').replace(/[^0-9]/g, ''));
@@ -652,9 +852,18 @@ export function validateShopOrder(raw: unknown): ShopOrderValidation {
     if (qty > L.maxQtyPerLine) {
       return { ok: false, error: `품목당 수량은 ${L.maxQtyPerLine}개까지예요.`, field: 'items' };
     }
-    merged.set(sku, Math.min(L.maxQtyPerLine, (merged.get(sku) ?? 0) + qty));
+    const hasOptions = resolved.groups.length > 0;
+    const key = shopLineOptionKey(sku, hasOptions ? resolved.selection : undefined);
+    const prev = merged.get(key);
+    if (prev) {
+      prev.qty = Math.min(L.maxQtyPerLine, prev.qty + qty);
+    } else {
+      merged.set(key, hasOptions ? { sku, qty, options: resolved.selection } : { sku, qty });
+    }
   }
-  const items: ShopOrderLineInput[] = [...merged.entries()].map(([sku, qty]) => ({ sku, qty }));
+  const items: ShopOrderLineInput[] = [...merged.values()].map((l) =>
+    l.options ? { sku: l.sku, qty: l.qty, options: l.options } : { sku: l.sku, qty: l.qty },
+  );
   const totalQty = items.reduce((s, i) => s + i.qty, 0);
   if (totalQty > L.maxTotalQty) {
     return { ok: false, error: `한 번에 요청할 수 있는 총 수량은 ${L.maxTotalQty}개까지예요.`, field: 'items' };
@@ -697,20 +906,30 @@ export function validateShopOrder(raw: unknown): ShopOrderValidation {
   };
 }
 
-/** 서버가 카탈로그 단가로 합계를 다시 계산한다 (클라이언트 합계 불신) */
-export function priceShopOrder(items: ShopOrderLineInput[]): ShopOrderPricing {
+/** 서버가 카탈로그 단가(+옵션 추가금)로 합계를 다시 계산한다 (클라이언트 합계 불신) */
+export function priceShopOrder(items: ShopOrderLineInput[], catalog?: Map<string, ShopProduct>): ShopOrderPricing {
+  const products = catalog ?? PRODUCT_BY_SKU;
   const lines: PricedShopLine[] = items.map((i) => {
-    const p = PRODUCT_BY_SKU.get(i.sku)!;
+    const p = products.get(i.sku)!;
+    const resolved = resolveShopOptions(p, i.options);
+    // 검증을 거친 입력이면 항상 ok — 방어적으로 기본값에 떨어뜨린다
+    const sel = resolved.ok ? resolved.selection : shopDefaultOptions(p);
+    const groups = resolved.ok ? resolved.groups : [];
+    const delta = resolved.ok ? resolved.deltaKrw : 0;
+    const unit = p.refPriceKrw + delta;
     return {
       sku: p.sku,
       qty: i.qty,
       brand: p.brand,
       name: p.name,
       unit: p.unit,
-      unitRefPriceKrw: p.refPriceKrw,
-      lineRefPriceKrw: p.refPriceKrw * i.qty,
+      unitRefPriceKrw: unit,
+      lineRefPriceKrw: unit * i.qty,
       leadTime: p.leadTime,
       image: p.image,
+      options: groups,
+      optionsText: formatShopOptionsText(groups),
+      unitOptionDeltaKrw: delta,
     };
   });
   return {
@@ -740,9 +959,11 @@ export function shopDateKst(now: number | Date): string {
 
 /** 주문번호 — `LM-YYYYMMDD-XXXX` (KST 날짜 + 혼동 없는 4자리) */
 export function makeShopOrderNo(now: number | Date = Date.now(), randomBytes?: Uint8Array): string {
-  let bytes = randomBytes;
+  let bytes: Uint8Array<ArrayBuffer> | undefined = randomBytes
+    ? new Uint8Array(randomBytes.subarray(0, Math.max(4, randomBytes.length)))
+    : undefined;
   if (!bytes || bytes.length < 4) {
-    bytes = new Uint8Array(4);
+    bytes = new Uint8Array(new ArrayBuffer(4));
     crypto.getRandomValues(bytes);
   }
   let tail = '';
@@ -772,30 +993,66 @@ export interface ShopOrderRow {
   subtotal_krw: number;
   is_sample_price: number;
   ip_hash: string;
+  /** 상태가 마지막으로 바뀐 시각 (0 이면 바뀐 적 없음) */
+  status_updated_at?: number;
+  /** 마지막 상태 변경 사유 (선택) */
+  status_reason?: string;
+  /** 토스페이먼츠 연동 자리 (결제 없으면 'none') — 2027-01-02 골격 */
+  payment_status?: string;
+  payment_key?: string;
+  payment_amount?: number;
+  payment_method?: string;
+  paid_at?: number;
 }
 
-/** 주문번호로 조회했을 때 돌려주는 요약 — 연락처·주소·메모는 내보내지 않는다 */
-export function toShopOrderSummary(row: Pick<ShopOrderRow, 'order_no' | 'created_at' | 'status' | 'items_json' | 'item_count' | 'line_count' | 'subtotal_krw'>) {
+export interface ShopOrderEventRow {
+  id: number;
+  order_no: string;
+  from_status: string;
+  to_status: string;
+  reason: string;
+  admin_id: string;
+  admin_name: string;
+  created_at: number;
+}
+
+export interface ShopOrderItemDto {
+  sku: string;
+  brand: string;
+  name: string;
+  unit: string;
+  qty: number;
+  unitRefPriceKrw: number;
+  lineRefPriceKrw: number;
+  leadTime: string;
+  image: string;
+  options: PricedShopOption[];
+  optionsText: string;
+  unitOptionDeltaKrw: number;
+}
+
+/** items_json → 주문 줄 목록 (망가진 값은 버린다 · 옵션 없는 옛 주문도 그대로 읽는다) */
+export function parseShopOrderItems(itemsJson: string | null | undefined): ShopOrderItemDto[] {
   let items: Array<Record<string, unknown>> = [];
   try {
-    const parsed = JSON.parse(row.items_json);
+    const parsed = JSON.parse(String(itemsJson || '[]'));
     if (Array.isArray(parsed)) items = parsed as Array<Record<string, unknown>>;
   } catch {
     items = [];
   }
-  return {
-    orderNo: row.order_no,
-    createdAt: row.created_at,
-    status: row.status,
-    statusLabel: SHOP_ORDER_STATUS_LABEL,
-    isSamplePrice: true,
-    notice: SHOP_PRICE_NOTICE,
-    paymentNote: SHOP_PAYMENT_NOTE,
-    lineCount: Number(row.line_count) || items.length,
-    itemCount: Number(row.item_count) || 0,
-    subtotalKrw: Number(row.subtotal_krw) || 0,
-    currency: 'KRW' as const,
-    items: items.map((i) => ({
+  return items.map((i) => {
+    const rawOpts = Array.isArray(i.options) ? (i.options as Array<Record<string, unknown>>) : [];
+    const options: PricedShopOption[] = rawOpts
+      .map((o) => ({
+        groupId: String(o.groupId ?? ''),
+        groupLabel: String(o.groupLabel ?? ''),
+        choiceId: String(o.choiceId ?? ''),
+        choiceLabel: String(o.choiceLabel ?? ''),
+        priceDeltaKrw: Math.max(0, Math.round(Number(o.priceDeltaKrw) || 0)),
+      }))
+      .filter((o) => o.groupId && o.choiceLabel);
+    const optionsText = String(i.optionsText ?? '') || formatShopOptionsText(options);
+    return {
       sku: String(i.sku ?? ''),
       brand: String(i.brand ?? ''),
       name: String(i.name ?? ''),
@@ -805,11 +1062,176 @@ export function toShopOrderSummary(row: Pick<ShopOrderRow, 'order_no' | 'created
       lineRefPriceKrw: Number(i.lineRefPriceKrw) || 0,
       leadTime: String(i.leadTime ?? ''),
       image: String(i.image ?? ''),
-    })),
+      options,
+      optionsText,
+      unitOptionDeltaKrw: Math.max(0, Math.round(Number(i.unitOptionDeltaKrw) || 0)),
+    };
+  });
+}
+
+/** 주문번호로 조회했을 때 돌려주는 요약 — 연락처·주소·메모는 내보내지 않는다 */
+export function toShopOrderSummary(row: Pick<ShopOrderRow, 'order_no' | 'created_at' | 'status' | 'items_json' | 'item_count' | 'line_count' | 'subtotal_krw'>) {
+  const items = parseShopOrderItems(row.items_json);
+  return {
+    orderNo: row.order_no,
+    createdAt: row.created_at,
+    status: row.status,
+    statusLabel: shopOrderStatusLabel(row.status),
+    isSamplePrice: true,
+    notice: SHOP_PRICE_NOTICE,
+    paymentNote: SHOP_PAYMENT_NOTE,
+    lineCount: Number(row.line_count) || items.length,
+    itemCount: Number(row.item_count) || 0,
+    subtotalKrw: Number(row.subtotal_krw) || 0,
+    currency: 'KRW' as const,
+    items,
   };
 }
 
-/* ───────────── D1 스키마 (지연 생성 · 멱등 — migrations/0039_shop_orders.sql 과 같은 표) ───────────── */
+/** 관리자 콘솔 주문 목록·상세 DTO — 고객 정보·메모·옵션까지 (관리자 전용) */
+export function toAdminShopOrder(row: ShopOrderRow) {
+  const items = parseShopOrderItems(row.items_json);
+  const status = isShopOrderStatus(row.status) ? row.status : 'requested';
+  return {
+    orderNo: row.order_no,
+    createdAt: Number(row.created_at) || 0,
+    status: row.status,
+    statusLabel: shopOrderStatusLabel(row.status),
+    statusAdminLabel: SHOP_ORDER_STATUS_META[status].adminLabel,
+    statusUpdatedAt: Number(row.status_updated_at) || 0,
+    statusReason: String(row.status_reason || ''),
+    customerName: String(row.customer_name || ''),
+    phone: String(row.phone || ''),
+    email: String(row.email || ''),
+    companyName: String(row.company_name || ''),
+    siteAddress: String(row.site_address || ''),
+    memo: String(row.memo || ''),
+    lineCount: Number(row.line_count) || items.length,
+    itemCount: Number(row.item_count) || 0,
+    subtotalKrw: Number(row.subtotal_krw) || 0,
+    currency: 'KRW' as const,
+    isSamplePrice: true,
+    isRevenue: SHOP_REVENUE_STATUSES.includes(status),
+    paymentStatus: String(row.payment_status || 'none'),
+    paidAt: Number(row.paid_at) || 0,
+    items,
+    nextStatuses: shopOrderNextStatuses(status),
+  };
+}
+
+/* ───────────── 매출 요약 (관리자 자재 주문 화면 상단 · 2027-01-02) ───────────── */
+
+/** KST(UTC+9) 기준 오늘 00:00 · 이번 주 월요일 00:00 · 이번 달 1일 00:00 (epoch ms) */
+export function shopSalesBounds(now: number): { dayStart: number; weekStart: number; monthStart: number } {
+  const k = new Date(now + 9 * 3600_000);
+  const y = k.getUTCFullYear();
+  const m = k.getUTCMonth();
+  const d = k.getUTCDate();
+  const toMs = (yy: number, mm: number, dd: number) => Date.UTC(yy, mm, dd) - 9 * 3600_000;
+  const dayStart = toMs(y, m, d);
+  const dow = k.getUTCDay(); // 0=일 … 6=토
+  const sinceMonday = (dow + 6) % 7;
+  const weekStart = toMs(y, m, d - sinceMonday);
+  const monthStart = toMs(y, m, 1);
+  return { dayStart, weekStart, monthStart };
+}
+
+export interface ShopSalesPeriod {
+  /** 그 기간에 접수된 주문 수 (취소 포함) */
+  orderCount: number;
+  /** 그 기간에 접수된 주문의 합계 금액(참고가, 취소 포함) */
+  orderAmountKrw: number;
+  /** 매출로 집계하는 주문 수 — 입금 확인(paid) 이상 상태(paid · ordered · completed)만 */
+  revenueCount: number;
+  /** 매출 합계 금액 (원) */
+  revenueKrw: number;
+}
+
+export interface ShopSalesStatusRow {
+  status: ShopOrderStatus;
+  label: string;
+  adminLabel: string;
+  /** 이 상태로 매출에 잡히는가 */
+  isRevenue: boolean;
+  count: number;
+  amountKrw: number;
+}
+
+export interface ShopSalesSummary {
+  rule: string;
+  revenueStatuses: readonly ShopOrderStatus[];
+  today: ShopSalesPeriod;
+  week: ShopSalesPeriod;
+  month: ShopSalesPeriod;
+  byStatus: ShopSalesStatusRow[];
+  totalOrders: number;
+  totalRevenueKrw: number;
+  computedAt: number;
+}
+
+export const SHOP_SALES_RULE =
+  '매출은 입금 확인(paid) 이상 상태 — 입금 확인 · 발주 · 완료 — 만 집계합니다. 실제 PG·정산 연동 없이 관리자가 수동으로 입금 확인한 기준이며, 결제 수수료·정산 예정액은 계산하지 않습니다.';
+
+/** 주문 행(접수 시각·상태·합계) → 오늘/이번 주/이번 달 + 상태별 요약 */
+export function summarizeShopSales(
+  rows: Array<{ created_at: number; status: string; subtotal_krw: number }>,
+  now: number = Date.now(),
+): ShopSalesSummary {
+  const b = shopSalesBounds(now);
+  const empty = (): ShopSalesPeriod => ({ orderCount: 0, orderAmountKrw: 0, revenueCount: 0, revenueKrw: 0 });
+  const today = empty();
+  const week = empty();
+  const month = empty();
+  const byStatus = new Map<ShopOrderStatus, ShopSalesStatusRow>();
+  for (const s of SHOP_ORDER_STATUSES) {
+    byStatus.set(s, {
+      status: s,
+      label: SHOP_ORDER_STATUS_META[s].label,
+      adminLabel: SHOP_ORDER_STATUS_META[s].adminLabel,
+      isRevenue: SHOP_REVENUE_STATUSES.includes(s),
+      count: 0,
+      amountKrw: 0,
+    });
+  }
+  let totalRevenueKrw = 0;
+  for (const r of rows || []) {
+    const at = Number(r.created_at) || 0;
+    const status = isShopOrderStatus(r.status) ? r.status : 'requested';
+    const amount = Math.max(0, Math.round(Number(r.subtotal_krw) || 0));
+    const isRev = SHOP_REVENUE_STATUSES.includes(status);
+    const st = byStatus.get(status)!;
+    st.count += 1;
+    st.amountKrw += amount;
+    if (isRev) totalRevenueKrw += amount;
+    for (const [start, p] of [
+      [b.dayStart, today],
+      [b.weekStart, week],
+      [b.monthStart, month],
+    ] as Array<[number, ShopSalesPeriod]>) {
+      if (at >= start) {
+        p.orderCount += 1;
+        p.orderAmountKrw += amount;
+        if (isRev) {
+          p.revenueCount += 1;
+          p.revenueKrw += amount;
+        }
+      }
+    }
+  }
+  return {
+    rule: SHOP_SALES_RULE,
+    revenueStatuses: SHOP_REVENUE_STATUSES,
+    today,
+    week,
+    month,
+    byStatus: [...byStatus.values()],
+    totalOrders: (rows || []).length,
+    totalRevenueKrw,
+    computedAt: now,
+  };
+}
+
+/* ───────────── D1 스키마 (지연 생성 · 멱등 — migrations/0039_shop_orders.sql · 0040_shop_order_status.sql 과 같은 표) ───────────── */
 
 export const SHOP_ORDERS_DDL = [
   `CREATE TABLE IF NOT EXISTS shop_orders (
@@ -827,10 +1249,37 @@ export const SHOP_ORDERS_DDL = [
     line_count INTEGER NOT NULL DEFAULT 0,
     subtotal_krw INTEGER NOT NULL DEFAULT 0,
     is_sample_price INTEGER NOT NULL DEFAULT 1,
-    ip_hash TEXT NOT NULL DEFAULT ''
+    ip_hash TEXT NOT NULL DEFAULT '',
+    status_updated_at INTEGER NOT NULL DEFAULT 0,
+    status_reason TEXT NOT NULL DEFAULT '',
+    payment_status TEXT NOT NULL DEFAULT 'none',
+    payment_key TEXT NOT NULL DEFAULT '',
+    payment_amount INTEGER NOT NULL DEFAULT 0,
+    payment_method TEXT NOT NULL DEFAULT '',
+    paid_at INTEGER NOT NULL DEFAULT 0
   )`,
+  // 옛 0039 표에 새 컬럼을 더한다 — 이미 있으면 조용히 넘어간다
+  "ALTER TABLE shop_orders ADD COLUMN status_updated_at INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE shop_orders ADD COLUMN status_reason TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE shop_orders ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'none'",
+  "ALTER TABLE shop_orders ADD COLUMN payment_key TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE shop_orders ADD COLUMN payment_amount INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE shop_orders ADD COLUMN payment_method TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE shop_orders ADD COLUMN paid_at INTEGER NOT NULL DEFAULT 0",
   'CREATE INDEX IF NOT EXISTS idx_shop_orders_ip_created ON shop_orders(ip_hash, created_at)',
   'CREATE INDEX IF NOT EXISTS idx_shop_orders_created ON shop_orders(created_at DESC)',
+  'CREATE INDEX IF NOT EXISTS idx_shop_orders_status ON shop_orders(status, created_at DESC)',
+  `CREATE TABLE IF NOT EXISTS shop_order_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_no TEXT NOT NULL,
+    from_status TEXT NOT NULL DEFAULT '',
+    to_status TEXT NOT NULL,
+    reason TEXT NOT NULL DEFAULT '',
+    admin_id TEXT NOT NULL DEFAULT '',
+    admin_name TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_shop_order_events_order ON shop_order_events(order_no, created_at DESC)',
 ];
 
 let ensured = false;
