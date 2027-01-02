@@ -124,6 +124,18 @@ export interface Env {
   RESEND_API_KEY?: string;
   SHOP_EMAIL_FROM?: string;
   SHOP_ADMIN_EMAIL?: string;
+  /* ── 카카오 알림톡 (알리고 Aligo) 골격 — 2027-01-02 · 3차. 키·발신프로필·발신번호·템플릿이 모두 있어야 실제 발송 ── */
+  ALIGO_API_KEY?: string;
+  ALIGO_USER_ID?: string;
+  ALIGO_SENDER_KEY?: string;
+  ALIGO_SENDER_PHONE?: string;
+  /** 주문 접수 · 입금 확인 · 배송 시작 · 취소·반품·교환 요청 템플릿 코드 (tpl_code) */
+  ALIGO_TPL_ORDERED?: string;
+  ALIGO_TPL_PAID?: string;
+  ALIGO_TPL_SHIPPING?: string;
+  ALIGO_TPL_CLAIM?: string;
+  /** 테스트용 알리고 API 주소 덮어쓰기 (기본 https://kakaoapi.aligo.in) */
+  ALIGO_API_BASE?: string;
 }
 
 /** Cloudflare R2 바인딩 중 이 코드가 쓰는 메서드만 최소로 선언 (외부 의존성 없이 컴파일) */

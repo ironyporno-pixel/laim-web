@@ -2380,3 +2380,99 @@ export async function saveShopSettings(db: D1Database, v: ShopSettingsValue, now
     .bind(v.bankName, v.accountNumber, v.accountHolder, v.shippingFeeKrw, v.freeShippingThresholdKrw, now)
     .run();
 }
+
+/* ───────────── 관리자 주문 CSV 내보내기 (2027-01-02 · 3차) ───────────── */
+
+/**
+ * CSV 한 칸 — 엑셀에서 한글·따옴표·줄바꿈이 깨지지 않게 하고, 수식 인젝션을 막는다.
+ *  · '=', '+', '-', '@' 로 시작하는 값(또는 탭·CR)은 앞에 작은따옴표(')를 붙여 글자로만 읽게 한다.
+ *    (전화번호 '010-…' 는 '-' 로 시작하지 않으므로 그대로 남는다)
+ *  · 쉼표 · 큰따옴표 · 줄바꿈이 있으면 큰따옴표로 감싸고 " → "" 로 바꾼다.
+ *  · 줄바꿈은 공백으로 접어 한 행이 한 줄을 넘지 않게 한다.
+ */
+export function csvSafeCell(v: unknown): string {
+  let s = String(v == null ? '' : v)
+    .replace(/\r\n|\r|\n/g, ' ')
+    .trim();
+  if (/^[=+\-@]/.test(s)) s = "'" + s;
+  if (/[",]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+  return s;
+}
+
+export const SHOP_ORDERS_CSV_HEADER = [
+  '주문번호',
+  '상태',
+  '접수일시',
+  '고객명',
+  '연락처',
+  '이메일',
+  '업체명',
+  '배송지 주소',
+  '품목/옵션 요약',
+  '상품금액',
+  '배송비',
+  '총금액',
+  '증빙 구분',
+  '사업자번호/현금영수증',
+  '택배사',
+  '송장번호',
+  '메모',
+  '최신 클레임',
+] as const;
+
+function csvKstDate(ts: number): string {
+  const n = Number(ts) || 0;
+  if (!n) return '';
+  const d = new Date(n + 9 * 3600 * 1000);
+  const iso = d.toISOString();
+  return `${iso.slice(0, 10)} ${iso.slice(11, 16)}`;
+}
+
+/** 주문 행들 → CSV 문자열 (UTF-8 BOM 포함 · 엑셀에서 바로 열면 한글 안 깨짐 · CRLF) */
+export function toShopOrdersCsv(rows: ShopOrderRow[], claimsByOrder?: Map<string, ShopClaimRow[]>): string {
+  const lines: string[] = [SHOP_ORDERS_CSV_HEADER.join(',')];
+  for (const row of rows) {
+    const items = parseShopOrderItems(row.items_json);
+    const itemsText = items
+      .map((it) => `${it.name}${it.optionsText ? ` (${it.optionsText})` : ''} × ${it.qty}`)
+      .join(' / ');
+    const receipt = toShopReceipt(row);
+    const receiptDetail =
+      receipt.type === 'tax_invoice'
+        ? [receipt.bizNo, receipt.bizName, receipt.email].filter(Boolean).join(' ')
+        : receipt.type === 'cash_receipt'
+          ? `${receipt.cashIdentify} (${receipt.cashUsageLabel})`
+          : '';
+    const itemsSubtotal = Number(row.subtotal_krw) || 0;
+    const shipping = Math.max(0, Math.round(Number(row.shipping_fee) || 0));
+    const storedTotal = Math.max(0, Math.round(Number(row.total_krw) || 0));
+    const total = storedTotal > 0 ? storedTotal : itemsSubtotal + shipping;
+    const claimList = claimsByOrder?.get(row.order_no) ?? [];
+    const latest = claimList[0] ?? null; // 최신순으로 정렬되어 들어온다
+    const claimText = latest
+      ? [toShopClaimSummary(latest).kindLabel, toShopClaimSummary(latest).statusLabel, latest.reason].filter(Boolean).join(' · ')
+      : '';
+    const cells: unknown[] = [
+      row.order_no,
+      shopOrderStatusLabel(row.status),
+      csvKstDate(row.created_at),
+      row.customer_name,
+      row.phone,
+      row.email,
+      row.company_name,
+      row.site_address,
+      itemsText,
+      itemsSubtotal,
+      shipping,
+      total,
+      receipt.type === 'none' ? '신청 안 함' : receipt.typeLabel,
+      receiptDetail,
+      shopCarrierName(row.carrier),
+      normalizeShopTrackingNo(row.tracking_no),
+      row.memo,
+      claimText,
+    ];
+    lines.push(cells.map(csvSafeCell).join(','));
+  }
+  return '\uFEFF' + lines.join('\r\n') + '\r\n';
+}

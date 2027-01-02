@@ -280,6 +280,84 @@ def main():
     check('개인정보처리방침 — 전자상거래법 보관 기간 (계약·대금결제·재화공급 5년 · 소비자 불만/분쟁 3년)',
           '전자상거래' in pv and '5년' in pv and '3년' in pv and '대금 결제 및 재화 등의 공급' in pv and '소비자의 불만 또는 분쟁' in pv, '')
 
+
+    print('\n[7] 관리자 주문 CSV 다운로드 (/api/admin/shop-orders/export · 3차)')
+
+    def req_raw(path, token=None):
+        headers = {'Accept': 'text/csv, application/json'}
+        if token:
+            headers['Authorization'] = 'Bearer ' + token
+        r = urllib.request.Request(BASE + path, headers=headers, method='GET')
+        try:
+            with urllib.request.urlopen(r, timeout=30) as res:
+                return res.status, dict(res.headers), res.read().decode('utf-8')
+        except urllib.error.HTTPError as e:
+            return e.code, dict(e.headers), e.read().decode('utf-8', 'replace')
+
+    # 수식처럼 보이는 이름·메모로 주문 하나 더 (CSV 인젝션 방지 확인)
+    st, o8 = place([{'sku': 'LM-HW-01', 'qty': 1}], '=SUM(1,2)', '010-7777-0009', {'memo': '@cmd\n=1+1'})
+    O8 = (o8 or {}).get('orderNo') if isinstance(o8, dict) else None
+    check('수식 같은 이름·메모로 주문 → 201', st == 201 and bool(O8), (st, o8))
+
+    st, hd, raw = req_raw('/api/admin/shop-orders/export')
+    check('CSV — 미로그인 → 401', st == 401, st)
+    customer = register('010-7777-0100', '일반고객')
+    st, hd, raw = req_raw('/api/admin/shop-orders/export', customer)
+    check('CSV — 일반 회원 → 403', st == 403, st)
+
+    # 완료 주문(O6)에 송장을 다시 넣어 배송 칸 확인 (완료 주문은 상태 그대로)
+    req('PATCH', f'/api/admin/shop-orders/{O6}', {'carrier': 'cj', 'trackingNo': '1234-5678-9012'}, token=admin)
+
+    st, hd, raw = req_raw('/api/admin/shop-orders/export', admin)
+    hdr_line = raw[1:].split('\r\n')[0] if raw.startswith('\ufeff') else ''
+    csv_rows = [r for r in raw[1:].split('\r\n') if r][1:] if raw.startswith('\ufeff') else []
+    check('CSV — 200 · UTF-8 BOM · text/csv · 첨부 파일 이름', st == 200 and raw.startswith('\ufeff') and 'text/csv' in (hd.get('Content-Type') or hd.get('content-type') or '') and '.csv' in (hd.get('Content-Disposition') or hd.get('content-disposition') or ''), (st, hd.get('Content-Type') or hd.get('content-type')))
+    check('CSV — 헤더 18칸 (주문번호 … 최신 클레임)',
+          hdr_line == '주문번호,상태,접수일시,고객명,연락처,이메일,업체명,배송지 주소,품목/옵션 요약,상품금액,배송비,총금액,증빙 구분,사업자번호/현금영수증,택배사,송장번호,메모,최신 클레임', hdr_line)
+    check('CSV — 주문 9건 모두 한 줄씩 (헤더 18칸 · 행마다 18칸)', len(csv_rows) == 9 and all(len(r.split(',')) >= 18 for r in csv_rows), len(csv_rows))
+    r1 = next((r for r in csv_rows if O1 in r), '')
+    check('CSV O1 — 48,000 · 3,000 · 51,000 · 신청 안 함', r1 and ',48000,3000,51000,신청 안 함,' in r1, r1[:200])
+    r4 = next((r for r in csv_rows if O4 in r), '')
+    check('CSV O4 — 세금계산서 · 사업자번호/상호/이메일', r4 and '세금계산서' in r4 and '1234567890 수공간 tax@laim.co.kr' in r4, r4[:260])
+    r5 = next((r for r in csv_rows if O5 in r), '')
+    check('CSV O5 — 현금영수증 · 번호(용도)', r5 and '현금영수증' in r5 and '01094978540 (지출증빙)' in r5, r5[:260])
+    r6 = next((r for r in csv_rows if O6 in r), '')
+    check('CSV O6 — 완료 · CJ대한통운 · 1234-5678-9012', r6 and '완료' in r6 and 'CJ대한통운,1234-5678-9012' in r6, r6[:260])
+    r8 = next((r for r in csv_rows if O8 in r), '')
+    check('CSV 인젝션 방지 — 이름 =SUM → \'=SUM · 메모 @cmd → \'@cmd (줄바꿈은 공백)',
+          r8 and "'=SUM(1,2)" in r8 and "'@cmd =1+1" in r8 and ',=SUM(' not in r8, r8[:260])
+
+    st, hd, raw_c = req_raw('/api/admin/shop-orders/export?status=completed', admin)
+    rows_c = [r for r in raw_c[1:].split('\r\n') if r][1:] if raw_c.startswith('\ufeff') else []
+    check('CSV status=completed → 완료 주문만 (1행)', st == 200 and len(rows_c) == 1 and O6 in rows_c[0], len(rows_c))
+    st, hd, raw_q = req_raw('/api/admin/shop-orders/export?q=' + O4, admin)
+    rows_q = [r for r in raw_q[1:].split('\r\n') if r][1:] if raw_q.startswith('\ufeff') else []
+    check('CSV q=주문번호 → 그 주문 1행', st == 200 and len(rows_q) == 1 and O4 in rows_q[0], len(rows_q))
+    st, hd, raw_cl = req_raw('/api/admin/shop-orders/export?status=claims', admin)
+    rows_cl = [r for r in raw_cl[1:].split('\r\n') if r][1:] if raw_cl.startswith('\ufeff') else []
+    check('CSV status=claims → 요청 있는 주문만 (지금은 0행 · 헤더만)', st == 200 and len(rows_cl) == 0, len(rows_cl))
+    st, hd, raw_bad = req_raw('/api/admin/shop-orders/export?status=bogus', admin)
+    check('CSV 모르는 status → 400', st == 400, st)
+    elogs = q("SELECT COUNT(*) AS n FROM admin_logs WHERE action = 'shop_orders.export'")[0]['n']
+    check('admin_logs — shop_orders.export 기록', elogs >= 4, elogs)
+    st, html_x = req('GET', '/ops-k9m2/')
+    html_x = html_x if isinstance(html_x, str) else ''
+    check('관리자 콘솔 — CSV 다운로드 버튼 · 스크립트',
+          'data-shopexport' in html_x and 'CSV 다운로드' in html_x and 'exportShopOrdersCsv' in html_x and '/admin/shop-orders/export' in html_x, st)
+
+    print('\n[8] 카카오 알림톡(알리고) 골격 — 키 없으면 준비 중 (가짜 발송 없음 · 3차)')
+    st, ac2 = req('GET', '/api/admin/shop-config', token=admin)
+    al = (ac2 or {}).get('alimtalk') or {}
+    check('관리자 config — alimtalk 비활성 · 준비 중 안내',
+          st == 200 and al.get('enabled') is False and al.get('reason') == '준비 중 (키·템플릿 설정 필요)'
+          and al.get('hasApiKey') is False and al.get('hasUserId') is False and al.get('hasSenderKey') is False and al.get('hasSenderPhone') is False, al)
+    check('alimtalk — 빠진 환경변수 8개 표시', sorted((al.get('missing') or [])) == sorted(['ALIGO_API_KEY', 'ALIGO_USER_ID', 'ALIGO_SENDER_KEY', 'ALIGO_SENDER_PHONE', 'ALIGO_TPL_ORDERED', 'ALIGO_TPL_PAID', 'ALIGO_TPL_SHIPPING', 'ALIGO_TPL_CLAIM']), al.get('missing'))
+    st, cpub = req('GET', '/api/shop/config')
+    check('공개 config 에는 알림톡 상태 없음', 'alimtalk' not in json.dumps(cpub), '')
+    check('관리자 콘솔 — 알림톡 연결 상태 줄', '알림톡: ' in html_x and '준비 중 (키·템플릿 설정 필요)' in html_x and 'c.alimtalk' in html_x, '')
+    cnt_orders = q('SELECT COUNT(*) AS n FROM shop_orders')[0]['n']
+    check('알림톡 키 없이도 주문·상태 변경 그대로 (주문 9건 · 실패 없음)', cnt_orders == 9, cnt_orders)
+
     print(f'\n=== {PASS + FAIL} checks · {PASS} pass · {FAIL} fail ===')
     if FAILS:
         for f in FAILS:

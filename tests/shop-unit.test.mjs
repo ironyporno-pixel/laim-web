@@ -21,7 +21,17 @@ import {
   toShopOrderSummary,
   validateShopOrder,
   normalizeShopPhone,
+  csvSafeCell,
+  toShopOrdersCsv,
+  SHOP_ORDERS_CSV_HEADER,
 } from '../functions/_lib/shop.ts';
+import {
+  SHOP_ALIMTALK_KINDS,
+  buildShopAlimtalkMessage,
+  resetShopAlimtalkDedupe,
+  sendShopAlimtalk,
+  shopAligoStatus,
+} from '../functions/_lib/shopAlimtalk.ts';
 
 test('카테고리 5종 — 하드웨어 · 스위치·배선 · 조명 · 수전·욕실 · 타일·마감 (각 4종씩 20종)', () => {
   assert.deepEqual([...SHOP_CATEGORY_KEYS], ['hardware', 'switch', 'lighting', 'water', 'tile']);
@@ -530,5 +540,143 @@ test('0042 마이그레이션 · SHOP_CLAIMS_DDL — 멱등 · 지우는 문 없
   const mig = fs.readFileSync(new URL('../migrations/0042_shop_order_claims.sql', import.meta.url), 'utf8');
   assert.ok(mig.includes('CREATE TABLE IF NOT EXISTS shop_order_claims'));
   for (const col of ['order_no', 'kind', 'reason', 'detail', 'status', 'admin_note', 'created_at', 'updated_at']) assert.ok(mig.includes(col), col);
+  assert.ok(!/DROP\s+TABLE|DELETE\s+FROM/i.test(mig.replace(/^--.*$/gm, '')));
+});
+
+test('CSV 칸 — 수식 인젝션 방지(= + - @ 앞에 작은따옴표) · 쉼표·따옴표 감싸기 · 줄바꿈 접기', () => {
+  assert.equal(csvSafeCell('=SUM(A1)'), "'=SUM(A1)");
+  assert.equal(csvSafeCell('+1+2'), "'+1+2");
+  assert.equal(csvSafeCell('-2+3'), "'-2+3");
+  assert.equal(csvSafeCell('@cmd'), "'@cmd");
+  assert.equal(csvSafeCell('  =1'), "'=1", '앞 공백을 지운 뒤에도 수식이면 막는다');
+  assert.equal(csvSafeCell('010-1234-5678'), '010-1234-5678', '전화번호의 하이픈은 건드리지 않는다');
+  assert.equal(csvSafeCell(48000), '48000');
+  assert.equal(csvSafeCell('a,b'), '"a,b"');
+  assert.equal(csvSafeCell('say "hi"'), '"say ""hi"""');
+  assert.equal(csvSafeCell('line1\nline2'), 'line1 line2');
+  assert.equal(csvSafeCell('line1\r\nline2'), 'line1 line2');
+  assert.equal(csvSafeCell(null), '');
+  assert.equal(csvSafeCell('=1,2'), '"\'=1,2"');
+});
+
+test('주문 CSV — BOM · 헤더 18칸 · 금액 · 증빙 · 배송 · 최신 클레임 · 수식 차단', () => {
+  assert.equal(SHOP_ORDERS_CSV_HEADER.length, 18);
+  const row = {
+    order_no: 'LM-20270102-CSVX',
+    created_at: Date.UTC(2027, 0, 2, 3, 40), // 12:40 KST
+    status: 'shipping',
+    customer_name: '=HYPERLINK("http://evil")',
+    phone: '010-7777-0001',
+    email: 'a@b.co',
+    company_name: '수공간',
+    site_address: '[04634] 서울시 중랑구 용마산로 670 3층',
+    memo: '@cmd\n둘째 줄',
+    items_json: JSON.stringify([{ sku: 'LM-HW-01', name: '가구 손잡이', qty: 2, optionsText: '마감: 무광 블랙' }]),
+    item_count: 2,
+    line_count: 1,
+    subtotal_krw: 48000,
+    shipping_fee: 3000,
+    total_krw: 51000,
+    tax_type: 'tax_invoice',
+    tax_biz_no: '1234567890',
+    tax_biz_name: '수공간',
+    tax_email: 'tax@laim.co.kr',
+    cash_identify: '',
+    cash_usage: '',
+    carrier: 'cj',
+    tracking_no: '1234-5678-9012',
+    shipped_at: 1,
+  };
+  const claims = new Map([
+    ['LM-20270102-CSVX', [{ id: 1, order_no: 'LM-20270102-CSVX', kind: 'return', reason: '상품 파손·하자', detail: '', status: 'requested', admin_note: '', created_at: 1, updated_at: 1 }]],
+  ]);
+  const csv = toShopOrdersCsv([row], claims);
+  assert.equal(csv.charCodeAt(0), 0xfeff, 'UTF-8 BOM');
+  const lines = csv.slice(1).split('\r\n').filter(Boolean);
+  assert.equal(lines.length, 2, '헤더 + 1행');
+  assert.equal(lines[0], SHOP_ORDERS_CSV_HEADER.join(','));
+  assert.ok(lines[1].includes("'=HYPERLINK"), '이름 수식 차단');
+  assert.ok(!lines[1].includes(',=HYPERLINK'), '맨 수식 없음');
+  assert.ok(lines[1].includes("'@cmd 둘째 줄"), '메모 수식 차단 + 줄바꿈 접기');
+  for (const v of ['LM-20270102-CSVX', '배송 중', '2027-01-02 12:40', '010-7777-0001', '수공간', '48000', '3000', '51000', '세금계산서', '1234567890 수공간 tax@laim.co.kr', 'CJ대한통운', '1234-5678-9012', '반품 요청 · 접수됨 · 상품 파손·하자', '가구 손잡이 (마감: 무광 블랙) × 2']) {
+    assert.ok(lines[1].includes(v), v);
+  }
+  // 증빙 없는 주문 · 총금액 비어 있는 옛 주문(총 = 상품 + 배송비)
+  const plain = toShopOrdersCsv([{ ...row, tax_type: '', carrier: '', tracking_no: '', total_krw: 0, shipping_fee: 0, memo: '' }]);
+  const l2 = plain.slice(1).split('\r\n').filter(Boolean)[1];
+  assert.ok(l2.includes('신청 안 함') && l2.includes(',48000,0,48000,'), l2);
+  const l3 = toShopOrdersCsv([{ ...row, total_krw: 0, shipping_fee: 3000, tax_type: '' }]).slice(1).split('\r\n').filter(Boolean)[1];
+  assert.ok(l3.includes('51000'), '총금액이 비어 있으면 상품 + 배송비로 계산: ' + l3);
+});
+
+test('알림톡 골격 — 키·템플릿 없으면 준비 중 (가짜 발송 성공 없음)', async () => {
+  const empty = shopAligoStatus({});
+  assert.equal(empty.enabled, false);
+  assert.equal(empty.reason, '준비 중 (키·템플릿 설정 필요)');
+  for (const k of ['ALIGO_API_KEY', 'ALIGO_USER_ID', 'ALIGO_SENDER_KEY', 'ALIGO_SENDER_PHONE', 'ALIGO_TPL_ORDERED', 'ALIGO_TPL_PAID', 'ALIGO_TPL_SHIPPING', 'ALIGO_TPL_CLAIM']) {
+    assert.ok(empty.missing.includes(k), k);
+  }
+  const fullEnv = {
+    ALIGO_API_KEY: 'k', ALIGO_USER_ID: 'u', ALIGO_SENDER_KEY: 'sk', ALIGO_SENDER_PHONE: '0212345678',
+    ALIGO_TPL_ORDERED: 'T1', ALIGO_TPL_PAID: 'T2', ALIGO_TPL_SHIPPING: 'T3', ALIGO_TPL_CLAIM: 'T4',
+  };
+  assert.equal(shopAligoStatus(fullEnv).enabled, true);
+  assert.equal(shopAligoStatus({ ...fullEnv, ALIGO_TPL_SHIPPING: '' }).enabled, false, '템플릿 하나라도 없으면 꺼짐');
+  assert.deepEqual([...SHOP_ALIMTALK_KINDS], ['ordered', 'paid', 'shipping', 'claim']);
+
+  assert.equal(buildShopAlimtalkMessage({ kind: 'ordered', orderNo: 'LM-20270102-ABCD' }), '[라임 자재 편집샵] 주문/견적 요청이 접수됐어요. 주문번호 LM-20270102-ABCD');
+  assert.ok(buildShopAlimtalkMessage({ kind: 'paid', orderNo: 'X' }).includes('입금이 확인'));
+  assert.ok(buildShopAlimtalkMessage({ kind: 'shipping', orderNo: 'X', variables: { carrierName: 'CJ대한통운', trackingNo: '1234' } }).includes('CJ대한통운 1234'));
+  assert.ok(buildShopAlimtalkMessage({ kind: 'claim', orderNo: 'X', variables: { claimLabel: '반품 요청' } }).includes('반품 요청 요청'));
+
+  // 키 없음 → 호출하지 않고 not_configured
+  assert.deepEqual(await sendShopAlimtalk({}, { kind: 'ordered', orderNo: 'LM-20270102-ABCD', phone: '01077770001' }), { sent: false, reason: 'not_configured' });
+  // 템플릿만 빠짐
+  assert.equal((await sendShopAlimtalk({ ...fullEnv, ALIGO_TPL_PAID: '' }, { kind: 'paid', orderNo: 'A', phone: '01077770001' })).reason, 'template_missing');
+
+  // 실제 호출 — fetch 를 가로채 본문 확인 · 같은 알림은 한 번만
+  resetShopAlimtalkDedupe();
+  const calls = [];
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), body: String(init && init.body) });
+    return new Response(JSON.stringify({ code: '0', message: 'success' }), { status: 200 });
+  };
+  try {
+    const r1 = await sendShopAlimtalk(fullEnv, { kind: 'shipping', orderNo: 'LM-20270102-ABCD', phone: '010-7777-0002', variables: { carrierName: 'CJ대한통운', trackingNo: '1234' } });
+    assert.deepEqual(r1, { sent: true, reason: 'ok' });
+    assert.equal(calls.length, 1);
+    assert.ok(calls[0].url.endsWith('/akv10/alimtalk/send/'));
+    const body = new URLSearchParams(calls[0].body);
+    assert.equal(body.get('apikey'), 'k');
+    assert.equal(body.get('userid'), 'u');
+    assert.equal(body.get('senderkey'), 'sk');
+    assert.equal(body.get('sender'), '0212345678');
+    assert.equal(body.get('tpl_code'), 'T3');
+    assert.equal(body.get('receiver_1'), '01077770002');
+    assert.ok(body.get('message_1').includes('CJ대한통운 1234'));
+    const r2 = await sendShopAlimtalk(fullEnv, { kind: 'shipping', orderNo: 'LM-20270102-ABCD', phone: '010-7777-0002' });
+    assert.equal(r2.sent, false);
+    assert.equal(r2.reason, 'already_sent');
+    assert.equal(calls.length, 1, '중복 발송 없음');
+    // 알리고 실패 코드 → sent false · 중복 기록 지워 재시도 가능
+    globalThis.fetch = async () => new Response(JSON.stringify({ code: '300', message: 'fail' }), { status: 200 });
+    const r3 = await sendShopAlimtalk(fullEnv, { kind: 'ordered', orderNo: 'LM-20270102-ABCD', phone: '01077770003' });
+    assert.deepEqual(r3, { sent: false, reason: 'aligo_300' });
+    // 잘못된 번호
+    assert.equal((await sendShopAlimtalk(fullEnv, { kind: 'ordered', orderNo: 'LM-20270102-ABCD', phone: '123' })).reason, 'bad_phone');
+  } finally {
+    globalThis.fetch = origFetch;
+    resetShopAlimtalkDedupe();
+  }
+});
+
+test('0043 마이그레이션 — 컬럼만 더한다 (지우는 문 없음) · ALTER TABLE shop_orders 열', () => {
+  const mig = fs.readFileSync(new URL('../migrations/0043_shop_essentials.sql', import.meta.url), 'utf8');
+  for (const col of ['shipping_fee', 'total_krw', 'tax_type', 'tax_biz_no', 'tax_biz_name', 'tax_email', 'cash_identify', 'cash_usage', 'carrier', 'tracking_no', 'shipped_at']) {
+    assert.ok(mig.includes(`ALTER TABLE shop_orders ADD COLUMN ${col}`), col);
+  }
+  assert.ok(mig.includes('ALTER TABLE shop_products ADD COLUMN is_sold_out'));
+  assert.ok(mig.includes('ALTER TABLE shop_settings ADD COLUMN shipping_fee') && mig.includes('ALTER TABLE shop_settings ADD COLUMN free_shipping_threshold'));
   assert.ok(!/DROP\s+TABLE|DELETE\s+FROM/i.test(mig.replace(/^--.*$/gm, '')));
 });

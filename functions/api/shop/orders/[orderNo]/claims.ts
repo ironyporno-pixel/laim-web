@@ -36,6 +36,7 @@ import {
   type ShopOrderRow,
 } from '../../../../_lib/shop';
 import { notifyShopClaim } from '../../../../_lib/shopPayments';
+import { queueShopAlimtalk, sendShopAlimtalk } from '../../../../_lib/shopAlimtalk';
 import type { PagesContext } from '../../../../_lib/types';
 
 /* ── 요청 레이트 리밋 (격리 프로세스 메모리 · 10분 창 · 휴대폰 확인 시도 포함) ── */
@@ -166,6 +167,17 @@ export const onRequestPost = async ({ request, env, params, waitUntil }: PagesCo
   } catch {
     /* 무시 */
   }
+  // 카카오 알림톡 — 요청 접수 안내 (키·템플릿 없으면 조용히 건너뜀 · 3차)
+  queueShopAlimtalk(
+    waitUntil,
+    sendShopAlimtalk(env, {
+      kind: 'claim',
+      orderNo,
+      phone: String(order.phone || ''),
+      customerName: String(order.customer_name || ''),
+      variables: { claimLabel: kindLabel },
+    }),
+  );
 
   return json(
     {

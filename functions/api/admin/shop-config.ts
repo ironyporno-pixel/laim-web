@@ -12,6 +12,7 @@ import { logAdminAction, requireAdmin } from '../../_lib/admin';
 import { badRequest, json, readJson } from '../../_lib/http';
 import { getShopSettings, saveShopSettings, validateShopSettingsInput } from '../../_lib/shop';
 import { shopPgStatus } from '../../_lib/shopPayments';
+import { shopAligoStatus } from '../../_lib/shopAlimtalk';
 import type { PagesContext } from '../../_lib/types';
 
 function configBody(env: PagesContext['env'], s: Awaited<ReturnType<typeof getShopSettings>>) {
@@ -31,6 +32,8 @@ function configBody(env: PagesContext['env'], s: Awaited<ReturnType<typeof getSh
       imageStorageReady: !!env.SHOP_IMAGES,
       notifyEmailReady: !!env.RESEND_API_KEY,
     },
+    // 카카오 알림톡(알리고) — 키·템플릿이 모두 있어야 발송 (없으면 준비 중 · 3차 골격)
+    alimtalk: shopAligoStatus(env),
   };
 }
 

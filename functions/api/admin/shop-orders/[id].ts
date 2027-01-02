@@ -19,6 +19,8 @@ import {
   ensureShopSchema,
   isShopOrderNo,
   isShopOrderStatus,
+  normalizeShopTrackingNo,
+  shopCarrierName,
   shopOrderNextStatuses,
   shopOrderStatusLabel,
   shopTrackingUrl,
@@ -31,6 +33,7 @@ import {
   type ShopOrderRow,
 } from '../../../_lib/shop';
 import { shopPgStatus, tossCancelPayment } from '../../../_lib/shopPayments';
+import { queueShopAlimtalk, sendShopAlimtalk } from '../../../_lib/shopAlimtalk';
 import type { PagesContext } from '../../../_lib/types';
 
 const SELECT_COLS = `order_no, created_at, status, customer_name, phone, email, company_name, site_address, memo,
@@ -104,7 +107,7 @@ export const onRequestGet = async ({ request, env, params }: PagesContext): Prom
   });
 };
 
-export const onRequestPatch = async ({ request, env, params }: PagesContext): Promise<Response> => {
+export const onRequestPatch = async ({ request, env, params, waitUntil }: PagesContext): Promise<Response> => {
   const admin = await requireAdmin(request, env);
   await ensureShopSchema(env.DB);
   const orderNo = normalizeOrderNo(params?.id);
@@ -147,6 +150,19 @@ export const onRequestPatch = async ({ request, env, params }: PagesContext): Pr
       targetId: orderNo,
       detail: carrier ? `${carrier} ${trackingNo || '(직배송)'}`.trim() : '배송 정보 지움',
     });
+    if (current === 'ordered' && carrier && trackingNo) {
+      // 배송 시작 알림톡 (키·템플릿 없으면 조용히 건너뜀 · 3차)
+      queueShopAlimtalk(
+        waitUntil,
+        sendShopAlimtalk(env, {
+          kind: 'shipping',
+          orderNo,
+          phone: String(row.phone || ''),
+          customerName: String(row.customer_name || ''),
+          variables: { carrierName: shopCarrierName(carrier), trackingNo },
+        }),
+      );
+    }
     const updated = await loadOrder(env.DB, orderNo);
     const claims = await loadClaimRows(env.DB, orderNo);
     return json({
@@ -210,6 +226,22 @@ export const onRequestPatch = async ({ request, env, params }: PagesContext): Pr
     targetId: orderNo,
     detail: `${current} → ${next}${reason ? ` (${reason})` : ''}`,
   });
+  // 입금 확인·배송 시작 알림톡 (키·템플릿 없으면 조용히 건너뜀 · 3차)
+  if (next === 'paid' || next === 'shipping') {
+    queueShopAlimtalk(
+      waitUntil,
+      sendShopAlimtalk(env, {
+        kind: next === 'paid' ? 'paid' : 'shipping',
+        orderNo,
+        phone: String(row.phone || ''),
+        customerName: String(row.customer_name || ''),
+        variables:
+          next === 'shipping'
+            ? { carrierName: shopCarrierName(row.carrier), trackingNo: normalizeShopTrackingNo(row.tracking_no) }
+            : {},
+      }),
+    );
+  }
 
   const updated = await loadOrder(env.DB, orderNo);
   const claims = await loadClaimRows(env.DB, orderNo);

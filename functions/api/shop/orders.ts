@@ -33,6 +33,7 @@ import {
   type ShopClaimRow,
   type ShopOrderRow,
 } from '../../_lib/shop';
+import { queueShopAlimtalk, sendShopAlimtalk } from '../../_lib/shopAlimtalk';
 import { notifyShopOrder } from '../../_lib/shopPayments';
 import type { PagesContext } from '../../_lib/types';
 
@@ -179,6 +180,11 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
   } catch {
     /* 무시 */
   }
+  // 카카오 알림톡(알리고) — 키·템플릿이 모두 있을 때만 고객에게 발송 (골격 · 없으면 조용히 건너뜀 · 3차)
+  queueShopAlimtalk(
+    ctx.waitUntil,
+    sendShopAlimtalk(env, { kind: 'ordered', orderNo, phone: input.phone, customerName: input.customerName }),
+  );
 
   return json(
     {
