@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0E0F10">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>라임 LAIM — 앱 다운로드</title>
+<meta name="description" content="인테리어·건축 현장의 작업과 기술자, 자재를 한 곳에서. 라임(LAIM) 앱을 곧 만나 보세요.">
+<link rel="canonical" href="https://laim.co.kr/qr/">
+<style>
+  :root{
+    --bg:#0E0F10; --panel:#181A1C; --line:rgba(255,255,255,.12); --line2:rgba(255,255,255,.22);
+    --ink:#FFFFFF; --ink2:#D9DDE1; --ink3:#B8BEC5;
+    --lime:#C8FF3E; --lime-ink:#C8FF3E; --on-lime:#0E0F10;
+  }
+  *,*::before,*::after{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;
+    -webkit-font-smoothing:antialiased; line-height:1.45;
+    min-height:100vh; display:flex; flex-direction:column;
+  }
+  main{width:100%; max-width:480px; margin:0 auto; padding:36px 22px 28px; flex:1; display:flex; flex-direction:column}
+  .brand{display:flex; align-items:baseline; gap:8px; margin-bottom:44px}
+  .brand .ko{font-size:30px; font-weight:900; letter-spacing:-.8px; color:var(--lime-ink)}
+  .brand .en{font-size:16px; font-weight:800; letter-spacing:1.4px; color:var(--ink3)}
+  h1{margin:0; font-size:34px; line-height:1.22; font-weight:900; letter-spacing:-1px; word-break:keep-all}
+  h1 em{font-style:normal; color:var(--lime-ink)}
+  .lead{margin:14px 0 0; font-size:17px; line-height:1.6; color:var(--ink2); word-break:keep-all}
+  .stores{display:flex; flex-direction:column; gap:12px; margin-top:40px}
+  .store{
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    min-height:68px; padding:0 20px; border-radius:18px; text-decoration:none;
+    background:var(--lime); color:var(--on-lime); border:2px solid var(--lime);
+  }
+  .store .name{font-size:19px; font-weight:900; letter-spacing:-.3px}
+  .store .state{font-size:14px; font-weight:800; opacity:.72; white-space:nowrap}
+  .store.soon{background:var(--panel); color:var(--ink2); border:2px solid var(--line2)}
+  .store.soon .name{color:var(--ink)}
+  .store.soon .state{color:var(--ink3); opacity:1}
+  .note{margin:14px 0 0; font-size:14px; line-height:1.6; color:var(--ink3); word-break:keep-all}
+  .alt{margin-top:30px; padding-top:22px; border-top:1px solid var(--line); display:flex; flex-direction:column; gap:14px}
+  .alt a{color:var(--ink); text-decoration:none; font-size:17px; font-weight:800; display:flex; justify-content:space-between; align-items:baseline; gap:10px}
+  .alt a span{color:var(--ink3); font-size:14px; font-weight:700}
+  .alt a:active{opacity:.7}
+  footer{margin-top:auto; padding:26px 22px 34px; width:100%; max-width:480px; margin-left:auto; margin-right:auto; font-size:12.5px; line-height:1.6; color:var(--ink3)}
+  footer b{color:var(--ink2); font-weight:700}
+  footer a{color:var(--ink3)}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><span class="ko">라임</span><span class="en">LAIM</span></div>
+
+  <h1>현장의 일과 사람,<br>자재를 <em>한 곳</em>에서.</h1>
+  <p class="lead">인테리어·건축 현장의 작업과 기술자를 연결하고, 자재와 도구를 한 곳에 모은 라임입니다.</p>
+
+  <!-- 스토어 공개 전: 링크 없이 '준비 중' 상태. App Store(ascAppId 6852159347)·Google Play 공개 URL 이 확인되면
+       아래 두 버튼에 href 를 넣고 .soon 클래스와 .state 문구를 '열기'로 바꿉니다. -->
+  <div class="stores" aria-label="앱 다운로드">
+    <a class="store soon" role="link" aria-disabled="true" data-store="ios" data-app-store-id="6852159347">
+      <span class="name">App Store</span><span class="state">출시 준비 중</span>
+    </a>
+    <a class="store soon" role="link" aria-disabled="true" data-store="android">
+      <span class="name">Google Play</span><span class="state">출시 준비 중</span>
+    </a>
+  </div>
+  <p class="note">앱은 아직 정식 출시 전이에요. 출시되면 이 페이지에서 바로 내려받을 수 있어요.</p>
+
+  <div class="alt">
+    <a href="/app/home">지금 웹에서 라임 보기 <span>laim.co.kr/app</span></a>
+    <a href="tel:01094978540">출시 안내 받기 <span>010-9497-8540</span></a>
+  </div>
+</main>
+
+<footer>
+  <div><b>주식회사 아무것도두려워말라</b> · 대표 강경민 · 사업자등록번호 204-86-18125</div>
+  <div>서울특별시 중랑구 용마산로 670, A102호 (02057)</div>
+  <div><a href="/terms/">이용약관</a> · <a href="/privacy/">개인정보처리방침</a></div>
+</footer>
+</body>
+</html>
