@@ -797,8 +797,19 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
         <input id="shopBankAccount" type="text" maxlength="40" placeholder="계좌번호 (비워 두면 '접수 후 안내')" autocomplete="off">
         <label class="field" for="shopBankHolder">예금주</label>
         <input id="shopBankHolder" type="text" maxlength="40" placeholder="주식회사 아무것도두려워말라" autocomplete="off">
+        <div class="row">
+          <div style="flex:1;min-width:140px">
+            <label class="field" for="shopShippingFee">기본 배송비 (원)</label>
+            <input id="shopShippingFee" type="number" min="0" step="100" placeholder="3000" inputmode="numeric">
+          </div>
+          <div style="flex:1;min-width:160px">
+            <label class="field" for="shopShippingFree">무료배송 기준 금액 (원)</label>
+            <input id="shopShippingFree" type="number" min="0" step="1000" placeholder="100000" inputmode="numeric">
+          </div>
+        </div>
+        <div class="meta small muted" style="margin-top:6px">상품 금액이 기준 이상이면 배송비가 무료예요. 기본 배송비 0원 = 배송비 없음 · 기준 0원 = 기준 없음(항상 배송비).</div>
         <div class="row" style="margin-top:12px">
-          <button type="button" class="btn primary" data-savecfg="1">계좌 저장</button>
+          <button type="button" class="btn primary" data-savecfg="1">설정 저장</button>
           <button type="button" class="btn sm" data-clearcfg="1">계좌 비우기</button>
         </div>
         <div id="shopCfgStatus" class="meta small muted" style="margin-top:10px"></div>
@@ -1014,6 +1025,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       <textarea id="sprOptions" style="min-height:110px;font-size:14px" placeholder='[{"id":"finish","label":"마감","choices":[{"id":"steel","label":"브러시드 스테인리스","priceDeltaKrw":0},{"id":"matte-black","label":"무광 블랙","priceDeltaKrw":2000}]}]'></textarea>
       <div class="meta small muted" style="margin-top:4px">첫 번째 선택지가 기본값(추가금 0원)이어야 해요. 선택지 id 는 영문 소문자·숫자·-·_.</div>
       <label class="checkline"><input id="sprActive" type="checkbox" checked> 판매중 (끄면 앱·웹 목록에서 숨김)</label>
+      <label class="checkline"><input id="sprSoldOut" type="checkbox"> 품절 (목록에 ‘품절’ 표시 · 담기·바로구매·주문 불가)</label>
       <button type="button" class="btn primary block" id="sprSaveBtn" style="margin-top:12px">저장</button>
       <div id="sprErr" class="login-err" hidden></div>
     </div>
@@ -3076,9 +3088,13 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     $('shopBankAccount').value = b.accountNumber || '';
     $('shopBankHolder').value = b.accountHolder || '';
     $('shopBankHolder').placeholder = '주식회사 아무것도두려워말라';
+    var sh = c.shipping || {};
+    $('shopShippingFee').value = sh.shippingFeeKrw === undefined ? '3000' : String(sh.shippingFeeKrw);
+    $('shopShippingFree').value = sh.freeShippingThresholdKrw === undefined ? '100000' : String(sh.freeShippingThresholdKrw);
     var pg = c.pg || {};
     var lines = [];
     lines.push(b.ready ? ('입금 계좌 표시 중 — ' + (b.bankName || '') + ' ' + (b.accountNumber || '') + ' (' + (b.accountHolder || '') + ')') : '입금 계좌 비어 있음 — 앱·웹은 "주문 접수 후 입금 계좌를 안내해 드려요" 로 표시돼요.');
+    lines.push('배송비 — 기본 ' + fmtMoney(sh.shippingFeeKrw === undefined ? 3000 : sh.shippingFeeKrw) + ' · ' + (Number(sh.freeShippingThresholdKrw) > 0 ? (fmtMoney(sh.freeShippingThresholdKrw) + ' 이상 무료배송') : '무료배송 기준 없음'));
     lines.push('카드 결제(토스페이먼츠): ' + (pg.enabled ? '켜짐' : '준비 중 — 꺼짐') + ' · ' + (pg.reason || ''));
     lines.push('필요한 키: TOSS_SECRET_KEY ' + (pg.hasSecretKey ? '있음' : '없음') + ' · TOSS_CLIENT_KEY ' + (pg.hasClientKey ? '있음' : '없음'));
     lines.push('상품 사진 저장소(R2 SHOP_IMAGES): ' + (pg.imageStorageReady ? '연결됨' : '연결 안 됨 — URL 입력만 가능') + ' · 주문 알림 메일(RESEND_API_KEY): ' + (pg.notifyEmailReady ? '연결됨' : '설정 안 됨'));
@@ -3086,13 +3102,15 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
   }
   function saveShopCfg(clear){
     var body = clear ? { bankName: '', accountNumber: '', accountHolder: '' } : {
-      bankName: $('shopBankName').value, accountNumber: $('shopBankAccount').value, accountHolder: $('shopBankHolder').value
+      bankName: $('shopBankName').value, accountNumber: $('shopBankAccount').value, accountHolder: $('shopBankHolder').value,
+      shippingFeeKrw: Number(String($('shopShippingFee').value || '').replace(/[^0-9]/g, '') || 0),
+      freeShippingThresholdKrw: Number(String($('shopShippingFree').value || '').replace(/[^0-9]/g, '') || 0)
     };
     if (!clear && !String(body.accountNumber || '').trim() && !String(body.bankName || '').trim() && !confirm('은행·계좌번호가 비어 있어요. 계좌를 비울까요?')) return;
     api('/admin/shop-config', { method: 'PUT', body: body }).then(function(res){
       state.shopCfg = res;
       renderShopCfg();
-      toast(clear || !(res.bank && res.bank.ready) ? '입금 계좌를 비웠어요' : '입금 계좌를 저장했어요');
+      toast(clear || !(res.bank && res.bank.ready) ? '입금 계좌를 비웠어요' : '입금 계좌 · 배송비 설정을 저장했어요');
     }).catch(function(err){ toast((err && err.message) || '계좌 설정을 저장하지 못했어요'); });
   }
   function renderShopProducts(){
@@ -3103,7 +3121,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       var img = p.image ? '<img class="sprod-thumb" src="' + esc(p.image) + '" alt="">' : '<div class="sprod-thumb empty">사진 없음</div>';
       var opt = (p.options || []).map(function(g){ return g.label; }).join(' · ');
       return '<div class="item"><div class="sprod-row">' + img +
-        '<div class="sprod-body"><div class="spread"><div class="title">' + esc(p.name) + (p.status === 'hidden' ? ' <span class="sst sst-muted">숨김</span>' : '') + '</div>' +
+        '<div class="sprod-body"><div class="spread"><div class="title">' + esc(p.name) + (p.status === 'hidden' ? ' <span class="sst sst-muted">숨김</span>' : '') + (p.isSoldOut ? ' <span class="sst sst-danger">품절</span>' : '') + '</div>' +
         '<span class="sprod-price">' + esc(fmtMoney(p.refPriceKrw)) + '</span></div>' +
         '<div class="sprod-meta">' + esc(p.sku) + ' · ' + esc(p.categoryLabel || p.category) + ' · ' + esc(p.brand) + ' · ' + esc(p.unit) + ' · 입고 ' + esc(p.leadTime || '-') + ' · 순서 ' + esc(p.sortOrder) + '</div>' +
         '<div class="sprod-meta">' + (p.spec ? esc(p.spec) : '규격 없음') + ' · 스펙 ' + esc((p.details || []).length) + '줄 · ' + (opt ? '옵션: ' + esc(opt) : '옵션 없음') + '</div>' +
@@ -3156,6 +3174,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     $('sprDetails').value = p ? detailsToText(p.details) : '';
     $('sprOptions').value = p && p.options && p.options.length ? JSON.stringify(p.options, null, 1) : '';
     $('sprActive').checked = !p || p.status !== 'hidden';
+    $('sprSoldOut').checked = !!(p && p.isSoldOut);
     $('sprImageFile').value = '';
     $('sprUploadStatus').textContent = '';
     $('sprErr').hidden = true;
@@ -3201,7 +3220,8 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       description: $('sprDesc').value,
       details: textToDetails($('sprDetails').value),
       options: options,
-      status: $('sprActive').checked ? 'active' : 'hidden'
+      status: $('sprActive').checked ? 'active' : 'hidden',
+      isSoldOut: $('sprSoldOut').checked
     };
     var editing = state.shopProductEditing;
     var req = editing
@@ -3227,14 +3247,15 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
   }
 
   /* ---------- 자재 주문 (2027-01-02) ---------- */
-  var SHOP_STATUS_ORDER = ['requested', 'confirmed', 'awaiting_payment', 'paid', 'ordered', 'completed', 'cancelled'];
-  var SHOP_STATUS_LABEL = { requested: '접수', confirmed: '확인', awaiting_payment: '입금 대기', paid: '입금 확인', ordered: '발주', completed: '완료', cancelled: '취소' };
+  var SHOP_STATUS_ORDER = ['requested', 'confirmed', 'awaiting_payment', 'paid', 'ordered', 'shipping', 'completed', 'cancelled'];
+  var SHOP_STATUS_LABEL = { requested: '접수', confirmed: '확인', awaiting_payment: '입금 대기', paid: '입금 확인', ordered: '발주', shipping: '배송 중', completed: '완료', cancelled: '취소' };
+  var SHOP_CARRIERS = [['', '택배사 선택'], ['cj', 'CJ대한통운'], ['lotte', '롯데택배'], ['hanjin', '한진택배'], ['post', '우체국택배'], ['logen', '로젠택배'], ['kd', '경동화물'], ['direct', '직배송']];
   function shopStatusLabel(st){ return SHOP_STATUS_LABEL[st] || st || ''; }
   function shopStatusCls(st){
     if (st === 'cancelled') return 'sst-danger';
     if (st === 'completed' || st === 'paid') return 'sst-ok';
     if (st === 'requested') return 'sst-lime';
-    if (st === 'ordered' || st === 'confirmed' || st === 'awaiting_payment') return 'sst-warn';
+    if (st === 'ordered' || st === 'shipping' || st === 'confirmed' || st === 'awaiting_payment') return 'sst-warn';
     return 'sst-muted';
   }
   function shopClaimCls(st){
@@ -3357,8 +3378,10 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     html += '<div class="spread"><div><div class="shop-no">' + esc(o.orderNo) + '</div>' +
       '<div class="meta small muted">접수 ' + esc(fmtDate(o.createdAt)) + (o.statusUpdatedAt ? ' · 상태 변경 ' + esc(fmtDate(o.statusUpdatedAt)) : '') + '</div></div>' +
       '<span class="sst ' + shopStatusCls(o.status) + '">' + esc(o.statusAdminLabel || shopStatusLabel(o.status)) + '</span></div>';
-    html += '<div class="shop-total"><span class="lbl">합계</span><b>' + esc(fmtMoney(o.subtotalKrw)) + '</b></div>';
-    html += '<div class="meta small muted" style="margin-top:6px">' + esc(o.lineCount) + '종 · 수량 ' + esc(o.itemCount) + '개 · ' + (o.isRevenue ? '매출 집계 (입금 확인 이상)' : '매출 아님 (입금 확인 전)' + (o.status === 'cancelled' ? ' · 취소' : '')) + '</div>';
+    var totalKr = Number(o.totalKrw) > 0 ? Number(o.totalKrw) : (Number(o.subtotalKrw) || 0) + (Number(o.shippingFeeKrw) || 0);
+    html += '<div class="shop-total"><span class="lbl">총 결제 금액</span><b>' + esc(fmtMoney(totalKr)) + '</b></div>';
+    html += '<div class="meta small muted" style="margin-top:6px">상품 금액 ' + esc(fmtMoney(o.subtotalKrw)) + ' · 배송비 ' + (Number(o.shippingFeeKrw) > 0 ? esc(fmtMoney(o.shippingFeeKrw)) : '무료') + '</div>';
+    html += '<div class="meta small muted" style="margin-top:4px">' + esc(o.lineCount) + '종 · 수량 ' + esc(o.itemCount) + '개 · ' + (o.isRevenue ? '매출 집계 (입금 확인 이상)' : '매출 아님 (입금 확인 전)' + (o.status === 'cancelled' ? ' · 취소' : '')) + '</div>';
 
     html += '<div class="subhead">고객 정보</div><div class="kv">';
     html += '<div>이름 <b>' + esc(o.customerName || '-') + '</b>' + (o.companyName ? ' · 업체 <b>' + esc(o.companyName) + '</b>' : '') + '</div>';
@@ -3367,6 +3390,17 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     if (o.siteAddress) html += '<div>현장 주소 <b>' + esc(o.siteAddress) + '</b></div>';
     if (o.memo) html += '<div style="margin-top:6px">메모<div class="msg">' + esc(o.memo) + '</div></div>';
     html += '</div>';
+
+    // 증빙 (세금계산서 · 현금영수증) — 2027-01-02 · 0043
+    html += '<div class="subhead">증빙 (세금계산서 · 현금영수증)</div>';
+    var rc = o.receipt || { type: 'none' };
+    if (rc.type === 'tax_invoice') {
+      html += '<div class="kv"><div>세금계산서 <b>신청</b></div><div>사업자등록번호 <b>' + esc(rc.bizNo) + '</b></div><div>상호 <b>' + esc(rc.bizName) + '</b></div><div>발행 이메일 <b>' + esc(rc.email) + '</b></div></div>';
+    } else if (rc.type === 'cash_receipt') {
+      html += '<div class="kv"><div>현금영수증 <b>신청</b> · ' + esc(rc.cashUsageLabel || rc.cashUsage || '') + '</div><div>번호 <b>' + esc(rc.cashIdentify) + '</b></div></div>';
+    } else {
+      html += '<div class="meta small muted">증빙 신청 안 함</div>';
+    }
 
     html += '<div class="subhead">주문 항목</div>';
     html += (o.items || []).map(function(it){
@@ -3392,6 +3426,23 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       html += '<div class="meta small muted">' + (o.status === 'cancelled' ? '취소된 주문이에요. 더 바꿀 수 없어요.' : '완료된 주문이에요. 더 바꿀 수 없어요.') + '</div>';
     }
     html += '<div id="shopOrderErr" class="login-err" hidden></div>';
+
+    // 배송 정보 (택배사 · 송장번호) — 2027-01-02 · 0043 · 발주 완료에 송장을 넣으면 상태가 배송 중으로 바뀐다
+    var canShip = ['paid', 'ordered', 'shipping', 'completed'].indexOf(o.status) >= 0;
+    if (canShip) {
+      html += '<div class="subhead">배송 정보</div>';
+      html += '<div class="meta small muted">저장하면 고객 「내 주문」에 배송 조회가 보여요. 발주 완료 주문에 송장번호를 넣으면 상태가 ‘배송 중’으로 바뀝니다.</div>';
+      html += '<div class="row" style="margin-top:8px">';
+      html += '<select id="shopCarrier" aria-label="택배사" style="flex:1;min-width:130px">' + SHOP_CARRIERS.map(function(cd){
+        return '<option value="' + esc(cd[0]) + '"' + ((o.carrier || '') === cd[0] ? ' selected' : '') + '>' + esc(cd[1]) + '</option>';
+      }).join('') + '</select>';
+      html += '<input id="shopTrackingNo" type="text" maxlength="30" placeholder="송장번호" value="' + esc(o.trackingNo || '') + '" style="flex:1;min-width:130px" autocomplete="off">';
+      html += '<button type="button" class="btn primary sm" data-shopshipping="save">배송 정보 저장</button>';
+      html += '</div>';
+      if (o.carrierName || o.trackingNo) {
+        html += '<div class="kv">현재 <b>' + esc(o.carrierName || o.carrier || '') + '</b> ' + esc(o.trackingNo || '') + (o.shippedAt ? ' · ' + esc(fmtDate(o.shippedAt)) + ' 배송 시작' : '') + '</div>';
+      }
+    }
 
     // 고객이 접수한 취소·반품·교환 요청 (2027-01-02 · 0042)
     html += '<div class="subhead">취소·반품·교환 요청</div>';
@@ -3448,6 +3499,24 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
       var box = $('shopOrderErr');
       if (box) { box.hidden = false; box.textContent = (err && err.message) || '상태를 바꾸지 못했어요.'; }
       toast((err && err.message) || '상태를 바꾸지 못했어요');
+    });
+  }
+
+  function saveShopShipping(orderNo){
+    var carrierEl = $('shopCarrier');
+    var noEl = $('shopTrackingNo');
+    var carrier = carrierEl ? String(carrierEl.value || '') : '';
+    var trackingNo = noEl ? String(noEl.value || '').trim() : '';
+    api('/admin/shop-orders/' + encodeURIComponent(orderNo), { method: 'PATCH', body: { carrier: carrier, trackingNo: trackingNo } }).then(function(res){
+      toast(carrier ? '배송 정보를 저장했어요' : '배송 정보를 지웠어요');
+      state.shopOrderNo = orderNo;
+      renderShopOrderDetail(res.order, res.events || [], res.claims || []);
+      loadShopOrders(false);
+      loadStats();
+    }).catch(function(err){
+      var box = $('shopOrderErr');
+      if (box) { box.hidden = false; box.textContent = (err && err.message) || '배송 정보를 저장하지 못했어요.'; }
+      toast((err && err.message) || '배송 정보를 저장하지 못했어요');
     });
   }
 
@@ -3949,7 +4018,7 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
   });
 
   document.addEventListener('click', function(e){
-    var t = e.target && e.target.closest ? e.target.closest('[data-refresh],[data-goto],[data-user],[data-job],[data-report],[data-rstatus],[data-skin],[data-seeker],[data-verif],[data-vstatus],[data-post],[data-rdetail],[data-banopen],[data-rbanunban],[data-info],[data-iact],[data-infocat],[data-infostatus],[data-hcact],[data-hcstyle],[data-splatjob],[data-blockunblock],[data-blockunban],[data-blockview],[data-istatus],[data-idetail],[data-iqact],[data-vdays],[data-wd],[data-wdstatus],[data-shoporder],[data-shopfilter],[data-shopstatus],[data-shopclaim],[data-shoppage],[data-shprod],[data-shprodnew],[data-savecfg],[data-clearcfg]') : null;
+    var t = e.target && e.target.closest ? e.target.closest('[data-refresh],[data-goto],[data-user],[data-job],[data-report],[data-rstatus],[data-skin],[data-seeker],[data-verif],[data-vstatus],[data-post],[data-rdetail],[data-banopen],[data-rbanunban],[data-info],[data-iact],[data-infocat],[data-infostatus],[data-hcact],[data-hcstyle],[data-splatjob],[data-blockunblock],[data-blockunban],[data-blockview],[data-istatus],[data-idetail],[data-iqact],[data-vdays],[data-wd],[data-wdstatus],[data-shoporder],[data-shopfilter],[data-shopstatus],[data-shopclaim],[data-shopshipping],[data-shoppage],[data-shprod],[data-shprodnew],[data-savecfg],[data-clearcfg]') : null;
     if (!t) return;
     if (t.hasAttribute('data-refresh')) {
       var r = t.getAttribute('data-refresh');
@@ -4098,6 +4167,10 @@ details.hc-details[open] summary::before{transform:rotate(90deg)}
     }
     if (t.hasAttribute('data-shopclaim')) {
       changeShopClaimStatus(t.getAttribute('data-shopclaim'), t.getAttribute('data-claimstatus'));
+      return;
+    }
+    if (t.hasAttribute('data-shopshipping')) {
+      if (state.shopOrderNo) saveShopShipping(state.shopOrderNo);
       return;
     }
     if (t.hasAttribute('data-shoppage')) {

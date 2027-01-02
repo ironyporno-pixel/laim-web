@@ -109,7 +109,7 @@ def admin_status(order_no, status, token):
 
 
 def advance(order_no, token, to_status):
-    flow = ['confirmed', 'awaiting_payment', 'paid', 'ordered', 'completed']
+    flow = ['confirmed', 'awaiting_payment', 'paid', 'ordered', 'shipping', 'completed']
     for s in flow:
         admin_status(order_no, s, token)
         if s == to_status:

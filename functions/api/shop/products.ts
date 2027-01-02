@@ -15,7 +15,7 @@ import {
 } from '../../_lib/shop';
 import type { PagesContext } from '../../_lib/types';
 
-const CATALOG_VERSION = '2027-01-02.3';
+const CATALOG_VERSION = '2027-01-02.4';
 
 /** 공개 DTO — 내부 필드가 늘어도 응답 모양은 고정한다 */
 function toPublicProduct(p: ShopProduct) {
@@ -34,6 +34,8 @@ function toPublicProduct(p: ShopProduct) {
     description: p.description,
     details: p.details,
     options: p.options,
+    /** 품절 (2027-01-02 · 0043) — 목록에 남아 있지만 담기·바로구매·주문 불가 */
+    isSoldOut: !!p.isSoldOut,
   };
 }
 

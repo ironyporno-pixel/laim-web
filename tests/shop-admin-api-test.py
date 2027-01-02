@@ -129,7 +129,7 @@ def main():
     check('목록 항목에 고객 정보 · 메모 · 주소 · 연락처', a['customerName'] == '김고객' and a['phone'] == '01011112222' and a['companyName'] == '수공간' and a['siteAddress'] == '서울시 중랑구 용마산로 670' and a['memo'] == '오전 배송 희망', a)
     check('항목에 옵션 글자 포함', a['items'][0]['optionsText'] == '마감: 무광 블랙 (+2,000원) · 규격: 256mm (센터 224mm) (+4,000원)' and len(a['items'][0]['options']) == 2, a['items'][0].get('optionsText'))
     check('합계 · 상태 · 접수시각 · 상태라벨', a['subtotalKrw'] == 60000 and a['status'] == 'requested' and a['statusAdminLabel'] == '접수' and a['createdAt'] > 0 and '접수' in a['statusLabel'], a['statusLabel'])
-    check('statuses 7종 · nextStatuses [confirmed, cancelled]', a['nextStatuses'] == ['confirmed', 'cancelled'] and js.get('statuses') == ['requested', 'confirmed', 'awaiting_payment', 'paid', 'ordered', 'completed', 'cancelled'], a.get('nextStatuses'))
+    check('statuses 8종 · nextStatuses [confirmed, cancelled]', a['nextStatuses'] == ['confirmed', 'cancelled'] and js.get('statuses') == ['requested', 'confirmed', 'awaiting_payment', 'paid', 'ordered', 'shipping', 'completed', 'cancelled'], a.get('nextStatuses'))
     check('counts — 접수 4 · 전체 4', js['counts']['requested'] == 4 and js['counts']['all'] == 4 and js['counts']['paid'] == 0, js.get('counts'))
 
     print('\n[3] 상태 흐름 — 건너뛰기 금지 · 사유 · 기록')
@@ -154,6 +154,7 @@ def main():
         ('awaiting_payment', '확정 견적 문자 발송 · 입금 안내'),
         ('paid', '계좌 입금 확인 (입금자 김고객)'),
         ('ordered', '거래처 발주 완료'),
+        ('shipping', '택배 인계 완료'),
         ('completed', '현장 인수 완료'),
     ]
     ok_seq = True
@@ -162,18 +163,18 @@ def main():
         if not (st == 200 and js.get('ok') and js['order']['status'] == stt and js['order']['statusReason'] == reason and js['order']['statusUpdatedAt'] > 0):
             ok_seq = False
             print('    seq fail', stt, st, js)
-    check('A — 확인→입금대기→입금확인→발주→완료 순서대로 200 · 사유·시각 기록', ok_seq)
+    check('A — 확인→입금대기→입금확인→발주→배송 중→완료 순서대로 200 · 사유·시각 기록', ok_seq)
     st, js = req('PATCH', f'/api/admin/shop-orders/{A}', {'status': 'cancelled'}, token=admin)
     check('완료된 주문은 더 못 바꿈 (취소 포함) → 409', st == 409 and js.get('code') == 'invalid_transition', (st, js))
     st, js = req('GET', f'/api/admin/shop-orders/{A}', token=admin)
     ev = js.get('events', []) if isinstance(js, dict) else []
-    check('상세 — 이벤트 5건 (최신순 · 완료가 맨 위)', len(ev) == 5 and ev[0]['toStatus'] == 'completed' and ev[-1]['toStatus'] == 'confirmed', [e['toStatus'] for e in ev])
-    check('이벤트 — 사유 · 관리자 이름 · 시각', ev[2]['toStatus'] == 'paid' and ev[2]['reason'] == '계좌 입금 확인 (입금자 김고객)' and ev[2]['adminName'] == '테스트관리자' and ev[2]['createdAt'] > 0, ev[2])
+    check('상세 — 이벤트 6건 (최신순 · 완료가 맨 위 · 그 아래 배송 중)', len(ev) == 6 and ev[0]['toStatus'] == 'completed' and ev[1]['toStatus'] == 'shipping' and ev[-1]['toStatus'] == 'confirmed', [e['toStatus'] for e in ev])
+    check('이벤트 — 사유 · 관리자 이름 · 시각', ev[3]['toStatus'] == 'paid' and ev[3]['reason'] == '계좌 입금 확인 (입금자 김고객)' and ev[3]['adminName'] == '테스트관리자' and ev[3]['createdAt'] > 0, ev[3])
     dba = q('SELECT status, status_reason, status_updated_at FROM shop_orders WHERE order_no = ?', (A,))[0]
     check('D1 shop_orders 상태 반영', dba['status'] == 'completed' and dba['status_reason'] == '현장 인수 완료' and dba['status_updated_at'] > 0, dba)
-    check('D1 shop_order_events 5행', q('SELECT COUNT(*) AS n FROM shop_order_events WHERE order_no = ?', (A,))[0]['n'] == 5)
+    check('D1 shop_order_events 6행', q('SELECT COUNT(*) AS n FROM shop_order_events WHERE order_no = ?', (A,))[0]['n'] == 6)
     logs = q("SELECT action, target_id, detail FROM admin_logs WHERE action = 'shop_order.status' AND target_id = ?", (A,))
-    check('admin_logs — shop_order.status 기록', len(logs) >= 5, len(logs))
+    check('admin_logs — shop_order.status 기록', len(logs) >= 6, len(logs))
 
     # B: 취소
     st, js = req('PATCH', f'/api/admin/shop-orders/{B}', {'status': 'cancelled', 'reason': '고객 요청 취소'}, token=admin)
@@ -222,7 +223,7 @@ def main():
     print('\n[5] 매출 요약 — 입금 확인 이상만 · 오늘/이번 주/이번 달')
     st, js = req('GET', '/api/admin/shop-orders?limit=1', token=admin)
     sales = js.get('sales') if isinstance(js, dict) else None
-    check('목록 응답에 sales 있음', isinstance(sales, dict) and len(sales.get('byStatus', [])) == 7, type(sales).__name__)
+    check('목록 응답에 sales 있음', isinstance(sales, dict) and len(sales.get('byStatus', [])) == 8, type(sales).__name__)
     rule = (sales or {}).get('rule', '')
     check('매출 규칙 문구 — 입금 확인 이상 · PG/정산 없음', '입금 확인' in rule and '완료' in rule and '수수료' in rule and '정산' in rule, rule)
 
@@ -235,7 +236,7 @@ def main():
 
     day_b, week_b, month_b = bounds_kst(kst_now)
     rows = q('SELECT created_at, status, subtotal_krw FROM shop_orders')
-    rev = {'paid', 'ordered', 'completed'}
+    rev = {'paid', 'ordered', 'shipping', 'completed'}
     exp = {}
     for key, b in [('today', day_b), ('week', week_b), ('month', month_b)]:
         inb = [r for r in rows if r['created_at'] >= b]
@@ -255,7 +256,7 @@ def main():
     by = {x['status']: x for x in sales['byStatus']}
     check('상태별 — 완료 60,000(매출) · 취소 690,000(매출 아님) · 접수 23건(매출 아님)', by['completed']['count'] == 1 and by['completed']['amountKrw'] == 60000 and by['completed']['isRevenue'] is True and by['cancelled']['count'] == 1 and by['cancelled']['amountKrw'] == 690000 and by['cancelled']['isRevenue'] is False and by['requested']['count'] == 23 and by['requested']['isRevenue'] is False, {k: (v['count'], v['amountKrw'], v['isRevenue']) for k, v in by.items()})
     check('전체 매출 = 60,000 (completed 만)', sales['totalRevenueKrw'] == 60000 and sales['totalOrders'] == 25, (sales['totalRevenueKrw'], sales['totalOrders']))
-    check('매출 상태 목록 paid·ordered·completed', sales['revenueStatuses'] == ['paid', 'ordered', 'completed'], sales.get('revenueStatuses'))
+    check('매출 상태 목록 paid·ordered·shipping·completed', sales['revenueStatuses'] == ['paid', 'ordered', 'shipping', 'completed'], sales.get('revenueStatuses'))
 
     print('\n[6] 현황판 stats · 관리자 콘솔 HTML')
     st, js = req('GET', '/api/admin/stats', token=admin)

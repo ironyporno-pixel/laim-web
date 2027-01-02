@@ -116,6 +116,8 @@ export interface ShopProduct {
   details: ShopProductDetail[];
   /** 선택 그룹(마감·색상·규격…) — 옵션이 없는 상품은 빈 배열 */
   options: ShopOptionGroup[];
+  /** 품절 — 목록에 남아 있지만 주문할 수 없다 (2027-01-02 · 0043) */
+  isSoldOut: boolean;
 }
 
 const P = (
@@ -150,6 +152,7 @@ const P = (
     label,
     choices: choices.map(([cid, clabel, delta]) => ({ id: cid, label: clabel, priceDeltaKrw: delta })),
   })),
+  isSoldOut: false,
 });
 
 export const SHOP_PRODUCTS: ShopProduct[] = [
@@ -691,7 +694,7 @@ export const SHOP_PAYMENT_NOTE = '아직 온라인 결제는 받지 않습니다
  *  · 매출 집계는 입금 확인(paid) 이상 상태(paid · ordered · completed)만 센다. */
 export const SHOP_ORDER_STATUS = 'requested';
 export const SHOP_ORDER_STATUS_LABEL = '접수됨 · 확정 견적 안내 예정';
-export const SHOP_ORDER_STATUS_FLOW = ['requested', 'confirmed', 'awaiting_payment', 'paid', 'ordered', 'completed'] as const;
+export const SHOP_ORDER_STATUS_FLOW = ['requested', 'confirmed', 'awaiting_payment', 'paid', 'ordered', 'shipping', 'completed'] as const;
 export const SHOP_ORDER_STATUSES = [...SHOP_ORDER_STATUS_FLOW, 'cancelled'] as const;
 export type ShopOrderStatus = (typeof SHOP_ORDER_STATUSES)[number];
 
@@ -702,12 +705,13 @@ export const SHOP_ORDER_STATUS_META: Record<ShopOrderStatus, { label: string; ad
   awaiting_payment: { label: '입금 대기', adminLabel: '입금 대기' },
   paid: { label: '입금 확인됨', adminLabel: '입금 확인' },
   ordered: { label: '발주 완료', adminLabel: '발주' },
+  shipping: { label: '배송 중', adminLabel: '배송 중' },
   completed: { label: '완료', adminLabel: '완료' },
   cancelled: { label: '취소됨', adminLabel: '취소' },
 };
 
 /** 매출로 집계하는 상태 — 입금 확인(paid) 이상. 취소·입금 전 상태는 매출이 아니다 */
-export const SHOP_REVENUE_STATUSES: readonly ShopOrderStatus[] = ['paid', 'ordered', 'completed'];
+export const SHOP_REVENUE_STATUSES: readonly ShopOrderStatus[] = ['paid', 'ordered', 'shipping', 'completed'];
 /** 아직 처리할 일이 남은 상태 — 현황판 '미처리' 카드에 센다 */
 export const SHOP_ORDER_PENDING_STATUSES: readonly ShopOrderStatus[] = ['requested', 'confirmed', 'awaiting_payment'];
 
@@ -913,6 +917,254 @@ export function validateShopClaimInput(raw: unknown):
   return { ok: true, value: { kind: body.kind, reason, detail, phone: String(body.phone ?? '') } };
 }
 
+/* ───────────── 배송비 · 무료배송 기준 (2027-01-02 · 0043) ───────────── */
+
+export const SHOP_SHIPPING_DEFAULTS = { shippingFeeKrw: 3000, freeShippingThresholdKrw: 100000 } as const;
+
+export interface ShopShipping {
+  /** 기본 배송비 (원) — 0 이면 배송비 없음 */
+  shippingFeeKrw: number;
+  /** 이 금액 이상 상품 금액이면 무료배송 — 0 이면 무료배송 기준 없음 */
+  freeShippingThresholdKrw: number;
+}
+
+function intIn(v: unknown, fallback: number, min: number, max: number): number {
+  const n = typeof v === 'number' ? v : Number(String(v ?? '').replace(/[^0-9]/g, ''));
+  if (!Number.isFinite(n)) return fallback;
+  const r = Math.round(n);
+  if (r < min || r > max) return fallback;
+  return r;
+}
+
+/** 설정 값 다듬기 — 없거나 범위 밖이면 기본값(배송비 3,000원 · 100,000원 이상 무료배송) */
+export function normalizeShopShipping(raw: { shippingFeeKrw?: unknown; freeShippingThresholdKrw?: unknown } | null | undefined): ShopShipping {
+  const o = raw && typeof raw === 'object' ? raw : {};
+  return {
+    shippingFeeKrw: intIn(o.shippingFeeKrw, SHOP_SHIPPING_DEFAULTS.shippingFeeKrw, 0, 1_000_000),
+    freeShippingThresholdKrw: intIn(o.freeShippingThresholdKrw, SHOP_SHIPPING_DEFAULTS.freeShippingThresholdKrw, 0, 10_000_000),
+  };
+}
+
+/** 상품 금액 합계 → 배송비 (서버·앱 같은 규칙) — 기준 이상이면 0원(무료) */
+export function shopShippingFee(itemsSubtotalKrw: number, shipping?: ShopShipping | null): number {
+  const s = normalizeShopShipping(shipping);
+  const sub = Math.max(0, Math.round(Number(itemsSubtotalKrw) || 0));
+  if (s.shippingFeeKrw <= 0) return 0;
+  if (s.freeShippingThresholdKrw > 0 && sub >= s.freeShippingThresholdKrw) return 0;
+  return s.shippingFeeKrw;
+}
+
+export interface ShopShippingSummary {
+  itemsSubtotalKrw: number;
+  shippingFeeKrw: number;
+  totalKrw: number;
+  freeShippingThresholdKrw: number;
+  /** 무료배송까지 남은 금액 — 이미 무료거나 기준이 없으면 0 */
+  freeShippingRemainingKrw: number;
+  isFreeShipping: boolean;
+  shipping: ShopShipping;
+}
+
+/** 상품 금액 → 배송비·총 결제 금액 요약 (앱 장바구니·주문 폼이 그대로 쓴다) */
+export function shopShippingSummary(itemsSubtotalKrw: number, shipping?: ShopShipping | null): ShopShippingSummary {
+  const s = normalizeShopShipping(shipping);
+  const items = Math.max(0, Math.round(Number(itemsSubtotalKrw) || 0));
+  const fee = shopShippingFee(items, s);
+  const remaining = fee > 0 && s.freeShippingThresholdKrw > 0 ? Math.max(0, s.freeShippingThresholdKrw - items) : 0;
+  return {
+    itemsSubtotalKrw: items,
+    shippingFeeKrw: fee,
+    totalKrw: items + fee,
+    freeShippingThresholdKrw: s.freeShippingThresholdKrw,
+    freeShippingRemainingKrw: remaining,
+    isFreeShipping: fee === 0,
+    shipping: s,
+  };
+}
+
+/* ───────────── 택배사 · 송장번호 (2027-01-02 · 0043) ───────────── */
+
+export interface ShopCarrierDef {
+  code: string;
+  name: string;
+  /** 배송 조회 주소 — {no} 자리에 송장번호 (직배송은 빈 문자열) */
+  trackUrl: string;
+}
+
+export const SHOP_CARRIERS: ShopCarrierDef[] = [
+  { code: 'cj', name: 'CJ대한통운', trackUrl: 'https://trace.cjlogistics.com/next/tracking.html?wblNo={no}' },
+  { code: 'lotte', name: '롯데택배', trackUrl: 'https://www.lotteglogis.com/home/reservation/tracking/linkView?InvNo={no}' },
+  { code: 'hanjin', name: '한진택배', trackUrl: 'https://www.hanjin.com/kor/CMS/DeliveryMgr/WaybillResult.do?mCode=MN038&schLang=KR&wblnumText2={no}' },
+  { code: 'post', name: '우체국택배', trackUrl: 'https://service.epost.go.kr/trace.RetrieveDomRigiTraceList.comm?sid1={no}' },
+  { code: 'logen', name: '로젠택배', trackUrl: 'https://www.ilogen.com/web/personal/trace/{no}' },
+  { code: 'kd', name: '경동화물', trackUrl: 'https://www.kdexp.com/sub4_1.asp?stype=1&p_item={no}' },
+  { code: 'direct', name: '직배송', trackUrl: '' },
+];
+
+export function isShopCarrier(code: unknown): boolean {
+  return typeof code === 'string' && SHOP_CARRIERS.some((c) => c.code === code);
+}
+
+export function shopCarrierName(code: unknown): string {
+  const c = SHOP_CARRIERS.find((x) => x.code === code);
+  return c ? c.name : '';
+}
+
+const TRACKING_NO_RE = /^[0-9A-Za-z-]{4,30}$/;
+
+/** 송장번호 다듬기 — 공백 제거 · 4~30자 영숫자/하이픈. 틀리면 '' */
+export function normalizeShopTrackingNo(raw: unknown): string {
+  const v = String(raw ?? '').replace(/\s+/g, '').trim();
+  if (!v || !TRACKING_NO_RE.test(v)) return '';
+  return v;
+}
+
+/** 택배사 · 송장번호 입력 검증 (관리자) — 둘 다 비우면 배송 정보 지움 · 직배송은 송장번호 없이도 된다 */
+export function validateShopShippingInput(raw: unknown):
+  | { ok: true; value: { carrier: string; trackingNo: string } }
+  | { ok: false; field: string; error: string } {
+  const body = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const carrierRaw = String(body.carrier ?? '').trim();
+  if (carrierRaw && !isShopCarrier(carrierRaw)) {
+    return { ok: false, field: 'carrier', error: '택배사를 목록에서 골라 주세요.' };
+  }
+  const trackingRaw = String(body.trackingNo ?? '').trim();
+  const trackingNo = trackingRaw ? normalizeShopTrackingNo(trackingRaw) : '';
+  if (trackingRaw && !trackingNo) {
+    return { ok: false, field: 'trackingNo', error: '송장번호는 4~30자의 숫자·영문·하이픈이어야 해요.' };
+  }
+  if (!carrierRaw && trackingNo) {
+    return { ok: false, field: 'carrier', error: '택배사를 함께 골라 주세요.' };
+  }
+  if (carrierRaw && carrierRaw !== 'direct' && !trackingNo) {
+    return { ok: false, field: 'trackingNo', error: '송장번호를 함께 입력해 주세요.' };
+  }
+  return { ok: true, value: { carrier: carrierRaw, trackingNo } };
+}
+
+/** 배송 조회 링크 — 택배사 조회 주소에 송장번호를 넣는다 (직배송·모르는 택배사는 '') */
+export function shopTrackingUrl(carrier: unknown, trackingNo: unknown): string {
+  const no = normalizeShopTrackingNo(trackingNo);
+  if (!no) return '';
+  const c = SHOP_CARRIERS.find((x) => x.code === carrier);
+  if (!c || !c.trackUrl) return '';
+  return c.trackUrl.replace('{no}', encodeURIComponent(no));
+}
+
+/* ───────────── 세금계산서 · 현금영수증 신청 (2027-01-02 · 0043) ───────────── */
+
+export const SHOP_RECEIPT_TYPES = ['none', 'tax_invoice', 'cash_receipt'] as const;
+export type ShopReceiptType = (typeof SHOP_RECEIPT_TYPES)[number];
+export const SHOP_RECEIPT_TYPE_LABEL: Record<ShopReceiptType, string> = {
+  none: '신청 안 함',
+  tax_invoice: '세금계산서',
+  cash_receipt: '현금영수증',
+};
+export const SHOP_CASH_USAGES = ['income', 'expense'] as const;
+export type ShopCashUsage = (typeof SHOP_CASH_USAGES)[number];
+export const SHOP_CASH_USAGE_LABEL: Record<ShopCashUsage, string> = { income: '소득공제', expense: '지출증빙' };
+
+export interface ShopReceiptInput {
+  /** none | tax_invoice | cash_receipt */
+  type: ShopReceiptType;
+  /** 세금계산서 — 사업자등록번호 10자리 · 상호 · 받을 이메일 */
+  bizNo: string;
+  bizName: string;
+  email: string;
+  /** 현금영수증 — 휴대폰 번호 또는 사업자등록번호 · 소득공제/지출증빙 */
+  cashIdentify: string;
+  cashUsage: ShopCashUsage | '';
+}
+
+export const SHOP_RECEIPT_EMPTY: ShopReceiptInput = {
+  type: 'none',
+  bizNo: '',
+  bizName: '',
+  email: '',
+  cashIdentify: '',
+  cashUsage: '',
+};
+
+export function isShopReceiptType(v: unknown): v is ShopReceiptType {
+  return typeof v === 'string' && (SHOP_RECEIPT_TYPES as readonly string[]).includes(v);
+}
+
+export function isShopCashUsage(v: unknown): v is ShopCashUsage {
+  return typeof v === 'string' && (SHOP_CASH_USAGES as readonly string[]).includes(v);
+}
+
+export interface ShopReceiptRow {
+  tax_type?: string;
+  tax_biz_no?: string;
+  tax_biz_name?: string;
+  tax_email?: string;
+  cash_identify?: string;
+  cash_usage?: string;
+}
+
+/** DB 행 → 증빙 DTO (관리자 상세·앱 표시용) */
+export function toShopReceipt(row: ShopReceiptRow) {
+  const type: ShopReceiptType = isShopReceiptType(row.tax_type) ? row.tax_type : 'none';
+  const cashUsage: ShopCashUsage | '' = isShopCashUsage(row.cash_usage) ? row.cash_usage : '';
+  return {
+    type,
+    typeLabel: SHOP_RECEIPT_TYPE_LABEL[type],
+    bizNo: String(row.tax_biz_no || ''),
+    bizName: String(row.tax_biz_name || ''),
+    email: String(row.tax_email || ''),
+    cashIdentify: String(row.cash_identify || ''),
+    cashUsage,
+    cashUsageLabel: cashUsage ? SHOP_CASH_USAGE_LABEL[cashUsage] : '',
+  };
+}
+
+const RECEIPT_BIZ_NO_RE = /^[0-9]{10}$/;
+const RECEIPT_CASH_ID_RE = /^(0[0-9]{9,10}|[0-9]{10})$/;
+
+/**
+ * 증빙 입력 검증 — body.receipt(또는 아무것도 없으면 '신청 안 함').
+ *  · 세금계산서: 사업자등록번호 10자리 · 상호(1~40자) · 이메일(필수)
+ *  · 현금영수증: 휴대폰 번호(0으로 시작 10~11자리) 또는 사업자등록번호 10자리 · 용도(소득공제/지출증빙)
+ *  · 모두 비어 있고 type 이 없거나 none 이면 { type:'none', …빈 값 }
+ */
+export function validateShopReceipt(raw: unknown):
+  | { ok: true; value: ShopReceiptInput }
+  | { ok: false; field: string; error: string } {
+  const body = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const typeRaw = body.type === undefined || body.type === null || body.type === '' ? 'none' : body.type;
+  if (!isShopReceiptType(typeRaw)) {
+    return { ok: false, field: 'receipt', error: '증빙 종류는 신청 안 함 · 세금계산서 · 현금영수증 중 하나예요.' };
+  }
+  if (typeRaw === 'none') return { ok: true, value: { ...SHOP_RECEIPT_EMPTY } };
+
+  if (typeRaw === 'tax_invoice') {
+    const bizNo = String(body.bizNo ?? '').replace(/[^0-9]/g, '');
+    const bizName = cleanText(body.bizName, 60);
+    const email = cleanText(body.email, SHOP_ORDER_LIMITS.emailMax + 20);
+    if (!RECEIPT_BIZ_NO_RE.test(bizNo)) {
+      return { ok: false, field: 'receipt', error: '세금계산서 — 사업자등록번호 10자리를 입력해 주세요.' };
+    }
+    if (bizName.length < 1 || bizName.length > 40) {
+      return { ok: false, field: 'receipt', error: '세금계산서 — 상호를 1~40자로 입력해 주세요.' };
+    }
+    if (!email || !isShopEmail(email)) {
+      return { ok: false, field: 'receipt', error: '세금계산서 — 발행 받을 이메일 주소를 확인해 주세요.' };
+    }
+    return { ok: true, value: { type: 'tax_invoice', bizNo, bizName, email, cashIdentify: '', cashUsage: '' } };
+  }
+
+  // cash_receipt
+  const cashIdentify = String(body.cashIdentify ?? '').replace(/[^0-9]/g, '');
+  const cashUsage = body.cashUsage;
+  if (!RECEIPT_CASH_ID_RE.test(cashIdentify)) {
+    return { ok: false, field: 'receipt', error: '현금영수증 — 휴대폰 번호 또는 사업자등록번호를 정확히 입력해 주세요.' };
+  }
+  if (!isShopCashUsage(cashUsage)) {
+    return { ok: false, field: 'receipt', error: '현금영수증 — 용도(소득공제 · 지출증빙)를 선택해 주세요.' };
+  }
+  return { ok: true, value: { type: 'cash_receipt', bizNo: '', bizName: '', email: '', cashIdentify, cashUsage } };
+}
+
 export const SHOP_ORDER_LIMITS = {
   maxLines: 40,
   maxQtyPerLine: 999,
@@ -971,7 +1223,17 @@ export interface ShopOrderPricing {
   lines: PricedShopLine[];
   lineCount: number;
   itemCount: number;
+  /** 상품 금액 합계 (배송비 제외) */
   subtotalKrw: number;
+  /** 상품 금액 합계 — subtotalKrw 와 같은 값 (이름을 분명히) */
+  itemsSubtotalKrw: number;
+  /** 배송비 (무료배송 기준 이상이면 0) */
+  shippingFeeKrw: number;
+  /** 최종 결제 금액 = 상품 금액 + 배송비 (서버가 다시 계산 · 클라이언트 금액 불신) */
+  totalKrw: number;
+  freeShippingThresholdKrw: number;
+  freeShippingRemainingKrw: number;
+  isFreeShipping: boolean;
   currency: 'KRW';
   isSamplePrice: true;
   notice: string;
@@ -1023,6 +1285,9 @@ export function validateShopOrder(raw: unknown, catalog?: Map<string, ShopProduc
     const product = sku ? products.get(sku) : undefined;
     if (!sku || !product) {
       return { ok: false, error: `취급하지 않는 품목이에요: ${sku || '(빈 코드)'}`, field: 'items' };
+    }
+    if (product.isSoldOut) {
+      return { ok: false, error: `품절된 품목이에요: ${product.name}`, field: 'items' };
     }
     const resolved = resolveShopOptions(product, o.options);
     if (!resolved.ok) {
@@ -1090,8 +1355,16 @@ export function validateShopOrder(raw: unknown, catalog?: Map<string, ShopProduc
   };
 }
 
-/** 서버가 카탈로그 단가(+옵션 추가금)로 합계를 다시 계산한다 (클라이언트 합계 불신) */
-export function priceShopOrder(items: ShopOrderLineInput[], catalog?: Map<string, ShopProduct>): ShopOrderPricing {
+/**
+ * 서버가 카탈로그 단가(+옵션 추가금)로 합계를 다시 계산한다 (클라이언트 합계 불신).
+ *  · 배송비 설정(shipping)을 주면 상품 금액 + 배송비 = totalKrw — 기준 금액 이상이면 배송비 0(무료).
+ *  · shipping 을 주지 않으면 기본 설정(SHOP_SHIPPING_DEFAULTS)으로 계산한다.
+ */
+export function priceShopOrder(
+  items: ShopOrderLineInput[],
+  catalog?: Map<string, ShopProduct>,
+  shipping?: ShopShipping | null,
+): ShopOrderPricing {
   const products = catalog ?? PRODUCT_BY_SKU;
   const lines: PricedShopLine[] = items.map((i) => {
     const p = products.get(i.sku)!;
@@ -1116,11 +1389,19 @@ export function priceShopOrder(items: ShopOrderLineInput[], catalog?: Map<string
       unitOptionDeltaKrw: delta,
     };
   });
+  const subtotalKrw = lines.reduce((s, l) => s + l.lineRefPriceKrw, 0);
+  const ship = shopShippingSummary(subtotalKrw, shipping);
   return {
     lines,
     lineCount: lines.length,
     itemCount: lines.reduce((s, l) => s + l.qty, 0),
-    subtotalKrw: lines.reduce((s, l) => s + l.lineRefPriceKrw, 0),
+    subtotalKrw,
+    itemsSubtotalKrw: subtotalKrw,
+    shippingFeeKrw: ship.shippingFeeKrw,
+    totalKrw: ship.totalKrw,
+    freeShippingThresholdKrw: ship.freeShippingThresholdKrw,
+    freeShippingRemainingKrw: ship.freeShippingRemainingKrw,
+    isFreeShipping: ship.isFreeShipping,
     currency: 'KRW',
     isSamplePrice: true,
     notice: SHOP_PRICE_NOTICE,
@@ -1187,6 +1468,20 @@ export interface ShopOrderRow {
   payment_amount?: number;
   payment_method?: string;
   paid_at?: number;
+  /** 배송비 · 최종 결제 금액 (2027-01-02 · 0043) — 옛 주문은 0 (total = subtotal 로 본다) */
+  shipping_fee?: number;
+  total_krw?: number;
+  /** 증빙 (세금계산서 · 현금영수증) */
+  tax_type?: string;
+  tax_biz_no?: string;
+  tax_biz_name?: string;
+  tax_email?: string;
+  cash_identify?: string;
+  cash_usage?: string;
+  /** 배송 — 택배사 코드 · 송장번호 · 배송 시작 시각 */
+  carrier?: string;
+  tracking_no?: string;
+  shipped_at?: number;
 }
 
 export interface ShopOrderEventRow {
@@ -1255,10 +1550,20 @@ export function parseShopOrderItems(itemsJson: string | null | undefined): ShopO
 
 /** 주문번호로 조회했을 때 돌려주는 요약 — 연락처·주소·메모는 내보내지 않는다 · 최신 요청(claim)은 종류·상태·사유·접수시각만 */
 export function toShopOrderSummary(
-  row: Pick<ShopOrderRow, 'order_no' | 'created_at' | 'status' | 'items_json' | 'item_count' | 'line_count' | 'subtotal_krw'>,
+  row: Pick<
+    ShopOrderRow,
+    'order_no' | 'created_at' | 'status' | 'items_json' | 'item_count' | 'line_count' | 'subtotal_krw'
+  > &
+    Partial<Pick<ShopOrderRow, 'shipping_fee' | 'total_krw' | 'carrier' | 'tracking_no' | 'shipped_at'>>,
   claim?: ShopClaimRow | null,
 ) {
   const items = parseShopOrderItems(row.items_json);
+  const itemsSubtotal = Number(row.subtotal_krw) || 0;
+  const shippingFee = Math.max(0, Math.round(Number(row.shipping_fee) || 0));
+  const storedTotal = Math.max(0, Math.round(Number(row.total_krw) || 0));
+  const totalKrw = storedTotal > 0 ? storedTotal : itemsSubtotal + shippingFee;
+  const carrierName = shopCarrierName(row.carrier);
+  const trackingNo = normalizeShopTrackingNo(row.tracking_no);
   return {
     orderNo: row.order_no,
     createdAt: row.created_at,
@@ -1269,10 +1574,17 @@ export function toShopOrderSummary(
     paymentNote: SHOP_PAYMENT_NOTE,
     lineCount: Number(row.line_count) || items.length,
     itemCount: Number(row.item_count) || 0,
-    subtotalKrw: Number(row.subtotal_krw) || 0,
+    subtotalKrw: itemsSubtotal,
+    itemsSubtotalKrw: itemsSubtotal,
+    shippingFeeKrw: shippingFee,
+    totalKrw,
     currency: 'KRW' as const,
     items,
     claim: claim ? toShopClaimSummary(claim) : null,
+    carrierName,
+    trackingNo: carrierName || trackingNo ? trackingNo : '',
+    trackingUrl: shopTrackingUrl(row.carrier, trackingNo),
+    shippedAt: Number(row.shipped_at) || 0,
   };
 }
 
@@ -1297,6 +1609,12 @@ export function toAdminShopOrder(row: ShopOrderRow) {
     lineCount: Number(row.line_count) || items.length,
     itemCount: Number(row.item_count) || 0,
     subtotalKrw: Number(row.subtotal_krw) || 0,
+    itemsSubtotalKrw: Number(row.subtotal_krw) || 0,
+    shippingFeeKrw: Math.max(0, Math.round(Number(row.shipping_fee) || 0)),
+    totalKrw: (() => {
+      const stored = Math.max(0, Math.round(Number(row.total_krw) || 0));
+      return stored > 0 ? stored : (Number(row.subtotal_krw) || 0) + Math.max(0, Math.round(Number(row.shipping_fee) || 0));
+    })(),
     currency: 'KRW' as const,
     isSamplePrice: true,
     isRevenue: SHOP_REVENUE_STATUSES.includes(status),
@@ -1304,6 +1622,12 @@ export function toAdminShopOrder(row: ShopOrderRow) {
     paymentMethod: String(row.payment_method || ''),
     paymentAmount: Number(row.payment_amount) || 0,
     paidAt: Number(row.paid_at) || 0,
+    receipt: toShopReceipt(row),
+    carrier: isShopCarrier(row.carrier) ? String(row.carrier) : '',
+    carrierName: shopCarrierName(row.carrier),
+    trackingNo: normalizeShopTrackingNo(row.tracking_no),
+    trackingUrl: shopTrackingUrl(row.carrier, row.tracking_no),
+    shippedAt: Number(row.shipped_at) || 0,
     items,
     nextStatuses: shopOrderNextStatuses(status),
   };
@@ -1446,7 +1770,18 @@ export const SHOP_ORDERS_DDL = [
     payment_key TEXT NOT NULL DEFAULT '',
     payment_amount INTEGER NOT NULL DEFAULT 0,
     payment_method TEXT NOT NULL DEFAULT '',
-    paid_at INTEGER NOT NULL DEFAULT 0
+    paid_at INTEGER NOT NULL DEFAULT 0,
+    shipping_fee INTEGER NOT NULL DEFAULT 0,
+    total_krw INTEGER NOT NULL DEFAULT 0,
+    tax_type TEXT NOT NULL DEFAULT '',
+    tax_biz_no TEXT NOT NULL DEFAULT '',
+    tax_biz_name TEXT NOT NULL DEFAULT '',
+    tax_email TEXT NOT NULL DEFAULT '',
+    cash_identify TEXT NOT NULL DEFAULT '',
+    cash_usage TEXT NOT NULL DEFAULT '',
+    carrier TEXT NOT NULL DEFAULT '',
+    tracking_no TEXT NOT NULL DEFAULT '',
+    shipped_at INTEGER NOT NULL DEFAULT 0
   )`,
   // 옛 0039 표에 새 컬럼을 더한다 — 이미 있으면 조용히 넘어간다
   "ALTER TABLE shop_orders ADD COLUMN status_updated_at INTEGER NOT NULL DEFAULT 0",
@@ -1456,6 +1791,17 @@ export const SHOP_ORDERS_DDL = [
   "ALTER TABLE shop_orders ADD COLUMN payment_amount INTEGER NOT NULL DEFAULT 0",
   "ALTER TABLE shop_orders ADD COLUMN payment_method TEXT NOT NULL DEFAULT ''",
   "ALTER TABLE shop_orders ADD COLUMN paid_at INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE shop_orders ADD COLUMN shipping_fee INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE shop_orders ADD COLUMN total_krw INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE shop_orders ADD COLUMN tax_type TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE shop_orders ADD COLUMN tax_biz_no TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE shop_orders ADD COLUMN tax_biz_name TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE shop_orders ADD COLUMN tax_email TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE shop_orders ADD COLUMN cash_identify TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE shop_orders ADD COLUMN cash_usage TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE shop_orders ADD COLUMN carrier TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE shop_orders ADD COLUMN tracking_no TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE shop_orders ADD COLUMN shipped_at INTEGER NOT NULL DEFAULT 0",
   'CREATE INDEX IF NOT EXISTS idx_shop_orders_ip_created ON shop_orders(ip_hash, created_at)',
   'CREATE INDEX IF NOT EXISTS idx_shop_orders_created ON shop_orders(created_at DESC)',
   'CREATE INDEX IF NOT EXISTS idx_shop_orders_status ON shop_orders(status, created_at DESC)',
@@ -1508,9 +1854,12 @@ export const SHOP_PRODUCTS_DDL = [
     sort_order INTEGER NOT NULL DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'active',
     is_sample_price INTEGER NOT NULL DEFAULT 1,
+    is_sold_out INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL DEFAULT 0,
     updated_at INTEGER NOT NULL DEFAULT 0
   )`,
+  // 옛 0041 표에 품절 컬럼을 더한다 — 이미 있으면 조용히 넘어간다 (0043)
+  "ALTER TABLE shop_products ADD COLUMN is_sold_out INTEGER NOT NULL DEFAULT 0",
   'CREATE INDEX IF NOT EXISTS idx_shop_products_sort ON shop_products(status, sort_order, sku)',
 ];
 
@@ -1520,8 +1869,13 @@ export const SHOP_SETTINGS_DDL = [
     bank_name TEXT NOT NULL DEFAULT '',
     bank_account_number TEXT NOT NULL DEFAULT '',
     bank_account_holder TEXT NOT NULL DEFAULT '',
+    shipping_fee INTEGER NOT NULL DEFAULT 3000,
+    free_shipping_threshold INTEGER NOT NULL DEFAULT 100000,
     updated_at INTEGER NOT NULL DEFAULT 0
   )`,
+  // 옛 0041 표에 배송비 설정 컬럼을 더한다 (0043)
+  "ALTER TABLE shop_settings ADD COLUMN shipping_fee INTEGER NOT NULL DEFAULT 3000",
+  "ALTER TABLE shop_settings ADD COLUMN free_shipping_threshold INTEGER NOT NULL DEFAULT 100000",
   // app_settings 는 다른 기능도 쓰는 작은 key/value 표 — 없을 때만 만든다
   `CREATE TABLE IF NOT EXISTS app_settings (
     key TEXT PRIMARY KEY,
@@ -1568,6 +1922,7 @@ export interface ShopProductRow {
   sort_order: number;
   status: string;
   is_sample_price: number;
+  is_sold_out?: number;
   created_at: number;
   updated_at: number;
 }
@@ -1676,6 +2031,7 @@ export function rowToShopProduct(r: ShopProductRow): ShopProduct {
     description: String(r.description || ''),
     details: details.ok ? details.details : [],
     options: options.ok ? options.options : [],
+    isSoldOut: Number(r.is_sold_out) === 1,
   };
 }
 
@@ -1784,6 +2140,8 @@ export type ShopProductInput = {
   options: ShopOptionGroup[];
   sortOrder: number;
   status: 'active' | 'hidden';
+  /** 품절 여부 (2027-01-02 · 0043) */
+  isSoldOut: boolean;
 };
 
 export type ShopProductValidation = { ok: true; value: ShopProductInput } | { ok: false; field: string; error: string };
@@ -1843,6 +2201,8 @@ export function validateShopProductInput(raw: unknown, existing?: ShopProductInp
   if (statusRaw !== 'active' && statusRaw !== 'hidden') {
     return { ok: false, field: 'status', error: "상태는 'active'(판매중) 또는 'hidden'(숨김)이에요." };
   }
+  const soldRaw = pick('isSoldOut', base?.isSoldOut ?? false);
+  const isSoldOut = soldRaw === true || soldRaw === 1 || soldRaw === '1' || soldRaw === 'true';
 
   return {
     ok: true,
@@ -1861,6 +2221,7 @@ export function validateShopProductInput(raw: unknown, existing?: ShopProductInp
       options: optionsRes.options,
       sortOrder,
       status: statusRaw,
+      isSoldOut,
     },
   };
 }
@@ -1871,13 +2232,14 @@ export async function saveShopProduct(db: D1Database, v: ShopProductInput, now =
     .prepare(
       `INSERT INTO shop_products
          (sku, category, brand, name, spec, unit, ref_price_krw, lead_time, image, description,
-          details_json, options_json, sort_order, status, is_sample_price, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+          details_json, options_json, sort_order, status, is_sample_price, is_sold_out, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
        ON CONFLICT(sku) DO UPDATE SET
          category = excluded.category, brand = excluded.brand, name = excluded.name, spec = excluded.spec,
          unit = excluded.unit, ref_price_krw = excluded.ref_price_krw, lead_time = excluded.lead_time,
          image = excluded.image, description = excluded.description, details_json = excluded.details_json,
          options_json = excluded.options_json, sort_order = excluded.sort_order, status = excluded.status,
+         is_sold_out = excluded.is_sold_out,
          updated_at = excluded.updated_at`,
     )
     .bind(
@@ -1895,6 +2257,7 @@ export async function saveShopProduct(db: D1Database, v: ShopProductInput, now =
       JSON.stringify(v.options),
       v.sortOrder,
       v.status,
+      v.isSoldOut ? 1 : 0,
       now,
       now,
     )
@@ -1907,24 +2270,46 @@ export interface ShopSettings {
   bankName: string;
   accountNumber: string;
   accountHolder: string;
+  /** 배송비 설정 (2027-01-02 · 0043) — 기본 배송비 · 무료배송 기준 금액 */
+  shippingFeeKrw: number;
+  freeShippingThresholdKrw: number;
   updatedAt: number;
 }
 
 export function emptyShopSettings(): ShopSettings {
-  return { bankName: '', accountNumber: '', accountHolder: SHOP_ACCOUNT_HOLDER_DEFAULT, updatedAt: 0 };
+  return {
+    bankName: '',
+    accountNumber: '',
+    accountHolder: SHOP_ACCOUNT_HOLDER_DEFAULT,
+    shippingFeeKrw: SHOP_SHIPPING_DEFAULTS.shippingFeeKrw,
+    freeShippingThresholdKrw: SHOP_SHIPPING_DEFAULTS.freeShippingThresholdKrw,
+    updatedAt: 0,
+  };
 }
 
 export async function getShopSettings(db: D1Database): Promise<ShopSettings> {
   try {
     await ensureShopSchema(db);
     const row = await db
-      .prepare('SELECT bank_name, bank_account_number, bank_account_holder, updated_at FROM shop_settings WHERE id = 1')
-      .first<{ bank_name: string; bank_account_number: string; bank_account_holder: string; updated_at: number }>();
+      .prepare(
+        'SELECT bank_name, bank_account_number, bank_account_holder, shipping_fee, free_shipping_threshold, updated_at FROM shop_settings WHERE id = 1',
+      )
+      .first<{
+        bank_name: string;
+        bank_account_number: string;
+        bank_account_holder: string;
+        shipping_fee?: number;
+        free_shipping_threshold?: number;
+        updated_at: number;
+      }>();
     if (!row) return emptyShopSettings();
+    const shipping = normalizeShopShipping({ shippingFeeKrw: row.shipping_fee, freeShippingThresholdKrw: row.free_shipping_threshold });
     return {
       bankName: String(row.bank_name || ''),
       accountNumber: String(row.bank_account_number || ''),
       accountHolder: String(row.bank_account_holder || '') || SHOP_ACCOUNT_HOLDER_DEFAULT,
+      shippingFeeKrw: shipping.shippingFeeKrw,
+      freeShippingThresholdKrw: shipping.freeShippingThresholdKrw,
       updatedAt: Number(row.updated_at) || 0,
     };
   } catch {
@@ -1932,8 +2317,22 @@ export async function getShopSettings(db: D1Database): Promise<ShopSettings> {
   }
 }
 
-/** 관리자 계좌 설정 검증 — 은행명·계좌번호는 함께 비우거나 함께 채운다 (가짜 계좌 금지) */
-export function validateShopSettingsInput(raw: unknown): { ok: true; value: { bankName: string; accountNumber: string; accountHolder: string } } | { ok: false; field: string; error: string } {
+export interface ShopSettingsValue {
+  bankName: string;
+  accountNumber: string;
+  accountHolder: string;
+  shippingFeeKrw: number;
+  freeShippingThresholdKrw: number;
+}
+
+/**
+ * 관리자 설정 검증 — 은행명·계좌번호는 함께 비우거나 함께 채운다 (가짜 계좌 금지).
+ *  · 배송비 · 무료배송 기준 금액: 상한을 넘거나 정수가 아니면 400. 보내지 않으면 기존 값(없으면 기본값).
+ */
+export function validateShopSettingsInput(
+  raw: unknown,
+  existing?: ShopShipping | null,
+): { ok: true; value: ShopSettingsValue } | { ok: false; field: string; error: string } {
   const body = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   const bankName = String(body.bankName ?? '').trim().slice(0, 40);
   const accountNumber = String(body.accountNumber ?? '').trim().replace(/\s+/g, ' ').slice(0, 40);
@@ -1943,22 +2342,41 @@ export function validateShopSettingsInput(raw: unknown): { ok: true; value: { ba
   if (accountNumber && !/[0-9]{6,}/.test(accountNumber.replace(/[^0-9]/g, ''))) {
     return { ok: false, field: 'accountNumber', error: '계좌번호 형식을 확인해 주세요. (숫자 6자리 이상)' };
   }
-  return { ok: true, value: { bankName, accountNumber, accountHolder } };
+  const ex = normalizeShopShipping(existing);
+  const readMoney = (v: unknown, fallback: number, field: string, label: string, max: number): { ok: true; n: number } | { ok: false; field: string; error: string } => {
+    if (v === undefined || v === null || v === '') return { ok: true, n: fallback };
+    const n = typeof v === 'number' ? v : Number(String(v).replace(/[^0-9]/g, ''));
+    if (!Number.isInteger(n) || n < 0 || n > max) {
+      return { ok: false, field, error: `${label}은(는) 0 이상 ${max.toLocaleString('ko-KR')}원 이하의 정수(원)로 입력해 주세요.` };
+    }
+    return { ok: true, n };
+  };
+  const fee = readMoney(body.shippingFeeKrw, ex.shippingFeeKrw, 'shippingFeeKrw', '기본 배송비', 1_000_000);
+  if (!fee.ok) return fee;
+  const thr = readMoney(body.freeShippingThresholdKrw, ex.freeShippingThresholdKrw, 'freeShippingThresholdKrw', '무료배송 기준 금액', 10_000_000);
+  if (!thr.ok) return thr;
+  return {
+    ok: true,
+    value: {
+      bankName,
+      accountNumber,
+      accountHolder,
+      shippingFeeKrw: fee.n,
+      freeShippingThresholdKrw: thr.n,
+    },
+  };
 }
 
-export async function saveShopSettings(
-  db: D1Database,
-  v: { bankName: string; accountNumber: string; accountHolder: string },
-  now = Date.now(),
-): Promise<void> {
+export async function saveShopSettings(db: D1Database, v: ShopSettingsValue, now = Date.now()): Promise<void> {
   await ensureShopSchema(db);
   await db
     .prepare(
-      `INSERT INTO shop_settings (id, bank_name, bank_account_number, bank_account_holder, updated_at)
-       VALUES (1, ?, ?, ?, ?)
+      `INSERT INTO shop_settings (id, bank_name, bank_account_number, bank_account_holder, shipping_fee, free_shipping_threshold, updated_at)
+       VALUES (1, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET bank_name = excluded.bank_name, bank_account_number = excluded.bank_account_number,
-         bank_account_holder = excluded.bank_account_holder, updated_at = excluded.updated_at`,
+         bank_account_holder = excluded.bank_account_holder, shipping_fee = excluded.shipping_fee,
+         free_shipping_threshold = excluded.free_shipping_threshold, updated_at = excluded.updated_at`,
     )
-    .bind(v.bankName, v.accountNumber, v.accountHolder, now)
+    .bind(v.bankName, v.accountNumber, v.accountHolder, v.shippingFeeKrw, v.freeShippingThresholdKrw, now)
     .run();
 }

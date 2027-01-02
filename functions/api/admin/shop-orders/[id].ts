@@ -2,7 +2,9 @@
  * /api/admin/shop-orders/:orderNo — 자재 편집샵 주문 상세 · 상태 변경 (관리자 전용, 2027-01-02)
  *
  *  · GET    : 주문 한 건 + 상태 변경 기록(events) + 취소·반품·교환 요청(claims)
- *  · PATCH  : body { status, reason? }
+ *  · PATCH  : body { status, reason? } 또는 { carrier, trackingNo } (배송 정보만 저장 — 2027-01-02 · 0043)
+ *      - 배송 정보 저장: 택배사 목록 중 하나 + 송장번호(직배송은 생략 가능). 둘 다 비우면 지운다.
+ *        발주 완료(ordered) 주문에 송장번호를 저장하면 상태도 shipping(배송 중)으로 넘어간다(이벤트 기록).
  *      - 흐름: requested(접수) → confirmed(확인) → awaiting_payment(입금 대기) → paid(입금 확인) → ordered(발주) → completed(완료)
  *              어느 단계에서든 cancelled(취소). 완료·취소는 끝(더 바꿀 수 없다).
  *      - 바꿀 수 없는 상태(건너뛰기·되돌리기)는 409 invalid_transition.
@@ -18,7 +20,10 @@ import {
   isShopOrderNo,
   isShopOrderStatus,
   shopOrderNextStatuses,
+  shopOrderStatusLabel,
+  shopTrackingUrl,
   toAdminShopOrder,
+  validateShopShippingInput,
   toShopClaim,
   toShopClaimSummary,
   type ShopClaimRow,
@@ -30,7 +35,9 @@ import type { PagesContext } from '../../../_lib/types';
 
 const SELECT_COLS = `order_no, created_at, status, customer_name, phone, email, company_name, site_address, memo,
   items_json, item_count, line_count, subtotal_krw, is_sample_price, ip_hash,
-  status_updated_at, status_reason, payment_status, payment_key, payment_amount, payment_method, paid_at`;
+  status_updated_at, status_reason, payment_status, payment_key, payment_amount, payment_method, paid_at,
+  shipping_fee, total_krw, tax_type, tax_biz_no, tax_biz_name, tax_email, cash_identify, cash_usage,
+  carrier, tracking_no, shipped_at`;
 
 async function loadOrder(db: PagesContext['env']['DB'], orderNo: string): Promise<ShopOrderRow | null> {
   return db.prepare(`SELECT ${SELECT_COLS} FROM shop_orders WHERE order_no = ?`).bind(orderNo).first<ShopOrderRow>();
@@ -106,6 +113,50 @@ export const onRequestPatch = async ({ request, env, params }: PagesContext): Pr
   if (!row) throw notFound('주문을 찾을 수 없어요.');
 
   const body = await readJson(request);
+
+  // 배송 정보(택배사 · 송장번호)만 저장하는 요청 — status 가 없고 carrier/trackingNo 가 있으면 이 길로
+  if (body.status === undefined && (body.carrier !== undefined || body.trackingNo !== undefined)) {
+    const ship = validateShopShippingInput(body);
+    if (!ship.ok) throw badRequest(ship.error, { [ship.field]: ship.error });
+    const now = Date.now();
+    const current = isShopOrderStatus(row.status) ? row.status : 'requested';
+    const { carrier, trackingNo } = ship.value;
+    await env.DB.prepare(
+      `UPDATE shop_orders SET carrier = ?, tracking_no = ?,
+                shipped_at = CASE WHEN ? <> '' AND shipped_at = 0 THEN ? ELSE shipped_at END
+         WHERE order_no = ?`,
+    )
+      .bind(carrier, trackingNo, trackingNo, now, orderNo)
+      .run();
+    // 발주 완료 주문에 송장번호를 넣으면 배송 중(shipping)으로 넘긴다
+    if (current === 'ordered' && carrier && trackingNo) {
+      const shipReason = '송장 등록 · 배송 시작';
+      await env.DB.prepare("UPDATE shop_orders SET status = 'shipping', status_updated_at = ?, status_reason = ? WHERE order_no = ?")
+        .bind(now, shipReason, orderNo)
+        .run();
+      await env.DB.prepare(
+        `INSERT INTO shop_order_events (order_no, from_status, to_status, reason, admin_id, admin_name, created_at)
+         VALUES (?, 'ordered', 'shipping', ?, ?, ?, ?)`,
+      )
+        .bind(orderNo, shipReason, admin.id, admin.name ?? '', now)
+        .run();
+    }
+    await logAdminAction(env.DB, admin, {
+      action: 'shop_order.shipping',
+      targetType: 'shop_order',
+      targetId: orderNo,
+      detail: carrier ? `${carrier} ${trackingNo || '(직배송)'}`.trim() : '배송 정보 지움',
+    });
+    const updated = await loadOrder(env.DB, orderNo);
+    const claims = await loadClaimRows(env.DB, orderNo);
+    return json({
+      ok: true,
+      order: withClaimInfo(updated ? toAdminShopOrder(updated) : null, claims),
+      events: await loadEvents(env.DB, orderNo),
+      claims: claims.map(toShopClaim),
+    });
+  }
+
   const next = body.status;
   if (!isShopOrderStatus(next)) {
     throw badRequest('바꿀 상태 값이 올바르지 않아요.', { status: 'invalid' });

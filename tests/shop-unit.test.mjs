@@ -336,17 +336,19 @@ test('주문 요약·관리자 DTO — 옵션 글자가 들어가고 상태 라�
   assert.equal(legacy.items[0].options.length, 0);
 });
 
-test('상태 흐름 — 접수 → 확인 → 입금대기 → 입금확인 → 발주 → 완료 / 취소', () => {
-  assert.deepEqual([...SHOP_ORDER_STATUSES], ['requested', 'confirmed', 'awaiting_payment', 'paid', 'ordered', 'completed', 'cancelled']);
+test('상태 흐름 — 접수 → 확인 → 입금대기 → 입금확인 → 발주 → 배송 중 → 완료 / 취소', () => {
+  assert.deepEqual([...SHOP_ORDER_STATUSES], ['requested', 'confirmed', 'awaiting_payment', 'paid', 'ordered', 'shipping', 'completed', 'cancelled']);
   assert.deepEqual(shopOrderNextStatuses('requested'), ['confirmed', 'cancelled']);
   assert.deepEqual(shopOrderNextStatuses('confirmed'), ['awaiting_payment', 'cancelled']);
   assert.deepEqual(shopOrderNextStatuses('awaiting_payment'), ['paid', 'cancelled']);
   assert.deepEqual(shopOrderNextStatuses('paid'), ['ordered', 'cancelled']);
-  assert.deepEqual(shopOrderNextStatuses('ordered'), ['completed', 'cancelled']);
+  assert.deepEqual(shopOrderNextStatuses('ordered'), ['shipping', 'cancelled']);
+  assert.deepEqual(shopOrderNextStatuses('shipping'), ['completed', 'cancelled']);
   assert.deepEqual(shopOrderNextStatuses('completed'), []);
   assert.deepEqual(shopOrderNextStatuses('cancelled'), []);
-  assert.ok(isShopOrderStatus('paid') && !isShopOrderStatus('shipped'));
-  assert.deepEqual([...SHOP_REVENUE_STATUSES], ['paid', 'ordered', 'completed']);
+  assert.ok(isShopOrderStatus('paid') && isShopOrderStatus('shipping') && !isShopOrderStatus('shipped'));
+  assert.equal(shopOrderStatusLabel('shipping'), '배송 중');
+  assert.deepEqual([...SHOP_REVENUE_STATUSES], ['paid', 'ordered', 'shipping', 'completed']);
   assert.equal(shopOrderStatusLabel('requested'), SHOP_ORDER_STATUS_LABEL);
   assert.equal(shopOrderStatusLabel('weird'), SHOP_ORDER_STATUS_LABEL);
 });
@@ -383,7 +385,9 @@ test('매출 요약 — 입금확인 이상만 매출 · 오늘/이번 주/이�
   assert.equal(paid.isRevenue, true);
   const cancelled = s.byStatus.find((x) => x.status === 'cancelled');
   assert.equal(cancelled.isRevenue, false);
-  assert.equal(s.byStatus.length, 7);
+  assert.equal(s.byStatus.length, 8, 'shipping 추가');
+  const ship = s.byStatus.find((x) => x.status === 'shipping');
+  assert.equal(ship.isRevenue, true, '배송 중도 매출(입금 확인 이상)');
   assert.equal(summarizeShopSales([], now).today.revenueKrw, 0, '주문이 없으면 0');
   assert.ok(s.rule.includes('입금 확인'));
   assert.ok(!/수수료.*원/.test(s.rule), '수수료 추정치 없음');

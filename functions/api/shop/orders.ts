@@ -1,11 +1,15 @@
 /**
  * /api/shop/orders — 라임 자재 편집샵 주문/견적 요청 (2027-01-02)
  *
- *  · POST: 주문/견적 요청 접수 — 본문 { items:[{sku,qty}], customerName, phone, email?, companyName?, siteAddress?, memo? }
- *          합계는 서버가 카탈로그 참고가로 다시 계산한다(클라이언트 합계 불신). 실제 결제 없음.
- *          반환 201: { ok:true, orderNo:'LM-YYYYMMDD-XXXX', createdAt, status, statusLabel, summary:{...} }
+ *  · POST: 주문/견적 요청 접수 — 본문 { items:[{sku,qty}], customerName, phone, email?, companyName?, siteAddress?, memo?,
+ *          receipt?:{ type:'none'|'tax_invoice'|'cash_receipt', bizNo?, bizName?, email?, cashIdentify?, cashUsage? } }
+ *          합계는 서버가 카탈로그 참고가 + 배송비 설정(shop_settings)으로 다시 계산한다(클라이언트 합계·배송비 불신). 실제 결제 없음.
+ *          품절(isSoldOut) 상품이 있으면 400 items. 증빙 입력이 틀리면 400 receipt.
+ *          반환 201: { ok:true, orderNo:'LM-YYYYMMDD-XXXX', createdAt, status, statusLabel, shippingFeeKrw, totalKrw, summary:{...} }
  *          같은 IP 해시에서 한 시간 20건까지(초과 429 rate_limited).
- *  · GET ?orderNo=LM-…: 주문번호로 요약 조회(앱 '내 주문' 새로고침용) — 연락처·주소·메모는 내보내지 않는다.
+ *  · GET ?orderNo=LM-…(&phone=…): 주문번호로 요약 조회(앱 '내 주문' 새로고침·다른 기기 주문 조회용) —
+ *          연락처·주소·메모는 내보내지 않는다. phone 을 주면 주문 연락처와 맞을 때만 200(아니면 403 phone_mismatch).
+ *          요약에 배송비·총 결제 금액 · 택배사/송장번호/배송조회 링크 · 최신 요청(claim)을 담는다.
  *          같은 IP 해시에서 10분 30회까지(초과 429 lookup_rate_limited).
  */
 
@@ -17,12 +21,15 @@ import {
   SHOP_ORDER_STATUS,
   SHOP_ORDER_STATUS_LABEL,
   ensureShopSchema,
+  getShopSettings,
   isShopOrderNo,
   loadShopCatalog,
   makeShopOrderNo,
   priceShopOrder,
+  shopPhoneMatches,
   toShopOrderSummary,
   validateShopOrder,
+  validateShopReceipt,
   type ShopClaimRow,
   type ShopOrderRow,
 } from '../../_lib/shop';
@@ -65,7 +72,18 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
     throw badRequest(checked.error, { [checked.field]: checked.error });
   }
   const input = checked.value;
-  const pricing = priceShopOrder(input.items, catalog);
+  // 증빙(세금계산서 · 현금영수증) — 없거나 none 이면 신청 안 함
+  const receiptChecked = validateShopReceipt(raw.receipt);
+  if (!receiptChecked.ok) {
+    throw badRequest(receiptChecked.error, { [receiptChecked.field]: receiptChecked.error });
+  }
+  const receipt = receiptChecked.value;
+  // 배송비 설정(관리자 콘솔) — 상품 금액 + 배송비 = 최종 결제 금액(서버가 다시 계산 · 기준 이상 무료)
+  const settings = await getShopSettings(env.DB);
+  const pricing = priceShopOrder(input.items, catalog, {
+    shippingFeeKrw: settings.shippingFeeKrw,
+    freeShippingThresholdKrw: settings.freeShippingThresholdKrw,
+  });
 
   await ensureShopSchema(env.DB);
   const now = Date.now();
@@ -91,8 +109,9 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       await env.DB.prepare(
         `INSERT INTO shop_orders
            (order_no, created_at, status, customer_name, phone, email, company_name, site_address, memo,
-            items_json, item_count, line_count, subtotal_krw, is_sample_price, ip_hash)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+            items_json, item_count, line_count, subtotal_krw, is_sample_price, ip_hash,
+            shipping_fee, total_krw, tax_type, tax_biz_no, tax_biz_name, tax_email, cash_identify, cash_usage)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
         .bind(
           orderNo,
@@ -109,6 +128,14 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
           pricing.lineCount,
           pricing.subtotalKrw,
           ipHash,
+          pricing.shippingFeeKrw,
+          pricing.totalKrw,
+          receipt.type,
+          receipt.bizNo,
+          receipt.bizName,
+          receipt.email,
+          receipt.cashIdentify,
+          receipt.cashUsage,
         )
         .run();
       inserted = true;
@@ -130,6 +157,8 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
     item_count: pricing.itemCount,
     line_count: pricing.lineCount,
     subtotal_krw: pricing.subtotalKrw,
+    shipping_fee: pricing.shippingFeeKrw,
+    total_krw: pricing.totalKrw,
   });
 
   // 관리자 메일 알림 (Resend 키가 없으면 건너뜀 · 실패해도 주문 접수는 그대로 — 응답을 막지 않게 waitUntil)
@@ -140,7 +169,7 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
     companyName: input.companyName,
     siteAddress: input.siteAddress,
     memo: input.memo,
-    subtotalKrw: pricing.subtotalKrw,
+    subtotalKrw: pricing.totalKrw,
     itemCount: pricing.itemCount,
     items: pricing.lines.map((l) => ({ name: l.name, optionsText: l.optionsText, qty: l.qty, lineRefPriceKrw: l.lineRefPriceKrw })),
   }).catch(() => ({ sent: false, reason: 'error' }));
@@ -158,6 +187,9 @@ export const onRequestPost = async (ctx: PagesContext): Promise<Response> => {
       createdAt: now,
       status: SHOP_ORDER_STATUS,
       statusLabel: SHOP_ORDER_STATUS_LABEL,
+      itemsSubtotalKrw: pricing.itemsSubtotalKrw,
+      shippingFeeKrw: pricing.shippingFeeKrw,
+      totalKrw: pricing.totalKrw,
       summary,
     },
     201,
@@ -170,6 +202,8 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
   if (!isShopOrderNo(orderNo)) {
     throw badRequest('주문번호 형식이 올바르지 않아요. (예: LM-20270102-ABCD)', { orderNo: 'invalid' });
   }
+  // 다른 기기 주문 조회 — phone(전체 또는 뒷자리 4자리)을 주면 주문 연락처와 맞을 때만 돌려준다
+  const phoneParam = (url.searchParams.get('phone') ?? '').trim();
 
   const now = Date.now();
   const ipHash = (await sha256Hex('shop-order-lookup:' + clientIp(request))).slice(0, 24);
@@ -179,14 +213,37 @@ export const onRequestGet = async ({ request, env }: PagesContext): Promise<Resp
 
   await ensureShopSchema(env.DB);
   const row = await env.DB.prepare(
-    `SELECT order_no, created_at, status, items_json, item_count, line_count, subtotal_krw
+    `SELECT order_no, created_at, status, items_json, item_count, line_count, subtotal_krw,
+            shipping_fee, total_krw, carrier, tracking_no, shipped_at, phone
        FROM shop_orders WHERE order_no = ?`,
   )
     .bind(orderNo)
-    .first<Pick<ShopOrderRow, 'order_no' | 'created_at' | 'status' | 'items_json' | 'item_count' | 'line_count' | 'subtotal_krw'>>();
+    .first<
+      Pick<
+        ShopOrderRow,
+        | 'order_no'
+        | 'created_at'
+        | 'status'
+        | 'items_json'
+        | 'item_count'
+        | 'line_count'
+        | 'subtotal_krw'
+        | 'shipping_fee'
+        | 'total_krw'
+        | 'carrier'
+        | 'tracking_no'
+        | 'shipped_at'
+        | 'phone'
+      >
+    >();
 
   if (!row) {
     throw new ApiError(404, 'not_found', '주문번호에 맞는 요청을 찾을 수 없어요. 번호를 다시 확인해 주세요.');
+  }
+
+  // 휴대폰 번호를 함께 보낸 경우(다른 기기에서 내 주문 불러오기) — 다르면 403 (연락처는 응답에 넣지 않는다)
+  if (phoneParam && !shopPhoneMatches(row.phone, phoneParam)) {
+    throw new ApiError(403, 'phone_mismatch', '휴대폰 번호가 주문 정보와 달라요. 주문하실 때 입력한 번호를 확인해 주세요.');
   }
 
   // 최신 요청(취소·반품·교환) — 종류·상태·사유·접수시각만 내려준다(개인정보 없음)

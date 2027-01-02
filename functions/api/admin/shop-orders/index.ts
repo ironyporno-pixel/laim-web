@@ -30,7 +30,9 @@ import type { PagesContext } from '../../../_lib/types';
 
 const SELECT_COLS = `order_no, created_at, status, customer_name, phone, email, company_name, site_address, memo,
   items_json, item_count, line_count, subtotal_krw, is_sample_price, ip_hash,
-  status_updated_at, status_reason, payment_status, payment_key, payment_amount, payment_method, paid_at`;
+  status_updated_at, status_reason, payment_status, payment_key, payment_amount, payment_method, paid_at,
+  shipping_fee, total_krw, tax_type, tax_biz_no, tax_biz_name, tax_email, cash_identify, cash_usage,
+  carrier, tracking_no, shipped_at`;
 
 function likeArg(q: string): string {
   return `%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
